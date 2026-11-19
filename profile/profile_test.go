@@ -162,3 +162,35 @@ func TestHistoryIsBoundedAndDeduped(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 }
+
+// TestRemoveVisit drops one entry and keeps the rest in order.
+func TestRemoveVisit(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	p, err := Open("loeschen")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	p.Visit("https://a.example/", "A")
+	p.Visit("https://b.example/", "B")
+	p.Visit("https://c.example/", "C")
+	if !p.RemoveVisit(1) {
+		t.Fatalf("RemoveVisit(1) reported nothing to remove")
+	}
+	h := p.History()
+	if len(h) != 2 || h[0].URL != "https://a.example/" || h[1].URL != "https://c.example/" {
+		t.Errorf("after removing B: %+v", h)
+	}
+	if p.RemoveVisit(5) {
+		t.Errorf("RemoveVisit accepted an index that does not exist")
+	}
+	if err := p.Save(); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	again, err := Open("loeschen")
+	if err != nil {
+		t.Fatalf("Open again: %v", err)
+	}
+	if n := len(again.History()); n != 2 {
+		t.Errorf("after reload the deleted entry came back: %d entries", n)
+	}
+}

@@ -98,6 +98,9 @@ type app struct {
 	msg  string
 	// pendingG is true after one g, waiting for the second: gg is the top.
 	pendingG bool
+	// pendingD is true after one d in the history, waiting for the second:
+	// dd drops that line, as in vim.
+	pendingD bool
 }
 
 func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, page *browser.Page) error {
@@ -191,8 +194,8 @@ func (a *app) draw() {
 	if a.page.Title != "" {
 		url = a.page.Title + " - " + url
 	}
-	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:offen Tab:Link h:Überschrift e:Feld /:Suche",
-		shorten(url, 60), a.view.CursorRow+1, len(a.view.Lines))
+	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:offen Tab:Link h:Überschrift e:Feld /:Suche v:Verlauf",
+		shorten(url, 50), a.view.CursorRow+1, len(a.view.Lines))
 	if f := a.fieldHere(); f != nil {
 		status = fmt.Sprintf("[%s] %s | %d/%d | Enter:aendern S:absenden",
 			shorten(f.Label, 24), shorten(f.Value, 24), a.view.CursorRow+1, len(a.view.Lines))
@@ -216,6 +219,11 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 	// gg is two keys: remember the first one, drop it on anything else.
 	gg := a.pendingG
 	a.pendingG = false
+	// dd is two keys as well; any other key cancels the first d.
+	dd := a.pendingD
+	if ev.Rune() != 'd' {
+		a.pendingD = false
+	}
 	hl, hd, isHeading := headingJump(ev.Rune())
 	switch {
 	case ev.Key() == tcell.KeyCtrlC:
@@ -264,6 +272,8 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 			return false, a.activateField(ctx, f)
 		}
 		return false, a.follow(ctx)
+	case ev.Rune() == 'd':
+		return false, a.dropVisit(dd)
 	case ev.Rune() == 'v':
 		a.showHistory()
 	case ev.Rune() == 'S':
@@ -537,6 +547,50 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	}
 	a.page.SetField(f, v)
 	return a.submit(ctx, f)
+}
+
+// dropVisit is dd in the history: the first d asks for the second, the second
+// removes that visit from the profile and leaves the cursor on the next line.
+// On a fetched page it says where it works instead of doing nothing.
+func (a *app) dropVisit(second bool) error {
+	if !a.page.Built {
+		a.msg = "dd löscht nur im Verlauf (v)"
+		return nil
+	}
+	if !second {
+		a.pendingD = true
+		a.msg = "d noch einmal drücken löscht diese Zeile"
+		return nil
+	}
+	entries := a.prof.History()
+	// The list is newest first, the profile is oldest first.
+	idx := len(entries) - 1 - a.view.CursorRow
+	if a.view.CursorRow < 0 || a.view.CursorRow >= len(entries) {
+		a.msg = "keine Zeile zum Löschen"
+		return nil
+	}
+	url := entries[idx].URL
+	if !a.prof.RemoveVisit(idx) {
+		a.msg = "der Eintrag war nicht mehr da"
+		return nil
+	}
+	if err := a.prof.Save(); err != nil {
+		a.msg = "Verlauf nicht gespeichert: " + err.Error()
+	}
+	row := a.view.CursorRow
+	page, n := a.historyPage()
+	if page == nil {
+		return nil
+	}
+	a.setPage(page)
+	if row >= n && n > 0 {
+		row = n - 1
+	}
+	if row < len(a.view.Lines) && row >= 0 {
+		a.view.CursorRow = row
+	}
+	a.msg = "gelöscht: " + url
+	return nil
 }
 
 // showHistory opens the profile's history as a page of its own: newest

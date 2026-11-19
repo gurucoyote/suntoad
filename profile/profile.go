@@ -191,6 +191,19 @@ func (p *Profile) History() []Entry {
 	return out
 }
 
+// RemoveVisit drops one entry from the history by its index in History().
+// It reports whether the index existed.
+func (p *Profile) RemoveVisit(i int) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i < 0 || i >= len(p.history) {
+		return false
+	}
+	p.history = append(p.history[:i], p.history[i+1:]...)
+	p.dirty = true
+	return true
+}
+
 // OriginOf reduces a URL to scheme://host[:port], the key the storage uses.
 func OriginOf(raw string) string {
 	u, err := url.Parse(raw)
