@@ -70,6 +70,13 @@ func (s *Session) Engine() *engine.Engine { return s.eng }
 // the transport. The cookie jar must stay.
 func (s *Session) Client() *http.Client { return s.eng.Client }
 
+// SetFileRoot tells the engine where a local document lives, so that relative
+// references in it - an image, a stylesheet - resolve against that directory
+// instead of being dropped. Measured 2026-11-19: without it an <img src="bild.png">
+// in a local file never loaded, so the text layer had no picture and the PDF had
+// no image either.
+func (s *Session) SetFileRoot(dir string) { s.eng.FileRoot = dir }
+
 // Get fetches a page. Redirects are followed and the document's URL is the
 // one after them; cookies from the answer stay in the session's jar. A 404 or
 // a 500 is NOT an error: the body is parsed as a document, as a browser

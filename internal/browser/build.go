@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 
@@ -60,6 +61,14 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 		lastBlock = l.Block
 		out = append(out, Line{Text: text, Heading: heading, ListStart: listStart, Field: -1})
 		src = append(src, i)
+	}
+
+	// An image gets a line of its own, or a reader at the terminal hears
+	// nothing where a picture stands: the engine paints it and the text layer
+	// has no text for it. The alt text is the page's own description; an
+	// image without one is skipped rather than announced as "Bild".
+	if marks := imageMarks(els); len(marks) > 0 {
+		out, src = insertImages(out, src, t, marks)
 	}
 
 	for i := range t.Links {
@@ -229,4 +238,59 @@ func nearestItem(n *dom.Node) *dom.Node {
 		n = n.Parent
 	}
 	return n
+}
+
+// imageMark is an image on the page: its description and where it stands.
+type imageMark struct {
+	alt string
+	y   float64
+}
+
+// imageMarks collects the images with an alt text, in reading order: the
+// element rectangles come from the layout, so their place is measured and not
+// guessed from the DOM order.
+func imageMarks(els map[*dom.Node]layout.Rect) []imageMark {
+	var out []imageMark
+	for n, r := range els {
+		if n.Type != dom.Element || n.Tag != "img" {
+			continue
+		}
+		alt := strings.Join(strings.Fields(n.Attr["alt"]), " ")
+		if alt == "" {
+			continue
+		}
+		out = append(out, imageMark{alt: alt, y: r.Y})
+	}
+	sort.SliceStable(out, func(a, b int) bool { return out[a].y < out[b].y })
+	return out
+}
+
+// insertImages puts one "[Bild: ...]" line in front of the first display line
+// that sits at or below the image, with a blank line between, the way every
+// other block is separated. src gets -1 entries for both: the image lines have
+// no line in the text layer.
+func insertImages(out []Line, src []int, t *textlayer.Doc, marks []imageMark) ([]Line, []int) {
+	for _, m := range marks {
+		at := len(out)
+		for j := range out {
+			if src[j] < 0 {
+				continue
+			}
+			if t.Lines[src[j]].Y >= m.y {
+				at = j
+				break
+			}
+		}
+		lines := []Line{{Field: -1}, {Text: "[Bild: " + m.alt + "]", Field: -1}}
+		idx := make([]int, 0, len(out)+2)
+		idx = append(idx, src[:at]...)
+		idx = append(idx, -1, -1)
+		idx = append(idx, src[at:]...)
+		res := make([]Line, 0, len(out)+2)
+		res = append(res, out[:at]...)
+		res = append(res, lines...)
+		res = append(res, out[at:]...)
+		out, src = res, idx
+	}
+	return out, src
 }

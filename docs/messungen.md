@@ -711,6 +711,35 @@ Weitere Befunde:
   akmesh md2docx, in LibreOffice geoeffnet, der Verweis ist im Export ein
   <a href="https://example.com/ziel">.
 
+## Bilder in der Textansicht, 2026-11-19
+
+An einer Bildstelle stand bisher nichts. Jetzt steht dort "[Bild: <alt>]",
+gemessen:
+
+    Seite mit PNG (40x20) und alt="Ein rotes Rechteck"
+      # Mit Bild
+      Vor dem Bild.
+      [Bild: Ein rotes Rechteck]
+      Nach dem Bild.
+    Wikipedia (Terminalemulation), 78 Spalten: 1 Zeile "[Bild: Wikipedia]"
+      (die uebrigen Bilder der Seite tragen keinen alt-Text und werden
+      absichtlich nicht angekuendigt)
+
+Wie es gebaut ist: layout.BuildIndex liefert Element und Rect, also steht die
+Bildstelle gemessen da; die Zeile wird vor die erste Zeile gesetzt, deren
+Grundlinie auf oder unter dem Bild liegt - die Reihenfolge kommt aus der Lage,
+nicht aus der DOM-Folge.
+
+Zweiter Fehler dabei gefunden und behoben: eine lokale Seite setzte kein
+FileRoot, deshalb loeste "bild.png" neben der Datei nicht auf, das Bild lud nie
+und hatte keine Box. fetch.Session.SetFileRoot gibt der Engine das Verzeichnis;
+TestLocalPageLoadsItsOwnImage faengt den Rueckfall (Mutation: FileRoot nicht
+setzen, Test rot).
+
+Wichtig fuer die Testdateien: png.Encode schreibt in Stuecken, und base64 je
+Stueck ergibt kein gueltiges base64 - erst in einen Puffer, dann einmal
+kodieren. Sonst laedt das Bild im Test nie und der Test misst nichts.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

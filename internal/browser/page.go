@@ -138,9 +138,13 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		if err != nil {
 			return nil, err
 		}
-		p.URL = "file://" + filepath.Join(absPath(filepath.Dir(path)), filepath.Base(path))
+		dir := absPath(filepath.Dir(path))
+		p.URL = "file://" + filepath.Join(dir, filepath.Base(path))
 		p.html = string(src)
-		p.baseURL = "file://" + absPath(filepath.Dir(path)) + "/"
+		p.baseURL = "file://" + dir + "/"
+		// A local page loads its own images and stylesheets relative to its
+		// directory; the engine needs to be told that directory.
+		s.SetFileRoot(dir)
 	}
 	// A Markdown file becomes HTML first: after that step the page is an
 	// ordinary document, so headings, lists and links carry the same keys.
