@@ -34,6 +34,10 @@ keeps a one-line trace to this repository. The prose that led there stays in
   the function the tests call; `run` is the CLI.
 - `fetch/`: one browsing session - the engine's client with its cookie jar,
   redirects followed, GET and form POST, plus the chain fetch-layout-text.
+- `nav/`: the jump index a reading view needs - headings with their level,
+  list starts, links, fields - and nothing else. Standard library only, no
+  knowledge of the engine or of this browser's page type, so vannevar can take
+  it over unchanged (Martin, 2026-11-19: build it to be moved, not rewritten).
 - `internal/browser/`: an address into display lines - fetch or read, lay out
   at the terminal width, attach links and form fields to their lines, submit
   a form with fetch (GET and POST).

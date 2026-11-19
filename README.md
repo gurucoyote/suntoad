@@ -31,10 +31,23 @@ Links zum Folgen und Verlauf zurück.
     go run ./cmd/joshua testdata/probe.html
     go run ./cmd/joshua -plain testdata/probe.html   # nur Text, kein Vollbild
 
-Tasten: j k oder Pfeile Zeile, Leertaste und b Seite, g und G Anfang und Ende,
-Tab nächster Link (Shift-Tab zurück), Enter folgt einem Link oder öffnet ein
-Feld, S schickt das Formular ab, B zurück, F vor, / sucht, n und N nächster
-und voriger Treffer, q beendet.
+Tasten, wie in einer NVDA-Leseansicht:
+
+    j k, Pfeile          Zeile abwärts, aufwärts
+    Leertaste, b         Seite abwärts, aufwärts
+    gg, G                Anfang, Ende
+    h, H                 nächste, vorherige Überschrift
+    1 bis 6              nächste Überschrift dieser Stufe
+    ! bis &              vorherige Überschrift dieser Stufe (Shift+1..6)
+    l, L                 nächste, vorherige Liste
+    e, E                 nächstes, vorheriges Eingabefeld
+    Tab, Shift+Tab       nächster, vorheriger Link
+    Enter                Link folgen oder Feld bearbeiten (und abschicken)
+    S                    Formular mit den dastehenden Werten abschicken
+    B, F                 zurück, vor
+    /, ?                 vorwärts, rückwärts suchen
+    n, N                 nächster Treffer, voriger Treffer
+    q                    beendet
 
 ## Bauen und prüfen
 

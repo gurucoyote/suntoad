@@ -21,6 +21,7 @@ import (
 	"github.com/go-webengine/engine/layout"
 
 	"joshua/fetch"
+	"joshua/nav"
 	"joshua/textlayer"
 )
 
@@ -46,10 +47,11 @@ type LinkRef struct {
 
 // Line is one line as the terminal shows it.
 type Line struct {
-	Text    string
-	Heading int // 1..6 for a heading, 0 otherwise
-	Links   []LinkRef
-	Field   int // index into Page.Fields when this line shows a field, else -1
+	Text      string
+	Heading   int // 1..6 for a heading, 0 otherwise
+	Links     []LinkRef
+	Field     int  // index into Page.Fields when this line shows a field, else -1
+	ListStart bool // the first line of a list
 }
 
 // Page is a loaded document: its lines, and the source they came from, so a
@@ -60,7 +62,8 @@ type Page struct {
 	Lines  []Line
 	Fields []Field
 	Forms  []Form
-	Target string // what to load to get here again: a path or a URL
+	Target string    // what to load to get here again: a path or a URL
+	Nav    nav.Index // headings, list starts, links and fields by line
 
 	html    string
 	baseURL string
@@ -144,6 +147,7 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	p.Forms = forms
 	p.Fields = fields
 	p.Lines = placed
+	p.Nav = nav.Build(navLines(placed, p.Fields))
 	return nil
 }
 
@@ -214,6 +218,35 @@ func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, e
 		return nil, err
 	}
 	return np, nil
+}
+
+// navLines describes the display lines for the jump index: what the reading
+// keys need to know, and nothing of the browser.
+func navLines(lines []Line, fields []Field) []nav.Line {
+	out := make([]nav.Line, len(lines))
+	for i, l := range lines {
+		out[i] = nav.Line{
+			Heading:   l.Heading,
+			ListStart: l.ListStart,
+			Links:     len(l.Links),
+			Field:     isEditField(l, fields),
+		}
+	}
+	return out
+}
+
+// isEditField says whether a line holds something the visitor types in. A
+// button is not an edit field: the E key belongs to what a screen reader's
+// "edit field" means, and a button sends the form, it does not take text.
+func isEditField(l Line, fields []Field) bool {
+	if l.Field < 0 || l.Field >= len(fields) {
+		return false
+	}
+	switch fields[l.Field].Type {
+	case "submit", "button":
+		return false
+	}
+	return true
 }
 
 // FieldAt returns the field shown on a display line, if any.

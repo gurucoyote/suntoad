@@ -22,11 +22,18 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 	// blank lines between blocks have none.
 	src := make([]int, 0, len(t.Lines))
 	lastBlock := -1
+	lastRole := ""
 	for i, l := range t.Lines {
-		heading := 0
+		heading, role := 0, ""
 		if l.Block >= 0 && l.Block < len(t.Blocks) {
 			heading = t.Blocks[l.Block].Level
+			role = t.Blocks[l.Block].Role
 		}
+		// A list begins where "li" follows something that is not "li": the
+		// text layer names list items but has no block for the list itself
+		// (measured: roles h1, p, li, th, td - no ul).
+		listStart := role == "li" && lastRole != "li"
+		lastRole = role
 		text := l.Text
 		if heading > 0 {
 			text = strings.Repeat("#", heading) + " " + text
@@ -36,7 +43,7 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 			src = append(src, -1)
 		}
 		lastBlock = l.Block
-		out = append(out, Line{Text: text, Heading: heading, Field: -1})
+		out = append(out, Line{Text: text, Heading: heading, ListStart: listStart, Field: -1})
 		src = append(src, i)
 	}
 

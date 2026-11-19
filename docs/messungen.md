@@ -331,6 +331,40 @@ Zwei Fehler fielen dabei auf und sind behoben:
 Grenzen: Wikipedia beginnt mit seinem Kopf (Spendenaufruf, Anmelden), ein
 Sprung zum Inhalt fehlt; Google bleibt ohne Skript-Treffer unbenutzbar.
 
+## Lese-Tasten, 2026-11-19
+
+    tmux new-session -d -s josh -x 90 -y 24 -c /root/joshua
+    tmux send-keys -t josh '/tmp/joshua testdata/probe.html' Enter
+    tmux send-keys -t josh h        # usw., Statuszeile mit capture-pane lesen
+
+probe.html (23 Zeilen, h1 auf 1, h2 auf 7, Liste ab 9, Link in Zeile 5):
+
+    h ................. Zeile 7  (## Unterkapitel)
+    h ................. "keine weitere Überschrift"
+    H ................. Zeile 1
+    2 ................. Zeile 7
+    1 ................. "keine weitere Überschrift der Stufe 1"
+    Shift+1 als '!' ... Zeile 1  (vorherige Stufe 1)
+    l ................. Zeile 9  ("Erster Punkt", Listenanfang)
+    L ................. "keine frühere Liste"
+    e ................. "kein weiteres Feld"
+    G, g, g ........... Zeile 23, dann "g: noch einmal g ...", dann Zeile 1
+
+form.html (23 Zeilen, Felder ab 4):
+
+    Start ............. Zeile 1
+    e ................. Zeile 4  ([Suchbegriff: Terminalemulator])
+    e ................. Zeile 8  ([Benutzer: martin]) - der Knopf zählt nicht
+    E ................. Zeile 4
+    ? Suche ........... Zeile 1, N ... "kein frueherer Treffer"
+
+Die Zuordnung von Shift+1..6 ist zeichenweise gemessen: '!' bringt die
+vorherige Stufe 1, also liefert tcell das Zeichen und wir bilden es ab.
+
+Sperren per Mutation geprueft: `lastRole != "li"` zu `== "li"` macht den
+Listenanfang falsch (Test meldet "Zweiter Punkt" als Anfang), und in nav ohne
+die Bedingung `e.Line <= from` springt Seek auf die eigene Zeile (Test rot).
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

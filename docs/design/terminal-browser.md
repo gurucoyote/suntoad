@@ -153,6 +153,30 @@ Was fehlt und beim Lesen auffällt: Wikipedia beginnt mit seinem Kopf
 (Spendenaufruf, Anmelden, Menü). Ein Sprung zum Inhalt - erste Überschrift
 oder Hauptbereich - würde blindes Lesen deutlich abkürzen.
 
+## Lese-Tasten (joshua-chm, gebaut 2026-11-19)
+
+Die Bedienung folgt einer NVDA-Leseansicht: h/H Überschrift vor und zurück,
+1 bis 6 die nächste Überschrift dieser Stufe, mit Shift (! " § $ % &) die
+vorherige, l/L Liste, e/E Eingabefeld, Tab/Shift-Tab Link, Enter öffnen oder
+bearbeiten, S abschicken, Pfeile und j/k zeilenweise, Leertaste und b
+seitenweise, gg und G, ? und / rückwärts und vorwärts suchen, n und N
+weiter. Am Dokumentrand sagt die Statuszeile, dass nichts mehr kommt, statt
+still stehenzubleiben.
+
+Die Sprunglogik liegt in `nav/`, einem eigenen Paket mit Standardbibliothek
+allein: der Aufrufer beschreibt seine Zeilen einmal (Überschrift mit Stufe,
+Listenanfang, Links, Feld), `nav.Build` macht daraus den Index, `nav.Seek`
+beantwortet "nächste Überschrift der Stufe 2 unterhalb". Das ist Absicht:
+vannevar braucht dieselben Tasten (Martins Hinweis, 2026-11-19), dort fehlen
+h/H, l/L und e/E noch, und ein Paket ohne Abhängigkeit auf Browser oder
+Engine lässt sich einfach hinübernehmen. Der Adapter ist kurz: `navLines` in
+internal/browser beschreibt die Zeilen, mehr nicht.
+
+Zwei Grenzen, die bleiben: eine Liste beginnt, wo "li" nach etwas anderem als
+"li" kommt - die Textschicht kennt keinen ul-Block, also ist eine Liste ohne
+Einträge unsichtbar. Und der Sprung geht zeilenweise: zwei Links in einer
+Zeile sind ein Ziel, ein Link über zwei Zeilen ist trotzdem eines.
+
 ## Offene Fragen (keine davon ist entschieden)
 
 - Bildschirmaufbau: entschieden (2026-11-19, Martin): TUI mit tcell, Code von

@@ -2,8 +2,9 @@
 // the terminal's width and shows it as text, w3m-style. Text is the whole
 // point - there is no picture, only what a screen reader can read.
 //
-// Left out on purpose, for now: forms, history beyond the current session,
-// bookmarks. What is there: read, scroll, search, follow a link, go back.
+// What is there: read, scroll, search, follow a link, fill a form, go back,
+// and the reading keys of a screen reader view (h/H, 1-6, l/L, e/E, ? and /).
+// Left out on purpose, for now: bookmarks, tabs, pictures.
 package main
 
 import (
@@ -11,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -18,6 +20,7 @@ import (
 	"joshua/fetch"
 	"joshua/internal/browser"
 	"joshua/internal/viewer"
+	"joshua/nav"
 )
 
 func main() {
@@ -77,6 +80,8 @@ type app struct {
 	hist []entry // pages behind the visitor
 	fwd  []entry // pages the visitor came back from
 	msg  string
+	// pendingG is true after one g, waiting for the second: gg is the top.
+	pendingG bool
 }
 
 func run(ctx context.Context, sess *fetch.Session, page *browser.Page) error {
@@ -154,7 +159,7 @@ func (a *app) draw() {
 	if a.page.Title != "" {
 		url = a.page.Title + " - " + url
 	}
-	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:Link Tab:Link /:Suche B:zurueck F:vor",
+	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:offen Tab:Link h:Überschrift e:Feld /:Suche",
 		shorten(url, 60), a.view.CursorRow+1, len(a.view.Lines))
 	if f := a.fieldHere(); f != nil {
 		status = fmt.Sprintf("[%s] %s | %d/%d | Enter:aendern S:absenden",
@@ -176,6 +181,10 @@ func (a *app) draw() {
 // key handles one keystroke. done means the visitor asked to leave.
 func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error) {
 	a.msg = ""
+	// gg is two keys: remember the first one, drop it on anything else.
+	gg := a.pendingG
+	a.pendingG = false
+	hl, hd, isHeading := headingJump(ev.Rune())
 	switch {
 	case ev.Key() == tcell.KeyCtrlC:
 		return true, nil
@@ -192,7 +201,26 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 		a.view.CursorRow -= a.height()
 		a.view.EnsureBounds()
 	case ev.Rune() == 'g':
-		a.view.MoveTop()
+		if gg {
+			a.view.MoveTop()
+		} else {
+			a.pendingG = true
+			a.msg = "g: noch einmal g springt an den Anfang"
+		}
+	case ev.Rune() == 'h':
+		a.jump(nav.Heading, 0, 1)
+	case ev.Rune() == 'H':
+		a.jump(nav.Heading, 0, -1)
+	case ev.Rune() == 'l':
+		a.jump(nav.List, 0, 1)
+	case ev.Rune() == 'L':
+		a.jump(nav.List, 0, -1)
+	case ev.Rune() == 'e':
+		a.jump(nav.Field, 0, 1)
+	case ev.Rune() == 'E':
+		a.jump(nav.Field, 0, -1)
+	case isHeading:
+		a.jump(nav.Heading, hl, hd)
 	case ev.Rune() == 'G':
 		a.view.MoveBottom()
 	case ev.Key() == tcell.KeyTab:
@@ -223,6 +251,14 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 		if !a.view.Search(term, 1) {
 			a.msg = "nicht gefunden: " + term
 		}
+	case ev.Rune() == '?':
+		term := a.prompt("?")
+		if term == "" {
+			return false, nil
+		}
+		if !a.view.Search(term, -1) {
+			a.msg = "nicht gefunden: " + term
+		}
 	case ev.Rune() == 'n':
 		if !a.view.RepeatSearch(1) {
 			a.msg = "kein weiterer Treffer"
@@ -233,6 +269,68 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 		}
 	}
 	return false, nil
+}
+
+// jump moves the cursor to the next target of a kind, or says why it cannot.
+func (a *app) jump(k nav.Kind, level, dir int) {
+	from := a.view.CursorRow
+	line, ok := a.page.Nav.Seek(from, k, level, dir)
+	if !ok && dir > 0 && from <= 0 {
+		// At the top the first target counts as next: h is also the jump
+		// into the content.
+		line, ok = a.page.Nav.First(k, level)
+		if ok && line == from {
+			line, ok = a.page.Nav.Seek(from, k, level, dir)
+		}
+	}
+	if !ok {
+		a.msg = noMore(k, level, dir)
+		return
+	}
+	a.view.CursorRow = line
+	a.view.EnsureBounds()
+}
+
+// noMore says what is not there, in the words the status bar uses.
+func noMore(k nav.Kind, level, dir int) string {
+	word, what := "weitere", k.String()
+	if dir < 0 {
+		word = "frühere"
+	}
+	switch k {
+	case nav.Heading:
+		if level > 0 {
+			return fmt.Sprintf("keine %s Überschrift der Stufe %d", word, level)
+		}
+		return "keine " + word + " Überschrift"
+	case nav.List:
+		return "keine " + word + " Liste"
+	case nav.Link:
+		if dir < 0 {
+			return "kein früherer Link"
+		}
+		return "kein weiterer Link"
+	case nav.Field:
+		if dir < 0 {
+			return "kein früheres Feld"
+		}
+		return "kein weiteres Feld"
+	}
+	return "nichts gefunden: " + what
+}
+
+// headingJump turns a rune into the heading level it asks for and its
+// direction: 1..6 go forward, and the shifted characters on a German keyboard
+// (! " § $ % &) go backward. The mapping is by character, not by key code, so
+// it is measured on the keyboard and not assumed.
+func headingJump(r rune) (level, dir int, ok bool) {
+	switch r {
+	case '1', '2', '3', '4', '5', '6':
+		return int(r - '0'), 1, true
+	case '!', '"', '§', '$', '%', '&':
+		return strings.IndexRune(`!"§$%&`, r) + 1, -1, true
+	}
+	return 0, 0, false
 }
 
 // currentLink is the link the cursor is on: the first one whose text does not
