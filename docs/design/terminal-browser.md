@@ -64,11 +64,44 @@ das: Zeilen zum Vorlesen, Blöcke zum Springen, Links zum Folgen,
    für den Cursor und einer Statuszeile. Kein Vollbild-Zeichnen mit
    Farbkulissen; ein Screenreader liest das, was geschrieben wird.
 
+## Die Anzeige (gebaut 2026-11-19)
+
+Die offene Frage nach dem Bildschirmaufbau ist von Martin entschieden: der
+Code von vannevar ist die Anzeigeschicht und darf kopiert werden. Also eine
+TUI mit tcell, nicht zeilenweise Ausgabe.
+
+Übernommen aus /root/vannevar nach internal/viewer (viewer.go, document.go,
+tcell.go) und internal/ui/width, mit angepassten Importpfaden: Zeilenpuffer,
+Cursor, Scrollen, Statuszeile, Suche (RE2, wörtlich, fuzzy), Auswahl. Die
+Bedienelemente liegen in cmd/joshua, weil sie hier anders heißen.
+
+Was der Browser kann (Stand 2026-11-19):
+
+    j k / Pfeile   Zeile
+    Leertaste b    Seite
+    g G            Anfang, Ende
+    Tab Shift-Tab  nächster, voriger Link
+    Enter          Link folgen
+    B F            zurück, vor
+    / n N          Suche, nächster, voriger Treffer
+    q              Ende
+
+Dazu -plain für die Ausgabe ohne Bildschirm, was auch die Tests benutzen.
+
+Der Text kommt aus textlayer, nicht aus einem Tag-Stripper: Überschriften
+tragen so viele # wie ihre Ebene, Blöcke sind durch Leerzeilen getrennt, und
+ein Link sitzt auf der Zeile, auf der er gemalt wurde, mit seiner Spalte.
+Damit braucht der Browser kein Raten aus dem Text, wie vannevar es für URLs
+tut (ExtractURL).
+
+Grenzen: die Spaltenbreite ist geschätzt (8 Gerätepixel je Spalte); ein Link
+über zwei Zeilen erscheint zweimal; ein Link ohne Text (Bild) fehlt; Formulare
+fehlen (joshua-ihr.4); Verlauf lebt nur im Speicher.
+
 ## Offene Fragen (keine davon ist entschieden)
 
-- Bildschirmaufbau: eine TUI mit eigenem Zeichnen (wie ein Editor) oder
-  zeilenweise Ausgabe mit Nachladen (wie w3m im dumb terminal)? Für NVDA
-  ist das der wichtigste Unterschied, und er ist ungemessen.
+- Bildschirmaufbau: entschieden (2026-11-19, Martin): TUI mit tcell, Code von
+  vannevar. Der Abschnitt "Die Anzeige" hält fest, was daraus wurde.
 - Breite: feste Spaltenbreite oder Terminalbreite? Umbrechen von Tabellen
   ist eine eigene Entscheidung.
 - Formulare: nur Textfelder und Knöpfe, oder auch Mehrfachauswahl und

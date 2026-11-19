@@ -16,12 +16,24 @@ dem 2026-11-19 auch mehrseitig; die Schnitte fallen zwischen Zeilen, nie
 innerhalb einer. Die Textschicht `textlayer` steht ebenfalls: sie liest aus
 dem Paint-Strom eines fertigen Layouts die Zeilen in Lesereihenfolge, die
 Blöcke mit Rolle und Überschriftsebene, die Links mit Ziel und die Kandidaten
-für Seitenumbrüche. Der Browser selbst ist Absicht, nicht Code.
+für Seitenumbrüche. Der Browser ist seit dem 2026-11-19 benutzbar: `cmd/joshua`
+holt eine Seite, legt sie auf die Terminalbreite aus und zeigt den Text, mit
+Links zum Folgen und Verlauf zurück.
 
 - Erster Artefakt, gemessen: siehe `docs/messungen.md`.
 - Plan und Stufen für das getaggte PDF: `docs/design/tagged-pdf.md`.
-- Ziel und offene Fragen für den Browser: `docs/design/terminal-browser.md`.
+- Ziel, Aufbau und Grenzen des Browsers: `docs/design/terminal-browser.md`.
 - Wo es weitergeht: `HANDOFF.md`, Tickets im Repo (bd, Prefix `joshua`).
+
+## Der Browser
+
+    go run ./cmd/joshua https://de.wikipedia.org/wiki/Terminalemulator
+    go run ./cmd/joshua testdata/probe.html
+    go run ./cmd/joshua -plain testdata/probe.html   # nur Text, kein Vollbild
+
+Tasten: j k oder Pfeile Zeile, Leertaste und b Seite, g und G Anfang und Ende,
+Tab nächster Link (Shift-Tab zurück), Enter folgt, B zurück, F vor, / sucht,
+n und N nächster und voriger Treffer, q beendet.
 
 ## Bauen und prüfen
 

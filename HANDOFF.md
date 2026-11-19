@@ -25,19 +25,26 @@ docs/design/tagged-pdf.md.
 - fetch: eine Sitzung mit Cookie-Jar, Weiterleitungen, GET und Formular-POST,
   dazu die ganze Kette Abruf, Layout, Text. Sechs Tests (joshua-ihr.2),
   gemessen auch am echten Netz.
+- cmd/joshua: der Browser. Anzeige aus dem vannevar-Code (internal/viewer,
+  tcell), Bedienung wie w3m (j k, Leertaste b, g G, Tab, Enter, B F, / n N, q),
+  -plain für die Ausgabe ohne Bildschirm. In tmux mit Tasten geprüft; drei
+  Tests in internal/browser (joshua-ihr.3).
 - Die Zahlen stehen in docs/messungen.md, jede mit ihrem Befehl.
 
 ## Nächster Schritt
 
-joshua-ihr.3: die Anzeige. Die Kette Abruf, Layout, Text steht (fetch.Session,
-2026-11-19 gemessen: Wikipedia-Artikel als 123 Zeilen, 77 Blöcke, 140 Links).
-Offen ist die Frage aus dem Designdokument: eigenes Zeichnen (TUI) oder
-zeilenweise Ausgabe mit Nachladen. Für NVDA ist das der wichtigste
-Unterschied, und er ist ungemessen - also erst ein kleiner Versuch mit beiden,
-an derselben Seite, bevor die Bedienung gebaut wird.
+joshua-ihr.4: Formulare. Ein Suchfeld zeigen, hineinschreiben, abschicken; die
+Engine hat dafür LiveDocument.Submit, das ist noch NICHT geprüft. Die Formular-
+felder selbst müssen erst aus dem Layout gewonnen werden - die Arbeit an
+joshua-kpo.1 (Messung der Felder im Paint-Strom) zahlt sich hier aus, deshalb
+vorher dort nachsehen.
 
-Danach joshua-ihr.4 (Formulare; die Engine hat dafür LiveDocument.Submit, das
-muss noch geprüft werden) und joshua-ihr.5 als Abnahme an Google.
+Danach joshua-ihr.5 als Abnahme an Google.
+
+Offen und benannt, nicht gebaut: die Spaltenbreite ist geschaetzt (8 Geraete-
+pixel je Spalte, gemessen werden muss sie an einem echten Terminal); ein Link
+ueber zwei Zeilen erscheint zweimal; Links ohne Text (Bilder) fehlen; der
+Verlauf lebt nur im Speicher.
 
 Im PDF-Strang liegt als Nächstes joshua-05f.4: veraPDF als fremder Zeuge, per
 podman (podman ist da, alpine liegt lokal). Ohne ihn bleibt PDF/UA eine
@@ -77,6 +84,10 @@ nur an pdfcanvas vorbei, direkt auf pdfkit.
   gepinnt. Bis jetzt ist dort nichts geändert.
 
 ## Umgebung, die Zeit kostet
+
+- Neue Abhaengigkeiten seit 2026-11-19: tcell/v2 v2.9.0, go-runewidth,
+  x/term (aus dem vannevar-Code). Alle drei kamen mit dem Kopieren; Martin
+  hat das Kopieren erlaubt, die Abhaengigkeiten sind damit mitgekommen.
 
 - GOTOOLCHAIN=auto ist Pflicht: die Engine verlangt Go 1.27.4, installiert
   ist 1.25.7.

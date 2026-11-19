@@ -34,6 +34,13 @@ keeps a one-line trace to this repository. The prose that led there stays in
   the function the tests call; `run` is the CLI.
 - `fetch/`: one browsing session - the engine's client with its cookie jar,
   redirects followed, GET and form POST, plus the chain fetch-layout-text.
+- `internal/browser/`: an address into display lines - fetch or read, lay out
+  at the terminal width, attach links to their lines.
+- `internal/viewer/`, `internal/ui/width/`: the screen, copied from
+  /root/vannevar (Martin, 2026-11-19): line buffer, cursor, scrolling, status
+  line, search. Import paths adapted, nothing else.
+- `cmd/joshua/`: the browser itself, w3m-style keys; `-plain` prints the text
+  instead, which is also what the tests read.
 - `textlayer/`: the text of a laid-out page as lines, blocks, headings,
   links and page cut candidates. It records the paint stream, because the
   engine gives no public way into the layout; the reason and its limits are

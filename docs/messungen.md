@@ -218,6 +218,35 @@ dekodiert fremde Zeichensätze über die Engine, der POST-Weg nicht); ob
 LayoutDocument auf diesem Weg JavaScript ausführt, ist NICHT gemessen;
 Cookies leben nur im Speicher, nicht auf der Platte.
 
+## Anzeige (cmd/joshua), 2026-11-19
+
+    go build -o /tmp/joshua ./cmd/joshua
+    /tmp/joshua -plain -cols 80 testdata/probe.html
+    /tmp/joshua -plain -cols 80 https://de.wikipedia.org/wiki/Terminalemulator | wc -l
+    tmux new-session -d -s josh -x 80 -y 24 -c /root/joshua
+    tmux send-keys -t josh '/tmp/joshua testdata/probe.html' Enter
+    tmux capture-pane -t josh -p
+
+Gemessen: die Probe als 23 Zeilen bei 80 Spalten, mit "# Kapitel eins" für
+eine Überschrift, Leerzeilen zwischen den Blöcken und einem Link auf der
+Zeile "Der zweite Absatz traegt einen Verweis.". Der Wikipedia-Artikel
+Terminalemulator als 221 Zeilen bei 80 Spalten.
+
+In tmux geprüft, mit Tasten und Bildschirm-Auszug: Tab springt auf den Link
+(Statuszeile "[Verweis] https://example.com/"), Enter laedt example.com
+(9 Zeilen), B geht zurueck auf Zeile 5 der Probe, F wieder vor auf
+example.com, / und ein Wort springt zur Trefferzeile, n meldet "kein
+weiterer Treffer", q beendet.
+
+Drei Tests im Paket internal/browser: Text und Lesereihenfolge der Probe, die
+Zeile eines Links samt Spalte, und das Umbrechen nach einem neuen Layout
+(Relayout). Sperre per Mutation geprüft: Links nicht an ihre Zeile gehaengt
+macht TestLinkSitsOnItsOwnLine rot.
+
+Grenzen: die Spaltenbreite ist geschaetzt (8 Geraetepixel je Spalte, nicht
+gemessen); ein Link ueber zwei Zeilen wird zweimal angeboten, ein Link ohne
+Text (Bild) gar nicht.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
