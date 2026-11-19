@@ -55,8 +55,14 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
 ## Was fehlt
 
 1. Mehrseitigkeit. Der Code legt genau eine Seite an. paginate liefert die
-   Schnittstellen; offen ist, ob ein Absatz über zwei Seiten als ein P mit
-   Inhalt auf beiden Seiten stehen kann (Risiko 2 unten).
+   Schnittlogik, ist aber von aussen nicht erreichbar: Paginate braucht
+   *layout.Box, und PageLayout gibt den Box nicht heraus (gemessen
+   2026-11-19, docs/messungen.md). Der gemessene Weg ist ein eigener,
+   aufzeichnender Canvas (Ticket joshua-pyp); offen ist danach, ob ein
+   Absatz über zwei Seiten als ein P mit Inhalt auf beiden Seiten stehen
+   kann. Für die Bibliothek ist das beantwortet: pdfkit schreibt den Inhalt
+   auf weiteren Seiten als MCR mit eigenem /Pg (structure.go, fillStruct),
+   Risiko 2 unten ist damit kein Risiko mehr.
 2. Link-Annotationen. Der Link ist eine Rolle im Baum, aber ohne Rechteck
    zum Anklicken; PageLayout.Links() liefert die Rechtecke.
 3. PDF/UA-Metadaten. Gemessen fehlen /Lang im Katalog, /Title,

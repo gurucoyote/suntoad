@@ -61,6 +61,28 @@ y-Achse ist gespiegelt.
 Eine Seite, Probe, ohne Font-Download: 50 bis 70 ms (In-Prozess-Änderung des
 Umbaus, gemessen über die Ausgabe des Kommandos).
 
+## Aufzeichnender Canvas statt Engine-Patch (2026-11-19)
+
+Frage: kommt man an Textzeilen und Seitenschnitte heran, ohne das Fremd-Repo
+zu ändern? PageLayout exportiert nur Info, Links, Paint, Page, PaintVector;
+paginate.Paginate braucht *layout.Box, und den gibt PageLayout nicht heraus.
+
+Probe: cmd/_probe (eigener paint.Canvas, der Mark und Glyphs mitschreibt),
+über lay.PaintVector auf testdata/probe.html.
+
+    go run ./cmd/_probe testdata/probe.html
+
+Gemessen:
+
+    glyph runs: 27, distinct baselines: 9, content height: 395 px, links: 1
+
+Die Grundlinien stehen in Lesereihenfolge (67, 111, 142, 188, 230, 249, 289,
+318, 347), jeder Lauf trägt seinen DOM-Knoten (h1, p, a, li, th, td), der
+Link ist am a-Knoten erkennbar. Damit sind Zeilen, Blöcke und Schnitt-
+kandidaten aus dem Paint-Strom zu gewinnen, ohne die Engine anzufassen.
+Grenze der Messung: nur ein Dokument, ohne Floats, ohne mehrspaltigen Satz,
+und die Zeilenhöhe ist noch nicht gemessen, nur die Grundlinie.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

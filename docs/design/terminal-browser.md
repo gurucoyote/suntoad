@@ -35,9 +35,13 @@ Daraus folgen drei Dinge, die nicht verhandelbar sind:
 Was fehlt und zuerst gebaut werden muss: ein öffentlicher Weg vom Layout zu
 Text mit Struktur. Im Layout liegen die Glyphenläufe (paint.GlyphRun), aber
 PageLayout gibt keine Zeilen, keine Blöcke, keine Überschriftsebenen und
-keine Absatzgrenzen heraus. Ein Browser braucht genau das: Zeilen zum
-Vorlesen, Blöcke zum Springen, Links zum Folgen, Überschriften als
-Sprungziele.
+keine Absatzgrenzen heraus — und den layout.Box, in dem sie stehen, gibt es
+auch nicht heraus (gemessen 2026-11-19). Der Weg, der ohne Eingriff in das
+Fremd-Repo belegt ist: ein eigener Canvas, der den Paint-Strom mitschreibt
+(Mark je Knoten, Glyphs je Lauf); er liefert 27 Läufe und 9 Grundlinien in
+Lesereihenfolge auf der Probe. Ticket joshua-pyp. Ein Browser braucht genau
+das: Zeilen zum Vorlesen, Blöcke zum Springen, Links zum Folgen,
+Überschriften als Sprungziele.
 
 ## Der Aufbau, den ich vorschlage
 
