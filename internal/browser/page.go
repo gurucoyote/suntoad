@@ -65,6 +65,7 @@ type Page struct {
 	Forms  []Form
 	Target string    // what to load to get here again: a path or a URL
 	Nav    nav.Index // headings, list starts, links and fields by line
+	Built  bool      // made by the browser itself (the history), not fetched
 
 	html    string
 	baseURL string

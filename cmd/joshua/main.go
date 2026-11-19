@@ -152,6 +152,19 @@ func (a *app) setPage(p *browser.Page) {
 }
 
 func (a *app) reflow(ctx context.Context, cols int) {
+	if a.page.Built {
+		// A page the browser made itself has no source to lay out again:
+		// rebuild it from the profile, without touching the history stack.
+		page, _ := a.historyPage()
+		if page != nil {
+			row := a.view.CursorRow
+			a.setPage(page)
+			if row < len(a.view.Lines) {
+				a.view.CursorRow = row
+			}
+		}
+		return
+	}
 	err := a.page.Relayout(ctx, a.sess, cols)
 	if err != nil {
 		a.msg = err.Error()
@@ -251,6 +264,8 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 			return false, a.activateField(ctx, f)
 		}
 		return false, a.follow(ctx)
+	case ev.Rune() == 'v':
+		a.showHistory()
 	case ev.Rune() == 'S':
 		// submit without editing: for a checkbox just toggled, or a search
 		// box whose value the visitor already typed
@@ -522,6 +537,50 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	}
 	a.page.SetField(f, v)
 	return a.submit(ctx, f)
+}
+
+// showHistory opens the profile's history as a page of its own: newest
+// first, one line per visit, each line a link. The same keys work there as
+// everywhere - Enter opens, B comes back to the list.
+func (a *app) showHistory() {
+	page, n := a.historyPage()
+	if page == nil {
+		return
+	}
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
+	a.fwd = nil
+	a.setPage(page)
+	word := "Seiten"
+	if n == 1 {
+		word = "Seite"
+	}
+	a.msg = fmt.Sprintf("Verlauf: %d %s, Enter öffnet, B kommt zurück", n, word)
+}
+
+// historyPage builds the history page, newest first, one line per visit.
+func (a *app) historyPage() (*browser.Page, int) {
+	if a.prof == nil {
+		a.msg = "ohne Profil gibt es keinen Verlauf"
+		return nil, 0
+	}
+	entries := a.prof.History()
+	if len(entries) == 0 {
+		a.msg = "der Verlauf ist noch leer"
+		return nil, 0
+	}
+	items := make([]browser.ListItem, 0, len(entries))
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i]
+		title := strings.TrimSpace(e.Title)
+		if title == "" {
+			title = "(ohne Titel)"
+		}
+		items = append(items, browser.ListItem{
+			Text: e.Time.Format("02.01. 15:04") + "  " + title + "  " + e.URL,
+			Href: e.URL,
+		})
+	}
+	return browser.ListPage("Verlauf - Profil "+a.prof.Name(), items), len(items)
 }
 
 // clickField presses a control the way a user does: the engine dispatches
