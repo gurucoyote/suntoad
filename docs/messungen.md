@@ -289,6 +289,48 @@ Grenzen: Textarea erscheint einzeilig mit Leerzeichen; Mehrfachauswahl,
 Datei-Upload und Radio-Gruppen sind nicht gebaut; ein Feld ohne Label zeigt
 seinen Namen; das Absenden schickt immer nur den gedrueckten Knopf.
 
+## Abnahme an Suchmaschinen, 2026-11-19
+
+    /tmp/joshua -plain -cols 80 'https://www.google.com/search?q=terminalemulator'
+    /tmp/joshua -plain -cols 80 'https://lite.duckduckgo.com/lite/'
+    tmux new-session -d -s josh -x 100 -y 30 -c /root/joshua
+
+Google, gemessen ohne Schirm:
+
+    /search?q=terminalemulator          1 Zeile, 0,96 s
+                                        "Wenn du Probleme beim Zugriff ... klicke hier"
+    / (Startseite)                      Einwilligungsseite, 55 Zeilen
+    /search?q=...&gbv=1                 dieselbe Einwilligung
+    nach Enter auf [Alle ablehnen]      wieder die eine JS-Zeile
+
+Der Knopf "Alle ablehnen" ist ein echtes Formularelement und wird gefunden
+und abgeschickt (die Einwilligung verschwindet), die Treffer kommen trotzdem
+nicht: Google liefert sie nur per Skript. Bing gibt 0 Zeilen in 4,77 s.
+DuckDuckGo (html und lite) liefert eine lesbare Trefferliste.
+
+Abnahme an lite.duckduckgo.com, Tasten in tmux:
+
+    Startseite .................. 3 Zeilen, Feld q, Knopf [Search]
+    j, Enter, "terminalemulator", Enter
+    Trefferliste ................ 123 Zeilen, Titel "terminalemulator at DuckDuckGo"
+    4x Tab ...................... springt auf [Terminalemulation - ...] de.wikipedia
+    Enter ....................... Artikel, 200 Zeilen
+    B ........................... sofort zurueck, Cursor wieder auf Zeile 31
+    F ........................... wieder im Artikel
+    / Terminalemulation, n ...... Treffer auf Zeile 33, dann 36
+
+Zwei Fehler fielen dabei auf und sind behoben:
+
+- Jede gewoehnliche Zeile trug Feld 0, weil Line.Field den Nullwert 0 hatte;
+  die Statuszeile nannte ein Feld, waehrend der Cursor auf einem Link stand.
+  Test TestOnlyFieldLinesCarryAField, Mutation rot (16 Zeilen statt 8).
+- Zurueck lud die Adresse neu statt die Seite zu behalten: bei einer
+  POST-Suche kam "context deadline exceeded". Der Verlauf haelt jetzt die
+  Seiten selbst, hoechstens 50.
+
+Grenzen: Wikipedia beginnt mit seinem Kopf (Spendenaufruf, Anmelden), ein
+Sprung zum Inhalt fehlt; Google bleibt ohne Skript-Treffer unbenutzbar.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

@@ -133,6 +133,23 @@ LiveDocument.Type, und der braucht die JS-Sitzung. Die offene Frage aus
 diesem Dokument ist damit nur noch: soll Skript im Browser bleiben, wenn es
 Tempo kostet? Heute läuft es, und ein Schalter dagegen fehlt.
 
+## Suchmaschinen (gemessen 2026-11-19)
+
+Google ist mit diesem Browser nicht benutzbar: die Suche antwortet mit einer
+Zeile, die Startseite mit einer Einwilligungswand, deren Knöpfe wir finden
+und abschicken können - die Treffer selbst kommen aber nur per Skript.
+Bing antwortet leer. DuckDuckGo in der Variante lite (GET-Formular auf der
+Startseite) liefert eine lesbare Liste; dort ist die Abnahme gelaufen:
+suchen, Treffer lesen, Artikel öffnen, zurück, vor, im Text suchen.
+
+Der Verlauf hält die Seiten selbst, nicht ihre Adressen, höchstens fünfzig
+davon. Zurück ist damit sofort da und funktioniert auch für Antworten auf
+ein POST, die es unter ihrer Adresse gar nicht gäbe.
+
+Was fehlt und beim Lesen auffällt: Wikipedia beginnt mit seinem Kopf
+(Spendenaufruf, Anmelden, Menü). Ein Sprung zum Inhalt - erste Überschrift
+oder Hauptbereich - würde blindes Lesen deutlich abkürzen.
+
 ## Offene Fragen (keine davon ist entschieden)
 
 - Bildschirmaufbau: entschieden (2026-11-19, Martin): TUI mit tcell, Code von

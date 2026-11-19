@@ -58,10 +58,14 @@ func main() {
 	}
 }
 
-// entry is one place in the history: where the visitor was, and how far down.
+// entry is one place in the history: the page as it was shown, and how far
+// down. The page itself is kept, not its address: going back must not fetch
+// again. A search result only exists as the answer to a POST, so refetching
+// it would request the form instead of the answer - and that request timed
+// out in the measured run of 2026-11-19.
 type entry struct {
-	target string // the page as it was loaded, so going back loads it again
-	row    int
+	page *browser.Page
+	row  int
 }
 
 // app is the running browser: one page, one screen, the history behind it.
@@ -291,7 +295,7 @@ func (a *app) open(ctx context.Context, target string) error {
 	if err != nil {
 		return err
 	}
-	a.hist = append(a.hist, entry{target: a.page.Target, row: a.view.CursorRow})
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
 	a.fwd = nil // a new way forward
 	a.setPage(page)
 	return nil
@@ -305,13 +309,8 @@ func (a *app) back(ctx context.Context) error {
 	}
 	e := a.hist[len(a.hist)-1]
 	a.hist = a.hist[:len(a.hist)-1]
-	cols, _ := a.scr.Size()
-	page, err := browser.Load(ctx, a.sess, e.target, cols)
-	if err != nil {
-		return err
-	}
-	a.fwd = append(a.fwd, entry{target: a.page.Target, row: a.view.CursorRow})
-	a.setPage(page)
+	a.fwd = append(a.fwd, entry{page: a.page, row: a.view.CursorRow})
+	a.setPage(e.page)
 	if e.row < len(a.view.Lines) {
 		a.view.CursorRow = e.row
 	}
@@ -326,17 +325,26 @@ func (a *app) forward(ctx context.Context) error {
 	}
 	e := a.fwd[len(a.fwd)-1]
 	a.fwd = a.fwd[:len(a.fwd)-1]
-	cols, _ := a.scr.Size()
-	page, err := browser.Load(ctx, a.sess, e.target, cols)
-	if err != nil {
-		return err
-	}
-	a.hist = append(a.hist, entry{target: a.page.Target, row: a.view.CursorRow})
-	a.setPage(page)
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
+	a.setPage(e.page)
 	if e.row < len(a.view.Lines) {
 		a.view.CursorRow = e.row
 	}
 	return nil
+}
+
+// histLimit is how many pages the history keeps. The pages themselves are
+// held, not their addresses, so the history has to end somewhere: fifty
+// pages of text is more than a session uses and small enough not to grow.
+const histLimit = 50
+
+// pushHist adds a page behind the visitor, dropping the oldest beyond the
+// limit.
+func (a *app) pushHist(e entry) {
+	a.hist = append(a.hist, e)
+	if len(a.hist) > histLimit {
+		a.hist = a.hist[1:]
+	}
 }
 
 // prompt reads one line at the bottom of the screen, for the search.
@@ -406,7 +414,7 @@ func (a *app) submit(ctx context.Context, f *browser.Field) error {
 	if err != nil {
 		return err
 	}
-	a.hist = append(a.hist, entry{target: a.page.Target, row: a.view.CursorRow})
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
 	a.fwd = nil
 	a.setPage(page)
 	return nil

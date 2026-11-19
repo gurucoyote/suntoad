@@ -38,7 +38,7 @@ docs/design/tagged-pdf.md.
 
 ## Nächster Schritt
 
-joshua-ihr.5: die Abnahme an Google - Suche abschicken, Liste lesen, Treffer
+joshua-ihr.5: die Abnahme an einer Suchmaschine - Suche abschicken, Liste lesen, Treffer
 öffnen, zurück, zweiter Treffer. Alles dafür ist gebaut; ob Google mitspielt
 (JavaScript, Einwilligungsseite, Bot-Prüfung), ist offen und ist genau der
 Punkt dieses Tickets. Wenn Google sperrt: DuckDuckGo-Lite oder Bing als

@@ -116,7 +116,18 @@ func fields(root *dom.Node, els map[*dom.Node]layout.Rect, base string) ([]Field
 			f.Label = ownLabel(n)
 		}
 		if f.Label == "" {
-			f.Label = f.Name
+			// A button whose text is painted some other way still has to be
+			// nameable: aria-label, then its value, then the tag.
+			if a := n.Attr["aria-label"]; a != "" {
+				f.Label = a
+			}
+		}
+		if f.Label == "" {
+			if f.Type == "submit" || f.Type == "button" {
+				f.Label = "Knopf"
+			} else {
+				f.Label = f.Name
+			}
 		}
 		if fm := enclosingForm(n); fm != nil {
 			if i, ok := formIndex[fm]; ok {
@@ -281,7 +292,16 @@ func labelTexts(root *dom.Node) map[string]string {
 // text around it inside its label element.
 func ownLabel(n *dom.Node) string {
 	if n.Tag == "button" {
-		return textOf(n)
+		if t := textOf(n); t != "" {
+			return t
+		}
+		return n.Attr["aria-label"]
+	}
+	if n.Tag == "input" {
+		if t := n.Attr["value"]; t != "" {
+			return t
+		}
+		return n.Attr["aria-label"]
 	}
 	for p := n.Parent; p != nil; p = p.Parent {
 		if p.Tag == "label" {

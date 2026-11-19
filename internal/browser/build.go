@@ -32,11 +32,11 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 			text = strings.Repeat("#", heading) + " " + text
 		}
 		if lastBlock >= 0 && l.Block != lastBlock {
-			out = append(out, Line{})
+			out = append(out, Line{Field: -1})
 			src = append(src, -1)
 		}
 		lastBlock = l.Block
-		out = append(out, Line{Text: text, Heading: heading})
+		out = append(out, Line{Text: text, Heading: heading, Field: -1})
 		src = append(src, i)
 	}
 
@@ -124,7 +124,7 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 			continue
 		}
 		pos := at + 1 + inserted
-		out = append(out, Line{})
+		out = append(out, Line{Field: -1})
 		copy(out[pos+1:], out[pos:])
 		out[pos] = Line{Text: fieldText(fields[i]), Field: i}
 		fields[i].Line = pos

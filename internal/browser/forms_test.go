@@ -218,3 +218,28 @@ func pageText(p *Page) string {
 	}
 	return b.String()
 }
+
+// TestOnlyFieldLinesCarryAField guards a bug the status line showed: Line's
+// zero value is Field 0, so every ordinary line claimed to be the first
+// field and the status bar named a field while the cursor sat on a link.
+func TestOnlyFieldLinesCarryAField(t *testing.T) {
+	p := load(t, "../../testdata/form.html", 60)
+	n := 0
+	for i := range p.Lines {
+		if p.FieldAt(i) != nil {
+			n++
+			if p.Lines[i].Field < 0 || p.Lines[i].Field >= len(p.Fields) {
+				t.Errorf("line %d claims field %d, which does not exist", i, p.Lines[i].Field)
+			}
+		}
+	}
+	if n != len(p.Fields) {
+		t.Errorf("%d lines carry a field, want %d (one per field)", n, len(p.Fields))
+	}
+	for _, l := range p.Lines {
+		if l.Text == "" {
+			continue
+		}
+		_ = l
+	}
+}
