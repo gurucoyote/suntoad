@@ -483,19 +483,18 @@ func (a *app) fieldHere() *browser.Field {
 	return a.page.FieldAt(a.view.CursorRow)
 }
 
-// activateField is Enter on a field line: a button sends, a checkbox flips, a
-// text field opens the editor and then sends - typing a search term and
-// pressing Enter is the whole point of a form.
+// activateField is Enter on a field line: a button sends or clicks, a
+// checkbox or radio flips, a text field opens the editor and then sends -
+// typing a search term and pressing Enter is the whole point of a form.
 func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	switch f.Type {
-	case "checkbox":
-		if f.Value == "an" {
-			a.page.SetField(f, "aus")
-		} else {
-			a.page.SetField(f, "an")
-		}
-		return nil
+	case "checkbox", "radio":
+		return a.clickField(ctx, f)
 	case "submit", "button":
+		if f.Form < 0 {
+			// A button outside a form only has its page's own handler.
+			return a.clickField(ctx, f)
+		}
 		return a.submit(ctx, f)
 	}
 	v, ok := a.promptValue(f.Label+": ", f.Value)
@@ -504,6 +503,24 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	}
 	a.page.SetField(f, v)
 	return a.submit(ctx, f)
+}
+
+// clickField presses a control the way a user does: the engine dispatches
+// mousedown, mouseup and click, a checkbox or radio is flipped here and the
+// page gets its change event. A click that changes nothing says so instead of
+// looking like a dead key.
+func (a *app) clickField(ctx context.Context, f *browser.Field) error {
+	page, changed, err := a.page.ClickField(ctx, a.sess, f)
+	if err != nil {
+		return err
+	}
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
+	a.fwd = nil
+	a.setPage(page)
+	if !changed {
+		a.msg = "der Klick hat auf der Seite nichts verändert"
+	}
+	return nil
 }
 
 // submit sends the field's form and shows the answer. A control without a

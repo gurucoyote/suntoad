@@ -3,15 +3,11 @@ package browser
 import (
 	"context"
 	"fmt"
-	"image"
-	"strings"
 
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
 	"joshua/fetch"
-	"joshua/nav"
-	"joshua/textlayer"
 )
 
 // PressField types into a control the page drives itself: no form, no submit
@@ -26,94 +22,43 @@ import (
 // ("Enter") do what a user would do. Afterwards the text comes out of the
 // same tree with the scripts switched off.
 func (p *Page) PressField(ctx context.Context, s *fetch.Session, f *Field, value string) (*Page, error) {
-	if p.html == "" {
-		return nil, fmt.Errorf("no source for %s", p.URL)
-	}
-	root, err := dom.Parse(p.html)
+	np, _, err := p.withLive(ctx, s, func(live *engine.LiveDocument, root *dom.Node) error {
+		node := findFieldNode(root, f)
+		if node == nil {
+			return fmt.Errorf("field %q is not in the page", f.Label)
+		}
+		if _, _, err := live.Focus(ctx, node); err != nil {
+			return fmt.Errorf("typing into %q: %w", f.Label, err)
+		}
+		// Type appends, so an already filled field has to be emptied first with
+		// the backspaces a user would press - that keeps a controlled input's
+		// own state in step. Measured: 2,3 ms per backspace.
+		for n := len([]rune(node.Attr["value"])); n > 0; n-- {
+			if _, _, err := live.Backspace(ctx, node); err != nil {
+				return fmt.Errorf("clearing %q: %w", f.Label, err)
+			}
+		}
+		if value != "" {
+			if _, _, err := live.Type(ctx, node, value); err != nil {
+				return fmt.Errorf("typing into %q: %w", f.Label, err)
+			}
+		}
+		// The page's own handler decides what Enter means; this is the key it
+		// listens for.
+		if _, _, _, err := live.KeyDown(ctx, node, "Enter"); err != nil {
+			return fmt.Errorf("Enter in %q: %w", f.Label, err)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	e := s.Engine()
-	cols := p.cols
-	if cols < 20 {
-		cols = 20
-	}
-	vp := image.Rect(0, 0, int(float64(cols)*pxPerCol+0.5), int(layoutHeight+0.5))
-	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: p.html}
-
-	live, err := e.OpenDocument(ctx, doc, vp)
-	if err != nil {
-		return nil, fmt.Errorf("script for %s: %w", p.URL, err)
-	}
-	// The rectangles come from this one mount, before typing: the page's own
-	// nodes, so the field keeps its place even when the script changes what
-	// follows it.
-	els := live.Elements()
-
-	node := findFieldNode(root, f)
-	if node == nil {
-		live.Close()
-		return nil, fmt.Errorf("field %q is not in the page", f.Label)
-	}
-	if _, _, err := live.Focus(ctx, node); err != nil {
-		live.Close()
-		return nil, fmt.Errorf("typing into %q: %w", f.Label, err)
-	}
-	// Type appends, so an already filled field has to be emptied first with
-	// the backspaces a user would press - that keeps a controlled input's
-	// own state in step.
-	for n := len([]rune(node.Attr["value"])); n > 0; n-- {
-		if _, _, err := live.Backspace(ctx, node); err != nil {
-			live.Close()
-			return nil, fmt.Errorf("clearing %q: %w", f.Label, err)
-		}
-	}
-	if value != "" {
-		if _, _, err := live.Type(ctx, node, value); err != nil {
-			live.Close()
-			return nil, fmt.Errorf("typing into %q: %w", f.Label, err)
-		}
-	}
-	// The page's own handler decides what Enter means; prevented tells us it
-	// took the key, which is exactly the case this method exists for.
-	if _, _, _, err := live.KeyDown(ctx, node, "Enter"); err != nil {
-		live.Close()
-		return nil, fmt.Errorf("Enter in %q: %w", f.Label, err)
-	}
-	live.Close()
-
-	// The script has changed the tree; lay it out without running it again.
-	wasNoJS := e.DisableJS
-	e.DisableJS = true
-	lay := e.LayoutDocument(ctx, doc, vp)
-	e.DisableJS = wasNoJS
-	if lay == nil {
-		return nil, fmt.Errorf("layout of %s came back empty", p.URL)
-	}
-	tl := textlayer.Record(lay)
-
-	fields, forms := fields(root, els, p.baseURL)
-	placed, fields := buildLines(tl, fields, els)
-	sortFieldsByLine(fields)
-
-	return &Page{
-		URL:     p.URL,
-		Title:   p.Title,
-		Target:  p.Target,
-		html:    p.html,
-		baseURL: p.baseURL,
-		root:    root,
-		cols:    cols,
-		Forms:   forms,
-		Fields:  fields,
-		Lines:   placed,
-		Nav:     nav.Build(navLines(placed, fields)),
-	}, nil
+	return np, nil
 }
 
 // findFieldNode finds the control in a freshly parsed tree. The field carries
 // the node of the page it came from, not of this tree, so the lookup repeats
-// what the script would have done: id, name, placeholder, class, tag - a
+// what a script would have done: id, name, placeholder, class, tag - a
 // script-driven control often carries nothing but a class.
 func findFieldNode(root *dom.Node, f *Field) *dom.Node {
 	if f.node == nil {
@@ -123,10 +68,7 @@ func findFieldNode(root *dom.Node, f *Field) *dom.Node {
 	var byTag []*dom.Node
 	var found *dom.Node
 	walkTree(root, func(n *dom.Node) {
-		if n.Type != dom.Element || n.Tag != want.Tag {
-			return
-		}
-		if found != nil {
+		if found != nil || n.Type != dom.Element || n.Tag != want.Tag {
 			return
 		}
 		byTag = append(byTag, n)
@@ -166,13 +108,4 @@ func walkTree(n *dom.Node, fn func(*dom.Node)) {
 	for _, c := range n.Children {
 		walkTree(c, fn)
 	}
-}
-
-// fieldValueText is the text a field shows as its value, empty for controls
-// whose value is not text.
-func fieldValueText(f *Field) string {
-	if f.Type == "checkbox" || f.Type == "radio" || f.Type == "submit" || f.Type == "button" {
-		return ""
-	}
-	return strings.TrimSpace(f.Value)
 }
