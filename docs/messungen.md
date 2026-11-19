@@ -762,6 +762,31 @@ Zwei Fehler, die das echte Werkzeug zeigte:
 - Ohne User-Agent antwortet Wikimedia mit 403, deshalb kam kein einziges Bild an.
   loadImage schickt den Agent der Sitzung mit.
 
+## EPUB-Ausgabe, 2026-11-19
+
+`:saveEpub` schreibt ein EPUB 3 aus derselben Quelle wie docx: Engine-Parser,
+XHTML, Bilder als Dateien. Gemessen an Wikipedia (Terminalemulation):
+
+    /tmp/wiki4.epub ... 71227 Bytes, 11 Dateien, 5 Bilder, 7 Eintraege im
+                        Inhaltsverzeichnis, alle XML-Teile wohlgeformt
+    mimetype .......... erster Eintrag, unkomprimiert, "application/epub+zip"
+    Manifest .......... deckt jede Datei des Buchs ab, und jede genannte Datei
+                        existiert (Test prueft beide Richtungen)
+    Testseite ......... Ueberschriften, fett, Tabelle, Codeblock, img-Verweis
+
+Zwei Fehler auf dem Weg, beide vom Pruefskript gefunden, nicht vom Auge:
+
+- Der Walker stieg an der Dokumentwurzel aus (nur Text und Element behandelt),
+  das Buch war leer bis auf Kopf und Rumpf. Jetzt werden Kinder anderer
+  Knotenarten durchlaufen; vorher: 0 Bilder, nachher 5.
+- Ueberschriften bekamen ihr id zweimal (einmal aus den Attributen, einmal vom
+  Inhaltsverzeichnis), und Expat verweigert doppelte Attribute: "duplicate
+  attribute". Jetzt schreibt die Ueberschrift ihr id nur an einer Stelle.
+
+Pruefung ohne epubcheck (nicht installiert): mimetype an erster Stelle und
+unkomprimiert, container.xml zeigt auf das OPF, jedes XML-Teil parst, Manifest
+und Dateien deckungsgleich, nav mit properties="nav".
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

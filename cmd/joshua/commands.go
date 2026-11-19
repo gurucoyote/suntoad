@@ -16,6 +16,7 @@ import (
 
 	"joshua/internal/browser"
 	"joshua/internal/docx"
+	"joshua/internal/epub"
 	"joshua/internal/pdfdoc"
 )
 
@@ -51,6 +52,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.savePDF(rest)
 	case "savedocx", "sd":
 		return false, a.saveDocx(rest)
+	case "saveepub", "se":
+		return false, a.saveEpub(rest)
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -238,6 +241,36 @@ func (a *app) saveDocx(name string) error {
 	return nil
 }
 
+// saveEpub writes the page as an EPUB 3 book: the same source as the docx, the
+// page's pictures inside, and a table of contents from its headings.
+func (a *app) saveEpub(name string) error {
+	if a.page.Built {
+		a.msg = "diese Seite hat keinen Quelltext"
+		return nil
+	}
+	file, err := saveName(name, a.suggestName(), ".epub")
+	if err != nil {
+		a.msg = err.Error()
+		return nil
+	}
+	out, err := os.Create(file)
+	if err != nil {
+		a.msg = "kein epub: " + err.Error()
+		return nil
+	}
+	defer out.Close()
+	ua := a.sess.Engine().UserAgent
+	load := func(u string) ([]byte, error) { return loadImage(a.sess.Client(), ua, u) }
+	meta := epub.Meta{Title: a.page.Title, Author: "joshua"}
+	stats, err := epub.FromHTML(out, []byte(a.page.Source()), a.page.BaseURL(), meta, load)
+	if err != nil {
+		a.msg = "kein epub: " + err.Error()
+		return nil
+	}
+	a.msg = fmt.Sprintf("epub gespeichert: %s (%d Bilder)", file, stats.Images)
+	return nil
+}
+
 // savePDF writes a tagged PDF through the same code cmd/html2pdf uses.
 func (a *app) savePDF(name string) error {
 	if a.page.Built {
@@ -325,6 +358,7 @@ func helpPage() *browser.Page {
 		":saveHtml <datei>  den Quelltext der Seite sichern",
 		":savePdf <datei>   ein getaggtes PDF der Seite sichern",
 		":saveDocx <datei>  ein Word-Dokument der Seite sichern",
+		":saveEpub <datei>  ein EPUB-Buch der Seite sichern",
 		":help             diese Liste (auch: h)",
 		":quit             beenden (auch: q)",
 		"",
