@@ -514,6 +514,27 @@ Falle fuer den Renderer-Entwurf: ein zweites OpenDocument auf einem schon
 geparsten Baum fuehrt die Skripte der Seite NICHT erneut aus, also gibt es dann
 keine Listener. Deshalb baut PressField den Baum jedes Mal frisch aus dem HTML.
 
+## Speicher der Seiten: localStorage, document.cookie, HTTP-Cookies, 2026-11-19
+
+Frage Martins beim Profil-Ticket. In der Engine nachgesehen (nicht geraten):
+
+    localStorage/sessionStorage ... js/window.go: newStorage("local"/"session"),
+                                   getItem, setItem, removeItem, clear, key,
+                                   length sind da; die Ablage ist eine Map im
+                                   JS-Binder und stirbt mit dem Render. Kein
+                                   exportierter Zugang von aussen, weder lesen
+                                   noch vorbelegen.
+    document.cookie ............. js/dom.go: ein String im Binder, per
+                                   mergeCookie fortgeschrieben; NICHT mit dem
+                                   HTTP-Jar verbunden, startet leer.
+    HTTP-Cookies ................ fetch.Session haelt genau einen Jar im
+                                   net/http-Client; er traegt ueber Anfragen
+                                   hinweg (TestCookieSurvivesTwoRequests).
+
+Folge fuer das Profil: Cookies und Verlauf lassen sich speichern, localStorage
+nicht - jedenfalls nicht ohne Aenderung an der Engine. Ein Klick auf eine
+Kastenzeile schaltet jetzt um und feuert click und change (joshua-ihr.7).
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
