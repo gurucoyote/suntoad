@@ -185,3 +185,34 @@ func TestBreaksCutBetweenLinesNotInside(t *testing.T) {
 		}
 	}
 }
+
+// TestWordGapNeedsSpaceInThePreviousElement is the counter-test to the span
+// rule: an element whose own text has no whitespace must not gain a space
+// between its runs, or a word split by a styling span would fall apart.
+func TestWordGapNeedsSpaceInThePreviousElement(t *testing.T) {
+	if wordGap(false, "Hallo", "Welt", 18, 0.2) {
+		t.Error("a node without whitespace in its text got a space between its runs")
+	}
+}
+
+// TestWordGapGuardsPunctuation keeps the rule from splitting before a full
+// stop or after an opening bracket.
+func TestWordGapGuardsPunctuation(t *testing.T) {
+	for _, tc := range []struct {
+		prevSpace  bool
+		prev, next string
+		size, gap  float64
+		want       bool
+	}{
+		{true, "and", "versatile", 18, 0.2, true},
+		{true, "interfaces", ".", 18, 0.2, false},
+		{true, "(", "a)", 18, 0.2, false},
+		{false, "and", "versatile", 18, 0.2, false},
+		{true, "Hallo", "Welt", 18, -40, false},
+	} {
+		got := wordGap(tc.prevSpace, tc.prev, tc.next, tc.size, tc.gap)
+		if got != tc.want {
+			t.Errorf("wordGap(%q, %q, %q, gap %v): got %v, want %v", tc.prev, tc.next, "", tc.gap, got, tc.want)
+		}
+	}
+}

@@ -184,12 +184,17 @@ type recorder struct {
 	spans  []span
 
 	node     *dom.Node
+	raw      *dom.Node // the node the mark named, text node included
 	artifact bool
 
 	cur       *line
 	block     int // index of the open block, -1 before the first
 	lastY     float64
 	lastRight float64
+	lastRaw   *dom.Node          // node of the previous run, for the space rule
+	lastText  string             // text of the previous run
+	lastSpace bool               // whether that node's own text holds a space
+	spaceText map[*dom.Node]bool // cached answers for the space rule
 }
 
 type line struct {
@@ -209,6 +214,7 @@ type line struct {
 // elements, so it is resolved to the nearest element that holds it.
 func (r *recorder) Mark(m paint.Mark) {
 	r.node = elementOf(m.Node)
+	r.raw = m.Node
 	r.artifact = m.Artifact
 }
 
@@ -253,14 +259,20 @@ func (r *recorder) Glyphs(run *paint.GlyphRun) {
 	if r.cur.started {
 		// The previous run ended at lastRight, its last glyph's advance
 		// included; a gap beyond that is the space the layout inserted.
-		// Without one the runs are one word split by the shaper.
-		if run.X-r.lastRight > 0.1*run.Size {
+		// Without one the runs are one word split by the shaper - unless the
+		// run comes from another node: a page that puts every word in its own
+		// span (measured on vuejs.org: 0.2 px between words, no space run at
+		// all) then needs the space back, or the text reads
+		// "andversatileframeworkforbuildingwebuserinterfaces".
+		if run.X-r.lastRight > 0.1*run.Size || wordGap(r.lastSpace, r.lastText, text, run.Size, run.X-r.lastRight) {
 			r.cur.text.WriteByte(' ')
 			r.cur.space = true
 		}
 	}
 	r.cur.text.WriteString(text)
 	r.cur.started = true
+	r.lastRaw, r.lastText = r.raw, text
+	r.lastSpace = r.nodeHasSpace(r.node)
 	r.lastRight = runRight(run)
 	r.cur.right = r.lastRight
 	r.spans = append(r.spans, span{node: r.node, text: text, space: r.cur.space})
@@ -278,6 +290,71 @@ func runRight(run *paint.GlyphRun) float64 {
 		adv = float64(run.Font.GlyphAdvance(last.ID)) / float64(run.Font.UnitsPerEm()) * run.Size
 	}
 	return run.X + last.X + adv
+}
+
+// wordGap decides whether two runs that sit on top of each other are two
+// words rather than one. They are, when they come from different nodes and
+// both sides look like the end and the start of a word: no punctuation where
+// they meet. A negative gap means the runs overlap, which only happens with
+// neighbouring boxes, never inside a word.
+func wordGap(prevNodeHasSpace bool, lastText, text string, size, gap float64) bool {
+	// Two runs that touch are two words when the element the previous run
+	// came from writes its text with spaces (measured on vuejs.org: the h1
+	// holds "The Progressive JavaScript Framework", the accent span only
+	// "Progressive"), and one word when it does not ("<span>Hallo</span>
+	// <span>Welt</span>" without whitespace is "HalloWelt").
+	if !prevNodeHasSpace {
+		return false
+	}
+	if gap < -0.5*size {
+		return false
+	}
+	prev := []rune(lastText)
+	next := []rune(text)
+	if len(prev) == 0 || len(next) == 0 {
+		return false
+	}
+	if strings.ContainsRune(" 	(", prev[len(prev)-1]) {
+		return false
+	}
+	if strings.ContainsRune(" .,;:!?)]}%\u00b0\u2013\u2014-'\u2019\"", next[0]) {
+		return false
+	}
+	return true
+}
+
+// nodeHasSpace says whether an element's own text contains whitespace, which
+// is how the page tells us its words apart. The answer is cached: a page has
+// a few hundred elements and thousands of runs.
+func (r *recorder) nodeHasSpace(n *dom.Node) bool {
+	if n == nil {
+		return false
+	}
+	if r.spaceText == nil {
+		r.spaceText = map[*dom.Node]bool{}
+	}
+	if v, ok := r.spaceText[n]; ok {
+		return v
+	}
+	v := false
+	var walk func(*dom.Node)
+	walk = func(x *dom.Node) {
+		if v || x == nil {
+			return
+		}
+		if x.Type == dom.Text {
+			if strings.ContainsAny(x.Text, " \t\n\r") {
+				v = true
+			}
+			return
+		}
+		for _, c := range x.Children {
+			walk(c)
+		}
+	}
+	walk(n)
+	r.spaceText[n] = v
+	return v
 }
 
 func sameBaseline(a, b float64) bool {

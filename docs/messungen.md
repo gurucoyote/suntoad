@@ -400,6 +400,39 @@ zweimal ein (gemessen: zwei h3, zwei header, zwei footer im Elementindex).
   placeholder, dann die Art des Feldes ("Textfeld", "Passwort", ...).
   Test TestUnnamedFieldStillHasAName.
 
+## Wortabstaende bei einem span pro Wort, 2026-11-19
+
+    /tmp/joshua -plain -cols 80 'https://vuejs.org/' | sed -n '5,13p'
+    /tmp/joshua -plain -cols 80 'https://de.wikipedia.org/wiki/Terminalemulation' > /tmp/wiki.after
+
+Vorher:  "# TheProgressive", "andversatileframeworkforbuildingwebuserinterfaces."
+Nachher: "# The Progressive", "and versatile framework for building web user interfaces."
+
+Gemessen an den Laeufen: zwischen "and" und "versatile" liegen 0,20 px, ein
+Leerlauf wird gar nicht gemalt - die alte Regel (Abstand groesser als 0,1 mal
+Schriftgroesse) konnte das nie erkennen. Der Leerlauf steckt in den Metriken,
+nicht in einem eigenen Lauf. Das Tagline der Seite setzt letter-spacing -1,5px,
+daher auch "The"/"Progressive" mit -0,5 px Abstand.
+
+Neue Regel in textlayer: beruehren sich zwei Laeufe, sind sie zwei Woerter,
+wenn der Knoten des vorigen Laufs in seinem eigenen Text Leerzeichen hat. Ein
+span pro Wort in einem h1 mit Leerzeichen im Text bekommt damit sein
+Leerzeichen; <span>Hallo</span><span>Welt</span> ohne Leerzeichen bleibt ein
+Wort. Dazu Satzzeichen-Wachen: nach einer Klammer auf und vor einem Punkt kein
+Leerzeichen, und ein Ueberlappen von mehr als einer halben Schriftgroesse
+zaehlt nicht als Wortgrenze.
+
+Gegenprobe Wikipedia: 222 Zeilen vorher und nachher, diff leer bis auf
+Fussnoten ("[ 1] [ 2]" wird "[1][2]", weil der sup-Knoten keinen Leerraum im
+Text hat - richtig so).
+
+Ehrlich zur Sperre: ein Integrationstest konnte den Fall nicht nachstellen
+(word-spacing/letter-spacing erzeugte in der Engine weiter einen echten
+Abstand, der Test bestand auch mit abgeschalteter Regel). Geprueft ist die
+Entscheidung durch TestWordGapGuardsPunctuation und
+TestWordGapNeedsSpaceInThePreviousElement; der Beleg fuer die Wirkung ist die
+Messung oben. Die Verdrahtung in Glyphs traegt keinen eigenen Test.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
