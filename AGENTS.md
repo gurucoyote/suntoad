@@ -94,22 +94,22 @@ genannt:
 
 Drei Fragen, in dieser Reihenfolge:
 
-1. Darf ich es benutzen? Alles ausser GPL, AGPL und "keine Lizenz" ist in der
-   Regel unproblematisch fuer dieses Projekt; GPL/AGPL wuerde joshua als
+1. Darf ich es benutzen? Alles außer GPL, AGPL und "keine Lizenz" ist in der
+   Regel unproblematisch für dieses Projekt; GPL/AGPL würde joshua als
    Ganzes mitziehen, das ist eine eigene Entscheidung Martins. Ohne Lizenzdatei
    gilt: alle Rechte vorbehalten, also nicht benutzen.
 2. Welche Pflichten entstehen? MIT und BSD verlangen den Copyright-Hinweis,
-   Apache-2.0 zusaetzlich eine NOTICE-Datei, das Kennzeichnen von Aenderungen
+   Apache-2.0 zusätzlich eine NOTICE-Datei, das Kennzeichnen von Änderungen
    und die Weitergabe des Lizenztextes; bei Apache muss die NOTICE also
    mitgeliefert werden, sonst ist die Lizenz verletzt, nicht nur unsauber.
 3. Passt es zum Rest? Die Lizenz des Fremdmoduls bleibt die des Fremdmoduls;
-   joshua darf BSD-3 bleiben, solange die Pflichten erfuellt sind. Ein
-   Copyleft-Modul in einer Bibliothek, die wir weitergeben, aendert dagegen
+   joshua darf BSD-3 bleiben, solange die Pflichten erfüllt sind. Ein
+   Copyleft-Modul in einer Bibliothek, die wir weitergeben, ändert dagegen
    die Lizenz des Ganzen.
 
-Der Befund (Modul, Lizenz, Pflichten) gehoert in den Commit-Text oder ins
+Der Befund (Modul, Lizenz, Pflichten) gehört in den Commit-Text oder ins
 Ticket. Die Lizenztexte selbst werden nicht kopiert, solange wir kein Binary
-weitergeben; wer joshua spaeter als fertiges Programm verteilt, muss sie
+weitergeben; wer joshua später als fertiges Programm verteilt, muss sie
 beilegen.
 
 Code and solutions may be copied from `/root/akmesh` into this repository.

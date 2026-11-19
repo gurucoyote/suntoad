@@ -123,6 +123,6 @@ diesem Repo.
 
 ## Lizenz
 
-BSD-3-Clause, siehe LICENSE. Die Abhaengigkeiten stehen unter eigenen Lizenzen
+BSD-3-Clause, siehe LICENSE. Die Abhängigkeiten stehen unter eigenen Lizenzen
 (Engine und PDF-Bibliothek BSD-3-Clause, goldmark MIT); vor jeder neuen
-Abhaengigkeit wird die Lizenz geprueft, siehe AGENTS.md.
+Abhängigkeit wird die Lizenz geprüft, siehe AGENTS.md.
