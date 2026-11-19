@@ -44,10 +44,11 @@ Befehle nach einem Doppelpunkt:
     :removeHistory     den Verlauf ganz löschen (auch rh)
     :saveHtml <datei>  den Quelltext sichern
     :savePdf <datei>   ein getaggtes PDF sichern
+    :saveDocx <datei>  ein Word-Dokument sichern, Links anklickbar
     :help              die Liste der Befehle
     :quit              beenden
 
-Ohne Dateinamen nehmen saveHtml und savePdf den Titel der Seite.
+Ohne Dateinamen nehmen saveHtml, savePdf und saveDocx den Titel der Seite.
 
 Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"joshua/internal/browser"
+	"joshua/internal/docx"
 	"joshua/internal/pdfdoc"
 )
 
@@ -43,6 +44,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.saveHTML(rest)
 	case "savepdf", "sp":
 		return false, a.savePDF(rest)
+	case "savedocx", "sd":
+		return false, a.saveDocx(rest)
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -200,6 +203,34 @@ func (a *app) saveHTML(name string) error {
 	return nil
 }
 
+// saveDocx writes a .docx of the page. The source is the page's own HTML - a
+// Markdown file is HTML by the time the page exists, so one path serves both.
+// A page the browser built itself (the history list) has no source and says so,
+// because a document of the browser's own list is not what the command means.
+func (a *app) saveDocx(name string) error {
+	if a.page.Built {
+		a.msg = "diese Seite hat keinen Quelltext"
+		return nil
+	}
+	file, err := saveName(name, a.suggestName(), ".docx")
+	if err != nil {
+		a.msg = err.Error()
+		return nil
+	}
+	out, err := os.Create(file)
+	if err != nil {
+		a.msg = "kein docx: " + err.Error()
+		return nil
+	}
+	defer out.Close()
+	if err := docx.FromHTML(out, []byte(a.page.Source()), a.page.BaseURL()); err != nil {
+		a.msg = "kein docx: " + err.Error()
+		return nil
+	}
+	a.msg = "docx gespeichert: " + file
+	return nil
+}
+
 // savePDF writes a tagged PDF through the same code cmd/html2pdf uses.
 func (a *app) savePDF(name string) error {
 	if a.page.Built {
@@ -286,10 +317,12 @@ func helpPage() *browser.Page {
 		":removeHistory    den Verlauf ganz löschen (auch: rh)",
 		":saveHtml <datei>  den Quelltext der Seite sichern",
 		":savePdf <datei>   ein getaggtes PDF der Seite sichern",
+		":saveDocx <datei>  ein Word-Dokument der Seite sichern",
 		":help             diese Liste (auch: h)",
 		":quit             beenden (auch: q)",
 		"",
-		"Ohne Dateinamen nehmen saveHtml und savePdf den Titel der Seite.",
+		"Ohne Dateinamen nehmen saveHtml, savePdf und saveDocx den Titel der Seite.",
+		"Links stehen im Word-Dokument als anklickbare Verweise.",
 		"Tasten: v Verlauf, / und ? suchen, dd löscht eine Verlaufszeile, B und F blättern zurück und vor.",
 	}
 	items := make([]browser.ListItem, 0, len(rows))

@@ -671,6 +671,42 @@ Navigationsmenues - die Artikel selbst enthalten dort keine Aufzaehlung. Eine
 Eigenheit bleibt: ein Menue mit EINEM Eintrag bekommt auch einen Punkt, weil
 die Engine kein ul-Element kennt, sondern nur li-Bloecke.
 
+## docx-Ausgabe: HTML nach Word, 2026-11-19
+
+Ein .docx wird im Paket internal/docx von Hand geschrieben (ZIP mit sechs
+Teilen), Vorbild war akmesh/internal/docxgen. Der Hauptweg ist HTML:
+`docx.FromHTML(w, quelltext, basisURL)`. Eine Markdown-Seite geht denselben Weg,
+weil sie beim Laden schon HTML ist.
+
+    Wikipedia (Terminalemulation) .. 11927 Bytes, in LibreOffice geoeffnet,
+                                     danach 158 klickbare Links im HTML-Export
+    README.md (Markdown) .......... aus dem Browser :saveDocx, in LibreOffice
+                                     gelesen, Text und Listen stimmen
+    Test-HTML ..................... Titel, Absatz, fett/kursiv/code, zwei
+                                     Listen, Tabelle, Codeblock, Zitat, Bild
+
+Zwei Fehler, die nur das echte Werkzeug zeigte:
+
+- Ohne `xmlns:r` am w:document ist jedes `r:id` im w:hyperlink ein unbekanntes
+  Attribut, und LibreOffice sagt nur "source file could not be loaded". Die
+  XML-Pruefung im Test war gruen, weil die Datei wohlgeformt blieb. Seitdem
+  prueft TestDocumentDeclaresRelationshipNamespace die Deklaration.
+- Beim Falten der Leerzeichen fiel das Leerzeichen vor einem <code> weg und das
+  dahinter gleich mit: aus "cmd <code>x</code> schreibt" wurde "cmdxschreibt".
+  Ursache war fold(), das ein fuehrendes Leerzeichen verwirft. Jetzt werden
+  Anfang und Ende vor dem Falten gelesen, und ein geschuldetes Leerzeichen wird
+  vor dem Wechsel der Laufart geschrieben, damit es nicht im Code landet.
+  TestSpacesAroundInlineCode haelt das fest.
+
+Weitere Befunde:
+
+- Zwei geordnete Listen brauchen zwei Nummern-Instanzen (`NumberedList`), sonst
+  zaehlt Word die zweite Liste weiter: 3, 4 statt 1, 2.
+- Ein Link auf "#abschnitt" wird reiner Text; ein Lesezeichen im Word-Dokument
+  gibt es noch nicht.
+- Schriften und Absaetze kommen aus der Seite, nicht aus dem Bildschirm: das
+  Dokument zeigt den Quelltext, nicht den Stand nach Skripten.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

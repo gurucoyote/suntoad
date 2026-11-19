@@ -70,6 +70,9 @@ func WebAddress(s string) string {
 // the browser built itself (the history) has none.
 func (p *Page) Source() string { return p.html }
 
+// BaseURL is the address the source's relative links are resolved against.
+func (p *Page) BaseURL() string { return p.baseURL }
+
 // LinkRef is a target found in a line.
 type LinkRef struct {
 	Col  int    // rune index in the line's text where the link starts
