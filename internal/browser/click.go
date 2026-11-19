@@ -26,7 +26,8 @@ func (p *Page) withLive(ctx context.Context, s *fetch.Session, fn func(live *eng
 	if p.html == "" {
 		return nil, false, fmt.Errorf("no source for %s", p.URL)
 	}
-	root, err := dom.Parse(p.html)
+	source := p.sourceWithStorage(s)
+	root, err := dom.Parse(source)
 	if err != nil {
 		return nil, false, err
 	}
@@ -36,16 +37,18 @@ func (p *Page) withLive(ctx context.Context, s *fetch.Session, fn func(live *eng
 		cols = 20
 	}
 	vp := image.Rect(0, 0, int(float64(cols)*pxPerCol+0.5), int(layoutHeight+0.5))
-	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: p.html}
+	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: source}
 
 	live, err := e.OpenDocument(ctx, doc, vp)
 	if err != nil {
 		return nil, false, fmt.Errorf("script for %s: %w", p.URL, err)
 	}
 	els := live.Elements()
+	p.collectStorage(s, live)
 	before := fingerprint(root)
 	runErr := fn(live, root)
 	changed := fingerprint(root) != before
+	p.collectStorage(s, live)
 	live.Close()
 	if runErr != nil {
 		return nil, changed, runErr

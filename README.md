@@ -28,6 +28,14 @@ Links zum Folgen und Verlauf zurück.
 ## Der Browser
 
     go run ./cmd/joshua https://de.wikipedia.org/wiki/Terminalemulator
+    go run ./cmd/joshua -profile arbeit https://beispiel.de/   # eigenes Profil
+
+Das Profil liegt unter `$XDG_STATE_HOME/joshua/<name>/` (sonst
+`~/.local/state/joshua/<name>/`) und hält drei Dateien: `cookies.json`,
+`history.json` und `storage.json` mit dem localStorage je Origin. Cookies
+gehen über den Jar der Sitzung; den Speicher der Seiten liest der Browser nach
+dem Laden aus und schreibt ihn beim nächsten Aufruf als Skript an den Anfang
+der Seite, weil die Engine ihn nur innerhalb eines Dokuments hält.
     go run ./cmd/joshua testdata/probe.html
     go run ./cmd/joshua -plain testdata/probe.html   # nur Text, kein Vollbild
 

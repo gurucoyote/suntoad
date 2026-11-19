@@ -535,6 +535,33 @@ Folge fuer das Profil: Cookies und Verlauf lassen sich speichern, localStorage
 nicht - jedenfalls nicht ohne Aenderung an der Engine. Ein Klick auf eine
 Kastenzeile schaltet jetzt um und feuert click und change (joshua-ihr.7).
 
+## Profil: was auf der Platte landet, 2026-11-19
+
+    XDG_STATE_HOME=/tmp/jprof /tmp/joshua -profile test 'https://lite.duckduckgo.com/lite/?q=terminalemulator'
+
+Nach zwei Aufrufen (Wikipedia, DuckDuckGo lite):
+
+    /tmp/jprof/joshua/test/cookies.json ... 10 Cookies
+    /tmp/jprof/joshua/test/history.json ... 3 Eintraege mit Zeit, URL, Titel
+    /tmp/jprof/joshua/test/storage.json ... localStorage je Origin
+
+Messungen, auf denen das ruht (fetch/storage_prelude_test.go):
+
+- localStorage lebt nur INNERHALB eines Dokuments: ein zweites Dokument auf
+  demselben Engine sieht nichts (getItem -> null), auch nicht bei gleichem
+  Origin. Ein Vorab-Dokument zum Fuellen taugt also nicht.
+- Ein Skript am Anfang des HTML wirkt: die Seitenskripte lesen danach
+  "korb=3 artikel" aus localStorage und "sitzung=abc123" aus document.cookie.
+- Der Rueckweg geht per Eval: JSON-Dump aller Schluessel, gemessen
+  {"warenkorb":"3 artikel","sprache":"de"}.
+- document.cookie ist ebenfalls an das Dokument gebunden (im naechsten
+  Dokument leer) und haengt nicht am HTTP-Jar; HTTP-Cookies tragen dagegen
+  ueber Anfragen und jetzt auch ueber Prozessgrenzen (profile/jar.go).
+
+Ende-zu-Ende: TestProfileCarriesLocalStorageBetweenLoads - erster Aufruf
+schreibt "3 artikel", zweiter Aufruf liest es, und ein dritter nach erneutem
+Oeffnen des Profils ebenfalls.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

@@ -21,16 +21,18 @@ import (
 	"joshua/internal/browser"
 	"joshua/internal/viewer"
 	"joshua/nav"
+	"joshua/profile"
 )
 
 func main() {
 	cols := flag.Int("cols", 0, "width in columns (0 = terminal width)")
 	plain := flag.Bool("plain", false, "print the text instead of the full screen")
 	timeout := flag.Duration("timeout", 60*time.Second, "time limit for fetch and layout")
+	profName := flag.String("profile", "default", "profile: keeps cookies, history and page storage")
 	flag.Parse()
 
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: joshua [-cols N] [-plain] [-timeout 60s] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: joshua [-cols N] [-plain] [-timeout 60s] [-profile NAME] URL|FILE")
 		os.Exit(2)
 	}
 	target := flag.Arg(0)
@@ -38,7 +40,19 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 
+	prof, err := profile.Open(*profName)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "joshua: profile: %v\n", err)
+		os.Exit(1)
+	}
 	sess := fetch.New()
+	sess.Client().Jar = prof.Jar()
+	sess.SetStore(prof)
+	defer func() {
+		if err := prof.Save(); err != nil {
+			fmt.Fprintf(os.Stderr, "joshua: profile not saved: %v\n", err)
+		}
+	}()
 	w := *cols
 	if w == 0 {
 		w = 80
@@ -53,9 +67,10 @@ func main() {
 		for _, l := range page.Lines {
 			fmt.Println(l.Text)
 		}
+		prof.Visit(page.URL, page.Title)
 		return
 	}
-	if err := run(ctx, sess, page); err != nil {
+	if err := run(ctx, sess, prof, page); err != nil {
 		fmt.Fprintf(os.Stderr, "joshua: %v\n", err)
 		os.Exit(1)
 	}
@@ -74,6 +89,7 @@ type entry struct {
 // app is the running browser: one page, one screen, the history behind it.
 type app struct {
 	sess *fetch.Session
+	prof *profile.Profile
 	scr  tcell.Screen
 	view *viewer.Viewer
 	page *browser.Page
@@ -84,7 +100,7 @@ type app struct {
 	pendingG bool
 }
 
-func run(ctx context.Context, sess *fetch.Session, page *browser.Page) error {
+func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, page *browser.Page) error {
 	scr, err := tcell.NewScreen()
 	if err != nil {
 		return err
@@ -98,7 +114,7 @@ func run(ctx context.Context, sess *fetch.Session, page *browser.Page) error {
 	if err := page.Relayout(ctx, sess, cols); err != nil {
 		return err
 	}
-	a := &app{sess: sess, scr: scr, view: &viewer.Viewer{}}
+	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}}
 	a.setPage(page)
 
 	for {
@@ -123,6 +139,9 @@ func run(ctx context.Context, sess *fetch.Session, page *browser.Page) error {
 
 // setPage shows p from the top.
 func (a *app) setPage(p *browser.Page) {
+	if a.prof != nil {
+		a.prof.Visit(p.URL, p.Title)
+	}
 	a.page = p
 	a.view.Lines = p.Runes()
 	if len(a.view.Lines) == 0 {

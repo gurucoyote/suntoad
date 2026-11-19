@@ -27,7 +27,21 @@ const maxBodyBytes = 32 << 20
 // Session is one browsing session: an engine, its HTTP client and the cookie
 // jar that client keeps.
 type Session struct {
-	eng *engine.Engine
+	eng   *engine.Engine
+	store Store
+}
+
+// Store is where a host keeps what a page's own scripts write into
+// localStorage, so it survives between runs. The engine keeps that area
+// inside one document's JS session and exports nothing of it (measured
+// 2026-11-19), so the values are read out with an eval and put back with a
+// script at the top of the page.
+type Store interface {
+	// Prelude is a script to run before the page's own scripts, empty when
+	// nothing is stored for the origin.
+	Prelude(origin string) string
+	// SetStorage replaces the values stored for an origin.
+	SetStorage(origin string, values map[string]string)
 }
 
 // New returns a session with the engine's defaults: a browser-like client
@@ -42,6 +56,12 @@ func New() *Session {
 func NewWith(e *engine.Engine) *Session {
 	return &Session{eng: e}
 }
+
+// SetStore hands the session the place to keep page storage.
+func (s *Session) SetStore(st Store) { s.store = st }
+
+// Store is the configured store, nil when the session keeps nothing.
+func (s *Session) Store() Store { return s.store }
 
 // Engine exposes the engine, for layout and rendering.
 func (s *Session) Engine() *engine.Engine { return s.eng }

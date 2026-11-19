@@ -9,6 +9,7 @@ package browser
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 
 	"joshua/fetch"
 	"joshua/nav"
+	"joshua/profile"
 	"joshua/textlayer"
 )
 
@@ -122,11 +124,12 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	// todomvc.com/examples/vue, where two passes on one tree gave two h3, two
 	// headers and two footers, and two separate trees gave an element index
 	// whose geometry no longer matched the text.
-	root, err := dom.Parse(p.html)
+	source := p.sourceWithStorage(s)
+	root, err := dom.Parse(source)
 	if err != nil {
 		return err
 	}
-	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: p.html}
+	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: source}
 
 	// The live document is here for one thing: the hit-test index, which is
 	// the only place the engine names a form control with a rectangle
@@ -137,6 +140,9 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 		return fmt.Errorf("element index of %s: %w", p.URL, err)
 	}
 	els := live.Elements()
+	// What the page's own scripts wrote into localStorage goes back to the
+	// profile, so the next run can hand it in before they run again.
+	p.collectStorage(s, live)
 	live.Close()
 
 	wasNoJS := e.DisableJS
@@ -296,4 +302,61 @@ func absPath(p string) string {
 		return p
 	}
 	return a
+}
+
+// sourceWithStorage is the page's HTML with the profile's stored values
+// injected as a script at the top of the document, so the page's own scripts
+// find them. Without a store the HTML is untouched.
+func (p *Page) sourceWithStorage(s *fetch.Session) string {
+	st := s.Store()
+	if st == nil {
+		return p.html
+	}
+	origin := profile.OriginOf(p.URL)
+	if origin == "" {
+		return p.html
+	}
+	script := st.Prelude(origin)
+	if script == "" {
+		return p.html
+	}
+	tag := "<script>" + script + "</script>"
+	lower := strings.ToLower(p.html)
+	for _, anchor := range []string{"<head>", "<head ", "<html>", "<html "} {
+		if i := strings.Index(lower, anchor); i >= 0 {
+			// Insert after the opening tag's ">" so attributes stay intact.
+			if j := strings.Index(p.html[i:], ">"); j >= 0 {
+				at := i + j + 1
+				return p.html[:at] + tag + p.html[at:]
+			}
+		}
+	}
+	return tag + p.html
+}
+
+// collectStorage reads the page's localStorage out of the live session and
+// hands it to the store. Silent on purpose: a page without storage, or with
+// a session that refuses the eval, is not an error for the browser.
+func (p *Page) collectStorage(s *fetch.Session, live *engine.LiveDocument) {
+	st := s.Store()
+	if st == nil {
+		return
+	}
+	origin := profile.OriginOf(p.URL)
+	if origin == "" {
+		return
+	}
+	raw, err := live.Eval(profile.DumpScript)
+	if err != nil {
+		return
+	}
+	str, ok := raw.(string)
+	if !ok {
+		return
+	}
+	var values map[string]string
+	if err := json.Unmarshal([]byte(str), &values); err != nil {
+		return
+	}
+	st.SetStorage(origin, values)
 }
