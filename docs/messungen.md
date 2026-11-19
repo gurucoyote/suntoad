@@ -706,6 +706,10 @@ Weitere Befunde:
   gibt es noch nicht.
 - Schriften und Absaetze kommen aus der Seite, nicht aus dem Bildschirm: das
   Dokument zeigt den Quelltext, nicht den Stand nach Skripten.
+- Rueckspiegelung nach akmesh (Commit 0b3f72a): dessen md2docx hat dieselbe
+  Link-Behandlung bekommen, samt r:-Namensraum. Belegt: /tmp/link.md ueber
+  akmesh md2docx, in LibreOffice geoeffnet, der Verweis ist im Export ein
+  <a href="https://example.com/ziel">.
 
 ## Prüfwerkzeuge auf diesem Rechner
 
