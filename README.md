@@ -42,7 +42,9 @@ Tasten, wie in einer NVDA-Leseansicht:
     l, L                 nächste, vorherige Liste
     e, E                 nächstes, vorheriges Eingabefeld
     Tab, Shift+Tab       nächster, vorheriger Link
-    Enter                Link folgen oder Feld bearbeiten (und abschicken)
+    Enter                Link folgen oder Feld bearbeiten (und abschicken;
+                         bei Feldern ohne Formular gibt die Taste der Seite
+                         das Enter, das sie erwartet)
     S                    Formular mit den dastehenden Werten abschicken
     B, F                 zurück, vor
     /, ?                 vorwärts, rückwärts suchen

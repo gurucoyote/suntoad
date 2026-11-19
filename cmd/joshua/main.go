@@ -506,9 +506,17 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	return a.submit(ctx, f)
 }
 
-// submit sends the field's form and shows the answer.
+// submit sends the field's form and shows the answer. A control without a
+// form is driven by its page's script instead: the value goes in, the page
+// gets its Enter, and the answer is the page as it stands afterwards.
 func (a *app) submit(ctx context.Context, f *browser.Field) error {
-	page, err := a.page.Submit(ctx, a.sess, f)
+	var page *browser.Page
+	var err error
+	if f.Form < 0 {
+		page, err = a.page.PressField(ctx, a.sess, f, f.Value)
+	} else {
+		page, err = a.page.Submit(ctx, a.sess, f)
+	}
 	if err != nil {
 		return err
 	}

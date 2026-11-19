@@ -433,6 +433,29 @@ Entscheidung durch TestWordGapGuardsPunctuation und
 TestWordGapNeedsSpaceInThePreviousElement; der Beleg fuer die Wirkung ist die
 Messung oben. Die Verdrahtung in Glyphs traegt keinen eigenen Test.
 
+## Felder ohne Formular, 2026-11-19
+
+    /tmp/joshua https://todomvc.com/examples/vue/dist/
+    tmux send-keys -t josh 'e' Enter 'Brot kaufen' Enter
+
+TodoMVC/Vue: das Feld haengt an keyup.enter, es gibt kein <form>. Vorher kam
+"field ... belongs to no form". Jetzt stellt PressField die Seite aus ihrem
+HTML neu her, laesst EINEN Skript-Durchlauf die App einhaengen, setzt den Wert
+ueber die Seitzensitzung, gibt input, change, keydown und keyup mit "Enter",
+und nimmt den Text danach mit abgeschalteten Skripten aus demselben Baum auf.
+
+Ergebnis in tmux: 21 Zeilen vorher, 35 Zeilen nachher, mit "Brot kaufen",
+"1" und "item left" - der Handler der Seite ist gelaufen. Kosten: ein
+Skript-Durchlauf je Tastendruck.
+
+Test: TestFieldWithoutFormIsDrivenByItsScript (Seite mit eigenem keyup-Handler
+schreibt einen Absatz). Mutation geprueft: ohne das keyup-Ereignis meldet der
+Test "the page's own handler did not run".
+
+Grenzen: das Feld wird ueber id, name, placeholder, Klasse oder Tag gesucht -
+ein Feld ohne eines davon trifft das erste seiner Art; Seiten, deren Handler
+auf andere Tasten oder auf Maus hoeren, bleiben unbedient.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

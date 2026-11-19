@@ -122,6 +122,14 @@ Abgeschickt wird über fetch: GET wird zur Adresse mit Abfrage, POST zum
 Formularkörper. Mitgeschickt wird alles, was das Formular mitschicken würde,
 hidden inputs also auch; ein nicht angekreuztes Kästchen nicht.
 
+Ein Feld ohne Formular - eine App, die nur auf Enter im Feld hört - wird
+anders bedient: die Seite wird aus ihrem HTML neu aufgebaut, ein Skript-
+Durchlauf hängt die App ein, der Wert geht über die Seitensitzung hinein,
+und die Seite bekommt input, change, keydown und keyup mit Enter. Danach
+wird der Text mit abgeschalteten Skripten aus demselben Baum genommen. Das
+kostet einen Durchlauf pro Tastendruck und ist der einzige Weg zu Seiten wie
+TodoMVC mit Vue (gemessen 2026-11-19).
+
 Nicht gebaut: Mehrfachauswahl, Datei-Upload, Radio-Gruppen als Auswahl,
 mehrzeilige Textarea (sie erscheint einzeilig), Formulare ohne Knopf.
 
