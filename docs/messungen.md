@@ -494,6 +494,26 @@ Grenze aus dem Code: Listener am window erreicht der Dispatcher nicht, weil
 window nicht in der Parent-Kette der Knoten liegt (dokumentiert in js/events.go);
 Delegation am document funktioniert.
 
+## Eingabe ueber die Engine-API, 2026-11-19
+
+PressField auf Focus/Type/KeyDown umgestellt (pressfield.go). Gemessen mit
+TestInputCostAndCheckbox (Seite mit Textfeld, Kasten, Knopf):
+
+    Focus ......................... 22 ms
+    Type, 10 Zeichen .............. 38 ms gesamt, 4 ms je Zeichen
+    Backspace ..................... 2,3 ms   (Type haengt an, loescht nicht)
+    Klick auf Knopf ............... Handler laeuft ("Knopfklick angekommen")
+    Klick auf Kasten .............. Handler laeuft, aber checked bleibt false,
+                                    checked-Attribut bleibt leer: der Klick
+                                    schaltet NICHT um (keine Default-Aktion)
+
+TodoMVC mit Vue nach dem Umbau erneut in tmux: 21 Zeilen vorher, 35 nachher,
+"Milch holen" drin - der Weg ueber die Engine-API traegt dieselbe Seite.
+
+Falle fuer den Renderer-Entwurf: ein zweites OpenDocument auf einem schon
+geparsten Baum fuehrt die Skripte der Seite NICHT erneut aus, also gibt es dann
+keine Listener. Deshalb baut PressField den Baum jedes Mal frisch aus dem HTML.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
