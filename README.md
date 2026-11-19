@@ -11,8 +11,11 @@ Name, den Falken ihm gab.
 ## Stand
 
 Das Projekt ist am 2026-11-19 aus dem Startpad gezogen. Fertig ist das erste
-nutzbare Artefakt: `cmd/html2pdf` schreibt ein getaggtes PDF aus HTML. Der
-Browser selbst ist Absicht, nicht Code.
+nutzbare Artefakt: `cmd/html2pdf` schreibt ein getaggtes PDF aus HTML. Die
+Textschicht `textlayer` steht ebenfalls: sie liest aus dem Paint-Strom eines
+fertigen Layouts die Zeilen in Lesereihenfolge, die Blöcke mit Rolle und
+Überschriftsebene, die Links mit Ziel und die Kandidaten für Seitenumbrüche.
+Der Browser selbst ist Absicht, nicht Code.
 
 - Erster Artefakt, gemessen: siehe `docs/messungen.md`.
 - Plan und Stufen für das getaggte PDF: `docs/design/tagged-pdf.md`.
@@ -35,6 +38,10 @@ Getaggtes PDF aus einer Datei:
     go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/leer.pdf -tag=false
 
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
+
+Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
+
+    go test ./textlayer/ -v
 
 ## Prüfen, dass das PDF wirklich getaggt ist
 

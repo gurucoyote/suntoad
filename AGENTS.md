@@ -32,6 +32,10 @@ keeps a one-line trace to this repository. The prose that led there stays in
 
 - `cmd/html2pdf/`: the first artifact, HTML in, tagged PDF out. `build` is
   the function the tests call; `run` is the CLI.
+- `textlayer/`: the text of a laid-out page as lines, blocks, headings,
+  links and page cut candidates. It records the paint stream, because the
+  engine gives no public way into the layout; the reason and its limits are
+  in its package comment.
 - `testdata/probe.html`: the probe document, one of every structure type the
   engine can tag (heading, paragraph, list, link, table).
 - `docs/design/tagged-pdf.md`: the plan for the tagged PDF, in three stages,

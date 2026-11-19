@@ -61,27 +61,34 @@ y-Achse ist gespiegelt.
 Eine Seite, Probe, ohne Font-Download: 50 bis 70 ms (In-Prozess-Änderung des
 Umbaus, gemessen über die Ausgabe des Kommandos).
 
-## Aufzeichnender Canvas statt Engine-Patch (2026-11-19)
+## Textschicht (textlayer), 2026-11-19
 
 Frage: kommt man an Textzeilen und Seitenschnitte heran, ohne das Fremd-Repo
 zu ändern? PageLayout exportiert nur Info, Links, Paint, Page, PaintVector;
 paginate.Paginate braucht *layout.Box, und den gibt PageLayout nicht heraus.
+Antwort: ja, über einen eigenen paint.Canvas, der Mark und Glyphs
+mitschreibt (Paket textlayer).
 
-Probe: cmd/_probe (eigener paint.Canvas, der Mark und Glyphs mitschreibt),
-über lay.PaintVector auf testdata/probe.html.
+    go test ./textlayer/ -v
 
-    go run ./cmd/_probe testdata/probe.html
+Gemessen auf testdata/probe.html:
 
-Gemessen:
+    12 Zeilen, 12 Blöcke, 1 Link
+    Rollen in Lesereihenfolge: h1, p, p, h2, li, li, th, th, td, td, td, td
+    Überschriftsebenen 1 und 2, Link https://example.com/ mit Text "Verweis"
 
-    glyph runs: 27, distinct baselines: 9, content height: 395 px, links: 1
+Gemessen auf einem im Test erzeugten Dokument (30 Absätze zu je 40 Wörtern,
+A4, Seitenhöhe 1000 px):
 
-Die Grundlinien stehen in Lesereihenfolge (67, 111, 142, 188, 230, 249, 289,
-318, 347), jeder Lauf trägt seinen DOM-Knoten (h1, p, a, li, th, td), der
-Link ist am a-Knoten erkennbar. Damit sind Zeilen, Blöcke und Schnitt-
-kandidaten aus dem Paint-Strom zu gewinnen, ohne die Engine anzufassen.
-Grenze der Messung: nur ein Dokument, ohne Floats, ohne mehrspaltigen Satz,
-und die Zeilenhöhe ist noch nicht gemessen, nur die Grundlinie.
+    91 Zeilen, 2 Umbrüche, also 3 Seiten
+
+Sperre per Mutation geprüft: verwirft man alle Zeilen unterhalb y=200, werden
+TestProbeTextIsCompleteAndInOrder und TestBlocksCarryRoleAndLevel rot.
+
+Grenzen dieser Messung: die Zeilenhöhe ist geschätzt (ascent 0,80 und
+descent 0,25 der Schriftgröße), nicht gemessen; Floats, mehrspaltiger Satz
+und absolut positionierte Kästen sind ungemessen, ebenso die Trennung zweier
+Zellen einer Tabellenzeile, die auf derselben Grundlinie stehen.
 
 ## Prüfwerkzeuge auf diesem Rechner
 

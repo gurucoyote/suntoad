@@ -38,8 +38,9 @@ PageLayout gibt keine Zeilen, keine Blöcke, keine Überschriftsebenen und
 keine Absatzgrenzen heraus — und den layout.Box, in dem sie stehen, gibt es
 auch nicht heraus (gemessen 2026-11-19). Der Weg, der ohne Eingriff in das
 Fremd-Repo belegt ist: ein eigener Canvas, der den Paint-Strom mitschreibt
-(Mark je Knoten, Glyphs je Lauf); er liefert 27 Läufe und 9 Grundlinien in
-Lesereihenfolge auf der Probe. Ticket joshua-pyp. Ein Browser braucht genau
+(Mark je Knoten, Glyphs je Lauf). Er steht als Paket textlayer und liefert
+auf der Probe 12 Zeilen und 12 Blöcke in Lesereihenfolge, mit Rollen,
+Überschriftsebenen, Link und Seitenschnitten. Ein Browser braucht genau
 das: Zeilen zum Vorlesen, Blöcke zum Springen, Links zum Folgen,
 Überschriften als Sprungziele.
 
