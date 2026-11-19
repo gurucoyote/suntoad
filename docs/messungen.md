@@ -578,6 +578,20 @@ In einer tmux-Sitzung mit Profil (drei Eintraege, dann eine Wikipedia-Seite):
 Die Bildschirmabfrage ueber tmux hinkt gelegentlich einen Frame nach: das erste
 v sah wie "nichts passiert" aus, der zweite Abgriff zeigte die fertige Liste.
 
+## Wo das Profil liegt, 2026-11-19
+
+Gerechnet auf diesem Rechner (cmd/_dirprobe, danach entfernt):
+
+    profile.Dir("default") -> /root/.local/state/joshua/default
+    profile.Dir("arbeit")  -> /root/.local/state/joshua/arbeit
+
+Die Ortswahl selbst ist als Funktion pruefbar, ohne die anderen Systeme zu
+starten (profile/paths_test.go, TestStateHomeForSystem): Linux XDG_STATE_HOME
+bzw. ~/.local/state, macOS ~/Library/Application Support, Windows
+%LOCALAPPDATA% bzw. %USERPROFILE%\AppData\Local; JOSHUA_STATE_HOME schlaegt
+alles. Mutation geprueft: "Application Support" durch "Preferences" ersetzt,
+Test rot.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

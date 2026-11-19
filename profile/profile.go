@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -44,20 +45,60 @@ type Profile struct {
 // list is separate and lives in memory.
 const historyLimit = 500
 
-// Dir returns the profile's directory under XDG state.
+// AppName is the directory the browser keeps its profiles under.
+const AppName = "joshua"
+
+// Dir returns the profile's directory, in the place the operating system
+// expects application state: XDG_STATE_HOME under Linux, Application Support
+// under macOS, LocalAppData under Windows. JOSHUA_STATE_HOME overrides the
+// base directory on every system, which is what tests and a portable install
+// use.
 func Dir(name string) (string, error) {
 	if name == "" {
 		return "", fmt.Errorf("profile: empty name")
 	}
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
+	base, err := stateHome()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, name), nil
+}
+
+func stateHome() (string, error) {
+	return stateHomeFor(runtime.GOOS, os.Getenv, os.UserHomeDir)
+}
+
+// stateHomeFor is the path decision on its own, so it can be checked for all
+// three systems on one machine.
+func stateHomeFor(goos string, getenv func(string) string, home func() (string, error)) (string, error) {
+	if v := getenv("JOSHUA_STATE_HOME"); v != "" {
+		return filepath.Join(v, AppName), nil
+	}
+	switch goos {
+	case "windows":
+		if v := getenv("LOCALAPPDATA"); v != "" {
+			return filepath.Join(v, AppName), nil
+		}
+		h, err := home()
 		if err != nil {
 			return "", err
 		}
-		base = filepath.Join(home, ".local", "state")
+		return filepath.Join(h, "AppData", "Local", AppName), nil
+	case "darwin":
+		h, err := home()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(h, "Library", "Application Support", AppName), nil
 	}
-	return filepath.Join(base, "joshua", name), nil
+	if v := getenv("XDG_STATE_HOME"); v != "" {
+		return filepath.Join(v, AppName), nil
+	}
+	h, err := home()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(h, ".local", "state", AppName), nil
 }
 
 // Open loads the profile name, creating its directory when it does not exist.

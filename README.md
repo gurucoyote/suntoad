@@ -30,9 +30,15 @@ Links zum Folgen und Verlauf zurück.
     go run ./cmd/joshua https://de.wikipedia.org/wiki/Terminalemulator
     go run ./cmd/joshua -profile arbeit https://beispiel.de/   # eigenes Profil
 
-Das Profil liegt unter `$XDG_STATE_HOME/joshua/<name>/` (sonst
-`~/.local/state/joshua/<name>/`) und hält drei Dateien: `cookies.json`,
-`history.json` und `storage.json` mit dem localStorage je Origin. Cookies
+Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
+
+    Linux .... $XDG_STATE_HOME/joshua/<name>/, sonst ~/.local/state/joshua/<name>/
+    macOS .... ~/Library/Application Support/joshua/<name>/
+    Windows .. %LOCALAPPDATA%\joshua\<name>\
+
+`JOSHUA_STATE_HOME` überschreibt den Ort auf jedem System. Im Profil liegen
+drei Dateien: `cookies.json`, `history.json` und `storage.json` mit dem
+localStorage je Origin. Cookies
 gehen über den Jar der Sitzung; den Speicher der Seiten liest der Browser nach
 dem Laden aus und schreibt ihn beim nächsten Aufruf als Skript an den Anfang
 der Seite, weil die Engine ihn nur innerhalb eines Dokuments hält.
