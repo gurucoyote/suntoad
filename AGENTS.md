@@ -32,6 +32,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
 
 - `cmd/html2pdf/`: the first artifact, HTML in, tagged PDF out. `build` is
   the function the tests call; `run` is the CLI.
+- `fetch/`: one browsing session - the engine's client with its cookie jar,
+  redirects followed, GET and form POST, plus the chain fetch-layout-text.
 - `textlayer/`: the text of a laid-out page as lines, blocks, headings,
   links and page cut candidates. It records the paint stream, because the
   engine gives no public way into the layout; the reason and its limits are
@@ -61,6 +63,12 @@ Zwei Abhängigkeiten, beide bewusst:
   structure tree.
 
 Further dependencies only by Martin's decision.
+
+Code and solutions may be copied from `/root/akmesh` into this repository.
+Martin said so explicitly on 2026-11-19; it is his own project, not a foreign
+repository, so the usual "own code only" restraint does not apply there.
+Copying still means reading it, adapting it to this repo's style, and saying
+in the commit message where it came from.
 
 ## Build and test
 

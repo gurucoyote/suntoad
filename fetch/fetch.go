@@ -1,0 +1,106 @@
+// Package fetch is the browser's way to a page: one session, one cookie jar,
+// redirects followed, GET and form POST.
+//
+// It does not fetch by itself: the engine's own client does, and the session
+// wraps it. That is the point - the cookies a POST receives are the ones the
+// next GET carries, because both go through the same jar. A session needs no
+// change in the engine, and the day the engine grows its own session type,
+// this package is where it gets swapped.
+package fetch
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/go-webengine/engine"
+	"github.com/go-webengine/engine/dom"
+)
+
+// maxBodyBytes is the most this package reads of any answer; the engine uses
+// the same bound for a page.
+const maxBodyBytes = 32 << 20
+
+// Session is one browsing session: an engine, its HTTP client and the cookie
+// jar that client keeps.
+type Session struct {
+	eng *engine.Engine
+}
+
+// New returns a session with the engine's defaults: a browser-like client
+// (TLS fingerprint, cookie jar, at most ten redirects) and the engine's
+// User-Agent.
+func New() *Session {
+	return &Session{eng: engine.New()}
+}
+
+// NewWith wraps an engine a host has configured itself, for its UserAgent,
+// its limits or a client of its own. The session does not copy the engine.
+func NewWith(e *engine.Engine) *Session {
+	return &Session{eng: e}
+}
+
+// Engine exposes the engine, for layout and rendering.
+func (s *Session) Engine() *engine.Engine { return s.eng }
+
+// Client exposes the HTTP client, so a host can set its timeout or replace
+// the transport. The cookie jar must stay.
+func (s *Session) Client() *http.Client { return s.eng.Client }
+
+// Get fetches a page. Redirects are followed and the document's URL is the
+// one after them; cookies from the answer stay in the session's jar. A 404 or
+// a 500 is NOT an error: the body is parsed as a document, as a browser
+// would. Only a transport failure or an unparsable body is.
+func (s *Session) Get(ctx context.Context, rawurl string) (*engine.Document, error) {
+	return s.eng.Fetch(ctx, rawurl)
+}
+
+// Post submits a form the visitor filled: the values are sent as
+// application/x-www-form-urlencoded, redirects are followed (including the
+// 303 that turns a POST into a GET), and the answer becomes the document.
+//
+// The body is taken as UTF-8. A page answered in another charset is still
+// readable after a GET - the engine decodes it - but a POST answer is not
+// decoded here; that is a known gap, not a silent one.
+func (s *Session) Post(ctx context.Context, rawurl string, form url.Values) (*engine.Document, error) {
+	if form == nil {
+		form = url.Values{}
+	}
+	body := form.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawurl, strings.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", s.eng.UserAgent)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+
+	resp, err := s.eng.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+	if err != nil {
+		return nil, err
+	}
+	final := rawurl
+	if resp.Request != nil && resp.Request.URL != nil {
+		final = resp.Request.URL.String()
+	}
+	html := string(raw)
+	root, err := dom.Parse(html)
+	if err != nil {
+		return nil, fmt.Errorf("parse answer of %s: %w", final, err)
+	}
+	return &engine.Document{
+		URL:   final,
+		Title: dom.Title(root),
+		Root:  root,
+		HTML:  html,
+	}, nil
+}

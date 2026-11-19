@@ -32,6 +32,12 @@ Daraus folgen drei Dinge, die nicht verhandelbar sind:
 - paginate: Seitenschnitte nach css-break-3.
 - Scripts laufen über goja (goja steht in go.mod der Engine).
 
+Zum Abruf, gemessen 2026-11-19: Engine.Fetch holt über Engine.Client, einen
+*http.Client, den die Engine selbst mitbringt - Cookie-Jar, Weiterleitungen,
+Chrome-TLS-Fingerabdruck (browserhttp). Ein Eingriff in die Engine ist dafür
+nicht nötig: fetch.Session in diesem Repo hüllt sie, teilt den Jar zwischen
+GET und POST, und POST gibt es nur dort, weil Engine.Fetch nur GET kennt.
+
 Was fehlt und zuerst gebaut werden muss: ein öffentlicher Weg vom Layout zu
 Text mit Struktur. Im Layout liegen die Glyphenläufe (paint.GlyphRun), aber
 PageLayout gibt keine Zeilen, keine Blöcke, keine Überschriftsebenen und
@@ -69,7 +75,9 @@ das: Zeilen zum Vorlesen, Blöcke zum Springen, Links zum Folgen,
   Datei-Upload?
 - JavaScript: die Engine kann es; soll der Browser es zulassen? Für Google
   ist die Antwort vermutlich ja, für Tempo und Vorhersagbarkeit nein.
-- Login: Cookies speichern ja oder nein, und wo.
+- Login: Cookies leben in der Sitzung im Speicher, das ist gebaut. Ob sie auf
+  die Platte kommen und wohin, ist offen; ein Vorbild liegt in /root/akmesh
+  (internal/net schreibt eine Cookie-Datei im Netscape-Format).
 - Was ist die Abnahme? Ein Vorschlag: eine Google-Suche abschicken, die
   Ergebnisliste lesen, den ersten Treffer öffnen, zurück, zweiter Treffer.
   Erst wenn das geht, ist "praxistauglich" belegt.

@@ -191,6 +191,33 @@ PerPage, zwei Annotationen mit den Rändern 10 742 und 10 832); am echten
 Dokument ist dieser Fall nicht gemessen. Ein Link auf ein Sprungziel im
 selben Dokument (GoTo) ist nicht gebaut; engine.Links liefert nur Adressen.
 
+## Abruf und Textkette (fetch), 2026-11-19
+
+    go test ./fetch/ -v
+    go run ./cmd/_probe https://example.com https://de.wikipedia.org/wiki/Terminalemulator   # Wegwerf-Probe, danach gelöscht
+
+Sechs Tests gegen einen lokalen httptest-Server: Weiterleitung mit Ziel-URL,
+Cookie, das zwei Anfragen überlebt, eine zweite Sitzung ohne dieses Cookie,
+Formular-POST mit 303 auf GET und bleibendem Cookie, ein 404 als Dokument,
+und die ganze Kette Abruf, Layout, Text auf einer Seite mit Überschrift,
+Absatz und Verweis.
+
+Am echten Netz, mit dem Client der Engine:
+
+    example.com          577 Bytes, Abruf 366 ms, Layout 212 ms,
+                         7 Zeilen, 3 Blöcke, 1 Link
+    de.wikipedia.org/... 100921 Bytes, Abruf 706 ms, Layout 1879 ms,
+                         123 Zeilen, 77 Blöcke, 140 Links, 3 Seiten
+
+Sperre per Mutation geprüft: ein Client ohne Cookie-Jar in New() macht
+TestCookieSurvivesTwoRequests und TestFormPostSendsValuesAndItsCookieStays
+rot.
+
+Grenzen, gemessen oder offen: der POST-Rumpf gilt als UTF-8 (der GET-Weg
+dekodiert fremde Zeichensätze über die Engine, der POST-Weg nicht); ob
+LayoutDocument auf diesem Weg JavaScript ausführt, ist NICHT gemessen;
+Cookies leben nur im Speicher, nicht auf der Platte.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

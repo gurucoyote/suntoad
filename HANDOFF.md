@@ -22,22 +22,31 @@ docs/design/tagged-pdf.md.
 - textlayer: Zeilen in Lesereihenfolge, Blöcke mit Rolle und
   Überschriftsebene, Links mit Ziel, Text und Knoten, Kandidaten für
   Seitenumbrüche. Vier Tests, per Mutation geprüft.
+- fetch: eine Sitzung mit Cookie-Jar, Weiterleitungen, GET und Formular-POST,
+  dazu die ganze Kette Abruf, Layout, Text. Sechs Tests (joshua-ihr.2),
+  gemessen auch am echten Netz.
 - Die Zahlen stehen in docs/messungen.md, jede mit ihrem Befehl.
 
 ## Nächster Schritt
 
-joshua-05f.4: veraPDF als fremder Zeuge. Ohne ihn bleibt PDF/UA eine
+joshua-ihr.3: die Anzeige. Die Kette Abruf, Layout, Text steht (fetch.Session,
+2026-11-19 gemessen: Wikipedia-Artikel als 123 Zeilen, 77 Blöcke, 140 Links).
+Offen ist die Frage aus dem Designdokument: eigenes Zeichnen (TUI) oder
+zeilenweise Ausgabe mit Nachladen. Für NVDA ist das der wichtigste
+Unterschied, und er ist ungemessen - also erst ein kleiner Versuch mit beiden,
+an derselben Seite, bevor die Bedienung gebaut wird.
+
+Danach joshua-ihr.4 (Formulare; die Engine hat dafür LiveDocument.Submit, das
+muss noch geprüft werden) und joshua-ihr.5 als Abnahme an Google.
+
+Im PDF-Strang liegt als Nächstes joshua-05f.4: veraPDF als fremder Zeuge, per
+podman (podman ist da, alpine liegt lokal). Ohne ihn bleibt PDF/UA eine
 Behauptung, und bis dahin schreibt das Werkzeug bewusst KEIN pdfuaid:part 1.
-Zu klären ist der Bezugsweg (Alpine-Paket, podman-Image) und ob der Lauf in
-die Testkette gehört oder ein dokumentierter Handlauf bleibt.
 
-Alternativen ohne Vorbedingung: joshua-05f.5 (Figur mit Alt-Text, Probe um
-ein Bild erweitern) oder der Browser (joshua-ihr.2 Abruf, dann ihr.3 TUI).
-
-Neu und eigenständig: Epic joshua-kpo, ausfüllbare PDF-Formulare (AcroForm).
-Plan in docs/design/pdf-forms.md. joshua-kpo.1 ist eine Messung, joshua-kpo.3
-eine Entscheidung, die Martin treffen muss (eigener Writer oder
-go-pdfkit/forms als Abhängigkeit); der Writer (.4) hängt an beiden.
+Eigenständig: Epic joshua-kpo, ausfüllbare PDF-Formulare (AcroForm). Plan in
+docs/design/pdf-forms.md. joshua-kpo.1 ist eine Messung, joshua-kpo.3 eine
+Entscheidung, die Martin treffen muss (eigener Writer oder go-pdfkit/forms als
+Abhängigkeit); der Writer (.4) hängt an beiden.
 
 Der geteilte Absatz bleibt eine offene Design-Frage und braucht keine Eile:
 ein Absatz über eine Seitengrenze wird zu zwei P-Elementen, weil pdfcanvas
