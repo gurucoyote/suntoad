@@ -127,6 +127,7 @@ func FromHTML(w io.Writer, source []byte, baseURL string, meta Meta, load ImageL
 		{"OEBPS/content.opf", []byte(opf)},
 		{"OEBPS/nav.xhtml", []byte(nav)},
 		{"OEBPS/text.xhtml", []byte(textXHTML(title, lang, body))},
+		{"OEBPS/colophon.xhtml", []byte(colophonXHTML(title, lang, b.fonts, b.families))},
 		{"OEBPS/style.css", []byte(b.style())},
 	}
 	for _, f := range b.fonts {
@@ -163,11 +164,12 @@ func writePart(zw *zip.Writer, name string, data []byte) error {
 
 // book carries what is collected while the tree is walked.
 type book struct {
-	load   ImageLoader
-	base   string
-	images []imagePart
-	fonts  []fontPart
-	ids    map[string]bool
+	load     ImageLoader
+	base     string
+	images   []imagePart
+	fonts    []fontPart
+	families []webfonts.Family
+	ids      map[string]bool
 	// toc is the table of contents, filled from the headings.
 	toc []heading
 }
@@ -376,6 +378,7 @@ func writeTOC(out *strings.Builder, nodes []*tocNode) {
 // a machine that has none of them installed: a book is read where it lands, not
 // where it was made.
 func (b *book) addFonts(families []webfonts.Family) {
+	b.families = families
 	for _, fam := range families {
 		for _, f := range fam.Faces {
 			style, weight := "normal", "400"
@@ -410,6 +413,18 @@ func (b *book) style() string {
 	return out.String()
 }
 
+// colophonXHTML is the page at the end of the book that says under which terms
+// the font programs travel. A licence that the reader cannot find is not a
+// licence notice; the OFL asks for it to go with the program.
+func colophonXHTML(title, lang string, fonts []fontPart, families []webfonts.Family) string {
+	var body strings.Builder
+	body.WriteString(`<h1>Schriften und Lizenzen</h1><p>Dieses Buch bringt die Schriften mit, damit es überall gleich aussieht.</p><pre>`)
+	body.WriteString(escape(webfonts.NoticeFile(families)))
+	body.WriteString(`</pre>`)
+	_ = fonts
+	return xhtmlHead(title+" - Schriften", lang) + "<body>" + body.String() + "</body></html>"
+}
+
 // packageDoc writes content.opf: the metadata, the manifest of everything in
 // the book, and the reading order.
 func (b *book) packageDoc(title, lang, author string) string {
@@ -429,13 +444,14 @@ func (b *book) packageDoc(title, lang, author string) string {
 	m.WriteString(`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`)
 	m.WriteString(`<item id="text" href="text.xhtml" media-type="application/xhtml+xml"/>`)
 	m.WriteString(`<item id="css" href="style.css" media-type="text/css"/>`)
+	m.WriteString(`<item id="colophon" href="colophon.xhtml" media-type="application/xhtml+xml"/>`)
 	for i, f := range b.fonts {
 		m.WriteString(`<item id="font` + strconv.Itoa(i+1) + `" href="` + f.href + `" media-type="font/ttf"/>`)
 	}
 	for i, img := range b.images {
 		m.WriteString(`<item id="img` + strconv.Itoa(i+1) + `" href="` + img.href + `" media-type="image/` + img.ext + `"/>`)
 	}
-	m.WriteString(`</manifest><spine><itemref idref="text"/></spine></package>`)
+	m.WriteString(`</manifest><spine><itemref idref="text"/><itemref idref="colophon"/></spine></package>`)
 	return m.String()
 }
 

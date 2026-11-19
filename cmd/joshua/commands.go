@@ -438,6 +438,10 @@ func (a *app) pageFonts() []webfonts.Family {
 		a.fontNote = ", Schrift " + name + " nicht geholt - Lora genommen"
 		return nil
 	}
-	a.fontNote = ", gesetzt in " + fam.Name
+	lic := "Lizenz unbekannt"
+	if len(fam.Faces) > 0 {
+		lic = webfonts.NoticeOf(fam.Faces[0]).LicenseName()
+	}
+	a.fontNote = ", gesetzt in " + fam.Name + " (" + lic + ", Lizenz im Dokument)"
 	return webfonts.BookWith(fam)
 }

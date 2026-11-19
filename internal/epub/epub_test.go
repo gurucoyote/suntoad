@@ -101,7 +101,7 @@ zweite Zeile</pre></body></html>`
 		`<dc:title>Probe</dc:title>`,
 		`<dc:language>de</dc:language>`,
 		`properties="nav"`,
-		`<spine><itemref idref="text"/></spine>`,
+		`<spine><itemref idref="text"/><itemref idref="colophon"/></spine>`,
 	} {
 		if !strings.Contains(opf, want) {
 			t.Errorf("content.opf lacks %q", want)
@@ -294,5 +294,31 @@ func TestFontsTravelWithTheBook(t *testing.T) {
 	}
 	if !strings.Contains(css, `font-family: "Lora", serif`) {
 		t.Errorf("the body does not ask for the embedded family")
+	}
+}
+
+// TestLicenceNoticeIsInTheBook: the terms travel with the programs, as a page
+// the reader can reach - a licence nobody can find is no licence notice.
+func TestLicenceNoticeIsInTheBook(t *testing.T) {
+	var buf bytes.Buffer
+	if _, err := FromHTML(&buf, []byte(`<html><body><p>Text.</p></body></html>`), "", Meta{}, nil); err != nil {
+		t.Fatalf("FromHTML: %v", err)
+	}
+	parts, _ := open(t, buf.Bytes())
+	col := parts["OEBPS/colophon.xhtml"]
+	if col == "" {
+		t.Fatalf("no colophon in the book")
+	}
+	for _, want := range []string{"Schriften und Lizenzen", webfonts.SansName, webfonts.MonoName, "Lizenz:"} {
+		if !strings.Contains(col, want) {
+			t.Errorf("colophon lacks %q", want)
+		}
+	}
+	var v any
+	if err := xml.Unmarshal([]byte(col), &v); err != nil {
+		t.Errorf("colophon is not well-formed: %v", err)
+	}
+	if !strings.Contains(parts["OEBPS/content.opf"], `href="colophon.xhtml"`) {
+		t.Errorf("the colophon is not in the manifest")
 	}
 }

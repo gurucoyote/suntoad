@@ -154,6 +154,16 @@ no push, no pull, no clone of our own remotes.
   messages may be German.
 - German text uses real umlauts (ä, ö, ü, ß), never ae, oe, ue, ss.
 
+## Schriften in Dokumenten
+
+Schriftprogramme werden nur eingebettet, wenn die Schrift es erlaubt: `fsType`
+aus der OS/2-Tabelle (Bit 1 verbietet es), geprüft in `internal/webfonts`.
+Die Bedingungen müssen mit dem Dokument reisen - docx legt sie als
+`word/fonts/LICENSES.txt` dazu, epub als letzte Seite "Schriften und
+Lizenzen". Der Text wird aus der Namenstabelle der Schrift gelesen (IDs 0, 13,
+14), nicht von Hand geschrieben: sobald eine andere Familie geholt wird, steht
+deren Lizenz automatisch dabei.
+
 ## Sicherheit
 
 No secrets, tokens or personal data in the repository. Copied logs are

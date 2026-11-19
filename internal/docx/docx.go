@@ -36,6 +36,8 @@ import (
 	"io"
 	"strconv"
 	"strings"
+
+	"joshua/internal/webfonts"
 )
 
 // Doc collects the body of a document and the parts that go with it.
@@ -50,8 +52,9 @@ type Doc struct {
 	// embedded and the description stands in for it.
 	load ImageLoader
 	// fonts are the embedded font programs, empty unless EmbedFonts was
-	// called.
-	fonts []fontPart
+	// called; families keeps the set the notices are written from.
+	fonts    []fontPart
+	families []webfonts.Family
 	// fontFamilies, bodyFont and monoFont carry the names into the styles.
 	fontFamilies []string
 	bodyFont     string
@@ -99,6 +102,12 @@ func (d *Doc) Save(w io.Writer) error {
 		{"word/fontTable.xml", fontTableXML(d)},
 		{"word/styles.xml", stylesXML(d)},
 		{"word/numbering.xml", numberingXML(d.numLists)},
+	}
+	if len(d.fonts) > 0 {
+		parts = append(parts, struct {
+			name string
+			body string
+		}{"word/fonts/LICENSES.txt", d.noticeFile()})
 	}
 	for _, f := range d.fonts {
 		parts = append(parts, struct {
@@ -309,6 +318,9 @@ func contentTypes(images []imagePart, hasFonts bool) string {
 		// needs an override - Word will not open a file without both.
 		b.WriteString(`<Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/>`)
 		b.WriteString(`<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>`)
+		// The licence notice travels as a text part, and an unknown extension
+		// makes Word call the file damaged.
+		b.WriteString(`<Default Extension="txt" ContentType="text/plain"/>`)
 	}
 	b.WriteString(contentTypesTail)
 	return b.String()

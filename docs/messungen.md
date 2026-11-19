@@ -855,6 +855,27 @@ Noch nicht gebaut: ein Cache fuer die geholten Schriften (jeder Speichervorgang
 laedt neu, 480 ms) und das Ersetzen mehrerer Familien (heute zaehlt die erste
 Angabe der Seite).
 
+## Lizenz der eingebetteten Schriften, 2026-11-19
+
+Zwei Stufen, beide geprueft:
+
+1. Darf ich einbetten? fsType aus der OS/2-Tabelle, Bit 1 verbietet es. Gilt fuer
+   mitgelieferte und fuer geholte Schriften (valid() in internal/webfonts).
+2. Steht die Lizenz dabei? Sie wird aus der Namenstabelle der Schrift gelesen
+   (ID 0 Copyright, 13 Lizenztext, 14 Lizenz-URL) und mit dem Dokument geliefert:
+   docx als word/fonts/LICENSES.txt, epub als letzte Seite "Schriften und Lizenzen".
+
+Gemessen an einer Seite mit "Open Sans":
+
+    Open Sans - Copyright 2020 The Open Sans Project Authors - Lizenz: SIL Open
+                Font License 1.1 <http://scripts.sil.org/OFL>
+    Go Mono  - Copyright (c) 2016 Bigelow & Holmes - Lizenz: BSD 3-Clause
+                (der volle Lizenztext steht darunter, weil die Schrift ihn traegt)
+
+Nicht jede Schrift fuellt jedes Feld: Open Sans hat Copyright und URL, aber keinen
+Lizenztext; Lora und Go Mono haben alle drei. Fehlt alles, steht "Lizenz:
+unbekannt" - erfunden wird nichts.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

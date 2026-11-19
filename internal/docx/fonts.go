@@ -35,6 +35,8 @@ func (d *Doc) EmbedFonts(families ...webfonts.Family) {
 	if len(families) == 0 {
 		families = webfonts.Book()
 	}
+	// Kept for the notice file: the terms are read out of these programs.
+	d.families = families
 	for _, fam := range families {
 		if fam.Name != "" {
 			if len(d.fontFamilies) == 0 {
@@ -132,6 +134,13 @@ func unhex(c byte) int {
 		return int(c-'A') + 10
 	}
 	return -1
+}
+
+// noticeFile is the text that travels next to the embedded programs: the terms
+// come from the fonts themselves, so the document can be passed on without
+// guessing what the recipient may do with it.
+func (d *Doc) noticeFile() string {
+	return webfonts.NoticeFile(d.families)
 }
 
 // fontTableXML lists the embedded families with the relationship of every face.
