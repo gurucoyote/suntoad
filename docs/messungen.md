@@ -592,6 +592,32 @@ bzw. ~/.local/state, macOS ~/Library/Application Support, Windows
 alles. Mutation geprueft: "Application Support" durch "Preferences" ersetzt,
 Test rot.
 
+## Befehlszeile mit Doppelpunkt, 2026-11-19
+
+In tmux, Profil /tmp/jprof4, Start auf der Wikipedia-Seite:
+
+    :o lite.duckduckgo.com/lite/?q=vt100 ... laedt (129 Zeilen), Adresse ohne
+                                             Schema wird zu https ergaenzt
+    :prev 1 ................................ Wikipedia (wie B)
+    :next 1 ................................ wieder DuckDuckGo (wie F)
+    :saveHtml /tmp/seite .................... "HTML gespeichert: /tmp/seite.html",
+                                             27072 Bytes
+    :savePdf /tmp/seite ..................... "PDF gespeichert: /tmp/seite.pdf
+                                             (3572 Glyphen, 3 Links, 26ms)",
+                                             89806 Bytes, /StructTreeRoot vorhanden
+    :help ................................... Liste als eigene Seite
+    :rh ..................................... "Verlauf gelöscht: 2 Einträge",
+                                             history.json danach 0 Eintraege
+
+Ein Fehlgriff dabei: :prev/:next ueber die Profil-Liste zu rechnen geht nicht -
+jeder Sprung schreibt einen neuen Besuch, danach findet :next die eigene Seite
+nicht wieder ("so weit reicht der Verlauf nicht"). Sie laufen jetzt ueber den
+Stapel von B und F.
+
+Der PDF-Bau ist dafuer von cmd/html2pdf nach internal/pdfdoc umgezogen (Build,
+Stats und die vier Dateien links/meta/sheet und ihre Tests); cmd/html2pdf ist
+nur noch die Befehlszeile drumherum, und vannevar kann das Paket mitnehmen.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

@@ -1,0 +1,300 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"joshua/internal/browser"
+	"joshua/internal/pdfdoc"
+)
+
+// command runs a line typed after ':'. It is deliberately small: open, the
+// history, saving, help and quit. Anything more would rebuild a shell inside
+// the browser, and vannevar already is the other half of that pair.
+func (a *app) command(ctx context.Context, line string) (done bool, err error) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return false, nil
+	}
+	name, rest := splitCommand(line)
+	switch name {
+	case "q", "quit":
+		return true, nil
+	case "o", "op", "ope", "open":
+		if rest == "" {
+			a.msg = "wohin? :open <adresse>"
+			return false, nil
+		}
+		return false, a.openCommand(ctx, rest)
+	case "r", "reload":
+		return false, a.reload(ctx)
+	case "rh", "rmh", "removehistory":
+		return false, a.clearHistory()
+	case "p", "prev", "previous":
+		return false, a.stepHistory(ctx, rest, -1)
+	case "n", "next":
+		return false, a.stepHistory(ctx, rest, 1)
+	case "savehtml", "sh":
+		return false, a.saveHTML(rest)
+	case "savepdf", "sp":
+		return false, a.savePDF(rest)
+	case "h", "help", "?":
+		a.setPage(helpPage())
+		return false, nil
+	}
+	// No command by that name: an address on its own is enough, so ":example.com"
+	// works the way ":open example.com" does.
+	if looksLikeAddress(line) {
+		return false, a.openCommand(ctx, line)
+	}
+	a.msg = "unbekannter Befehl: " + name + " - :help zeigt die Liste"
+	return false, nil
+}
+
+// splitCommand takes the command word and the rest of the line.
+func splitCommand(line string) (name, rest string) {
+	line = strings.TrimSpace(line)
+	if i := strings.IndexAny(line, " \t"); i >= 0 {
+		return strings.ToLower(line[:i]), strings.TrimSpace(line[i+1:])
+	}
+	return strings.ToLower(line), ""
+}
+
+// looksLikeAddress is the test for ":<url>" without a command word.
+func looksLikeAddress(s string) bool {
+	if strings.Contains(s, "://") || strings.HasPrefix(s, "www.") {
+		return true
+	}
+	if strings.ContainsAny(s, " \t") {
+		return false
+	}
+	// A dot in the first segment and no path separator at its start: a host.
+	head := s
+	if i := strings.IndexAny(s, "/"); i >= 0 {
+		head = s[:i]
+	}
+	return strings.Contains(head, ".")
+}
+
+func (a *app) openCommand(ctx context.Context, target string) error {
+	if err := a.open(ctx, target); err != nil {
+		a.msg = err.Error()
+	}
+	return nil
+}
+
+// reload loads the page's own address again. The page keeps what it was
+// loaded from in Target, so a form result reloads correctly only when that
+// address reproduces it.
+func (a *app) reload(ctx context.Context) error {
+	if a.page.Built {
+		a.msg = "hier gibt es nichts nachzuladen"
+		return nil
+	}
+	if err := a.open(ctx, a.page.Target); err != nil {
+		a.msg = err.Error()
+	}
+	return nil
+}
+
+// clearHistory empties the profile's history, everything at once. When the
+// history list is on screen it is rebuilt; the message about the old count
+// stays the last word, so a rebuild cannot overwrite it.
+func (a *app) clearHistory() error {
+	if a.prof == nil {
+		a.msg = "ohne Profil gibt es keinen Verlauf"
+		return nil
+	}
+	n := len(a.prof.History())
+	if n == 0 {
+		a.msg = "der Verlauf ist leer"
+		return nil
+	}
+	a.prof.ClearHistory()
+	if err := a.prof.Save(); err != nil {
+		a.msg = "Verlauf nicht gespeichert: " + err.Error()
+		return nil
+	}
+	if a.page.Built {
+		page, _ := a.historyPage()
+		if page == nil {
+			// An empty list still has to say so, or the old rows stay on screen.
+			page = browser.ListPage("Verlauf", []browser.ListItem{{Text: "(der Verlauf ist leer)"}})
+		}
+		a.setPage(page)
+		a.view.CursorRow = 0
+	}
+	a.msg = fmt.Sprintf("Verlauf gelöscht: %d Einträge", n)
+	return nil
+}
+
+// stepHistory walks the pages of this session: :prev 3 is three steps back,
+// :next 2 two steps forward - the same list B and F walk, with a count. The
+// profile's list of visits stays what v shows; it is a record, not a cursor.
+func (a *app) stepHistory(ctx context.Context, arg string, dir int) error {
+	steps := 1
+	if arg != "" {
+		n, err := strconv.Atoi(arg)
+		if err != nil || n < 1 {
+			a.msg = "wie viele Schritte? :prev 2 oder :next 1"
+			return nil
+		}
+		steps = n
+	}
+	done := 0
+	for i := 0; i < steps; i++ {
+		if dir < 0 {
+			before := len(a.hist)
+			if err := a.back(ctx); err != nil {
+				return err
+			}
+			if len(a.hist) == before {
+				break
+			}
+		} else {
+			before := len(a.fwd)
+			if err := a.forward(ctx); err != nil {
+				return err
+			}
+			if len(a.fwd) == before {
+				break
+			}
+		}
+		done++
+	}
+	if done == 0 {
+		if dir < 0 {
+			a.msg = "keine Seite davor"
+		} else {
+			a.msg = "keine Seite danach"
+		}
+		return nil
+	}
+	if done < steps {
+		a.msg = fmt.Sprintf("nur %d Schritte möglich", done)
+	}
+	return nil
+}
+
+// saveHTML writes the page's source, as fetched, to a file.
+func (a *app) saveHTML(name string) error {
+	if a.page.Built {
+		a.msg = "diese Seite hat keinen Quelltext"
+		return nil
+	}
+	file, err := saveName(name, a.suggestName(), ".html")
+	if err != nil {
+		a.msg = err.Error()
+		return nil
+	}
+	if err := os.WriteFile(file, []byte(a.page.Source()), 0o644); err != nil {
+		a.msg = "nicht gespeichert: " + err.Error()
+		return nil
+	}
+	a.msg = "HTML gespeichert: " + file
+	return nil
+}
+
+// savePDF writes a tagged PDF through the same code cmd/html2pdf uses.
+func (a *app) savePDF(name string) error {
+	if a.page.Built {
+		a.msg = "diese Seite hat keinen Quelltext"
+		return nil
+	}
+	file, err := saveName(name, a.suggestName(), ".pdf")
+	if err != nil {
+		a.msg = err.Error()
+		return nil
+	}
+	tmp, err := os.CreateTemp("", "joshua-*.html")
+	if err != nil {
+		a.msg = "kein Zwischenfile: " + err.Error()
+		return nil
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.WriteString(a.page.Source()); err != nil {
+		tmp.Close()
+		a.msg = "kein Zwischenfile: " + err.Error()
+		return nil
+	}
+	tmp.Close()
+	stats, took, err := pdfdoc.Build(tmpName, file, true)
+	if err != nil {
+		a.msg = "kein PDF: " + err.Error()
+		return nil
+	}
+	a.msg = fmt.Sprintf("PDF gespeichert: %s (%d Glyphen, %d Links, %s)",
+		file, stats.Glyphs, stats.Links, took.Round(time.Millisecond))
+	return nil
+}
+
+// suggestName is a file name from the page title, so :savePdf without a name
+// lands somewhere sensible instead of asking again.
+func (a *app) suggestName() string {
+	base := a.page.Title
+	if base == "" {
+		base = a.page.URL
+		if i := strings.Index(base, "://"); i >= 0 {
+			base = base[i+3:]
+		}
+	}
+	return base
+}
+
+// saveName turns what was typed into a path: "~/" expanded, a bare name in
+// the current directory, a directory kept as it is.
+func saveName(typed, suggest, ext string) (string, error) {
+	name := strings.TrimSpace(typed)
+	if name == "" {
+		name = suggest + ext
+	} else if !strings.HasSuffix(strings.ToLower(name), ext) && filepath.Ext(name) == "" {
+		name += ext
+	}
+	if strings.HasPrefix(name, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		name = filepath.Join(home, name[2:])
+	}
+	abs, err := filepath.Abs(name)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return "", err
+	}
+	return abs, nil
+}
+
+// helpPage lists what the colon line takes, as a page of its own so it can be
+// read with the same keys as everything else.
+func helpPage() *browser.Page {
+	rows := []string{
+		"Befehle nach dem Doppelpunkt",
+		"",
+		":open <adresse>   oder einfach :<adresse> - eine Seite laden",
+		":reload           die Seite neu laden (auch: r)",
+		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
+		":next [n]         n Seiten vor, wie F (Vorgabe 1)",
+		":removeHistory    den Verlauf ganz löschen (auch: rh)",
+		":saveHtml <datei>  den Quelltext der Seite sichern",
+		":savePdf <datei>   ein getaggtes PDF der Seite sichern",
+		":help             diese Liste (auch: h)",
+		":quit             beenden (auch: q)",
+		"",
+		"Ohne Dateinamen nehmen saveHtml und savePdf den Titel der Seite.",
+		"Tasten: v Verlauf, / und ? suchen, dd löscht eine Verlaufszeile, B und F blättern zurück und vor.",
+	}
+	items := make([]browser.ListItem, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, browser.ListItem{Text: r})
+	}
+	return browser.ListPage("Befehle", items)
+}

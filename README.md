@@ -30,6 +30,19 @@ Links zum Folgen und Verlauf zurück.
     go run ./cmd/joshua https://de.wikipedia.org/wiki/Terminalemulator
     go run ./cmd/joshua -profile arbeit https://beispiel.de/   # eigenes Profil
 
+Befehle nach einem Doppelpunkt:
+
+    :open <adresse>    oder einfach :<adresse> - eine Seite laden
+    :reload            die Seite neu laden (auch r)
+    :prev [n], :next [n]   n Seiten zurück oder vor (Vorgabe 1)
+    :removeHistory     den Verlauf ganz löschen (auch rh)
+    :saveHtml <datei>  den Quelltext sichern
+    :savePdf <datei>   ein getaggtes PDF sichern
+    :help              die Liste der Befehle
+    :quit              beenden
+
+Ohne Dateinamen nehmen saveHtml und savePdf den Titel der Seite.
+
 Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
 
     Linux .... $XDG_STATE_HOME/joshua/<name>/, sonst ~/.local/state/joshua/<name>/

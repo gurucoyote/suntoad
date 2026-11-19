@@ -1,4 +1,4 @@
-package main
+package pdfdoc
 
 import (
 	"github.com/go-pdfkit/pdfkit"

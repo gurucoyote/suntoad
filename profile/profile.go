@@ -232,6 +232,14 @@ func (p *Profile) History() []Entry {
 	return out
 }
 
+// ClearHistory drops every visited page.
+func (p *Profile) ClearHistory() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.history = nil
+	p.dirty = true
+}
+
 // RemoveVisit drops one entry from the history by its index in History().
 // It reports whether the index existed.
 func (p *Profile) RemoveVisit(i int) bool {

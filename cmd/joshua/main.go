@@ -194,7 +194,7 @@ func (a *app) draw() {
 	if a.page.Title != "" {
 		url = a.page.Title + " - " + url
 	}
-	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:offen Tab:Link h:Überschrift e:Feld /:Suche v:Verlauf",
+	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:offen Tab:Link h:Überschrift e:Feld /:Suche v:Verlauf ::Befehl",
 		shorten(url, 50), a.view.CursorRow+1, len(a.view.Lines))
 	if f := a.fieldHere(); f != nil {
 		status = fmt.Sprintf("[%s] %s | %d/%d | Enter:aendern S:absenden",
@@ -272,6 +272,12 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 			return false, a.activateField(ctx, f)
 		}
 		return false, a.follow(ctx)
+	case ev.Rune() == ':':
+		line := a.prompt(":")
+		if line == "" {
+			return false, nil
+		}
+		return a.command(ctx, line)
 	case ev.Rune() == 'd':
 		return false, a.dropVisit(dd)
 	case ev.Rune() == 'v':

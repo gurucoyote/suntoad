@@ -39,6 +39,35 @@ var (
 	layoutHeight = 20000.0
 )
 
+// WebAddress turns what a visitor typed into something loadable: an address
+// without a scheme gets https, unless it names a file that is there. Typing
+// ":example.com" has to work as well as ":open example.com".
+func WebAddress(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" || IsURL(s) || strings.HasPrefix(s, "file://") {
+		return s
+	}
+	// A path on disk wins, so local files keep working.
+	if _, err := os.Stat(s); err == nil {
+		return s
+	}
+	if strings.HasPrefix(s, "/") || strings.HasPrefix(s, "./") || strings.HasPrefix(s, "../") {
+		return s
+	}
+	head := s
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		head = s[:i]
+	}
+	if strings.Contains(head, ".") {
+		return "https://" + s
+	}
+	return s
+}
+
+// Source is the HTML the page was fetched as, before any script ran. A page
+// the browser built itself (the history) has none.
+func (p *Page) Source() string { return p.html }
+
 // LinkRef is a target found in a line.
 type LinkRef struct {
 	Col  int    // rune index in the line's text where the link starts
@@ -85,6 +114,7 @@ func IsURL(target string) bool {
 // A file is laid out from its own directory, so relative images and links
 // resolve; a URL is fetched with the session, which keeps the cookies.
 func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page, error) {
+	target = WebAddress(target)
 	p := &Page{Target: target}
 	if IsURL(target) {
 		doc, err := s.Get(ctx, target)

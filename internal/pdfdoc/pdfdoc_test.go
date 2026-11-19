@@ -1,4 +1,4 @@
-package main
+package pdfdoc
 
 import (
 	"bytes"
@@ -19,7 +19,7 @@ import (
 func buildForTest(t *testing.T, tagged bool) string {
 	t.Helper()
 	out := filepath.Join(t.TempDir(), "probe.pdf")
-	if _, _, err := build("../../testdata/probe.html", out, tagged); err != nil {
+	if _, _, err := Build("../../testdata/probe.html", out, tagged); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	b, err := os.ReadFile(out)
@@ -125,7 +125,7 @@ func buildString(t *testing.T, name, html string, tagged bool) string {
 		t.Fatalf("write source: %v", err)
 	}
 	out := filepath.Join(dir, "out.pdf")
-	if _, _, err := build(src, out, tagged); err != nil {
+	if _, _, err := Build(src, out, tagged); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	b, err := os.ReadFile(out)
@@ -338,7 +338,7 @@ func buildLongDoc(t *testing.T, tagged bool) string {
 		t.Fatalf("write source: %v", err)
 	}
 	out := filepath.Join(dir, "long.pdf")
-	if _, _, err := build(src, out, tagged); err != nil {
+	if _, _, err := Build(src, out, tagged); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	b, err := os.ReadFile(out)
