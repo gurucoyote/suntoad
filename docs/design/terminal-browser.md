@@ -95,8 +95,35 @@ Damit braucht der Browser kein Raten aus dem Text, wie vannevar es für URLs
 tut (ExtractURL).
 
 Grenzen: die Spaltenbreite ist geschätzt (8 Gerätepixel je Spalte); ein Link
-über zwei Zeilen erscheint zweimal; ein Link ohne Text (Bild) fehlt; Formulare
-fehlen (joshua-ihr.4); Verlauf lebt nur im Speicher.
+über zwei Zeilen erscheint zweimal; ein Link ohne Text (Bild) fehlt; der
+Verlauf lebt nur im Speicher. Formulare stehen im eigenen Abschnitt unten.
+
+## Formulare (gebaut 2026-11-19)
+
+Ein Feld ist keine Zeile aus dem Paint-Strom: der malt Formularelemente als
+Artifact und trägt für sie keinen Mark (gemessen: 43 Marks auf einer Seite
+mit acht Feldern, keiner davon auf einem Feld). Die Felder kommen deshalb
+aus LiveDocument.Elements(), dem Hit-Test-Index der Engine, der Knoten mit
+Rechteck nennt; das DOM liefert Beschriftung, Wert und Formular.
+
+Jedes Feld erscheint als eigene Zeile direkt unter seiner Beschriftung:
+
+    Suchbegriff
+    [Suchbegriff: Terminalemulator]
+    [Suchen]
+
+Enter auf einer Feldzeile öffnet den Editor mit dem bisherigen Wert; Escape
+lässt ihn stehen. Danach wird abgeschickt - das ist der Sinn eines
+Suchfelds. Enter auf einem Knopf schickt ohne Editor ab, und S schickt das
+Formular mit den Werten ab, die gerade dastehen (für eine Checkbox, die man
+gerade umgeschaltet hat).
+
+Abgeschickt wird über fetch: GET wird zur Adresse mit Abfrage, POST zum
+Formularkörper. Mitgeschickt wird alles, was das Formular mitschicken würde,
+hidden inputs also auch; ein nicht angekreuztes Kästchen nicht.
+
+Nicht gebaut: Mehrfachauswahl, Datei-Upload, Radio-Gruppen als Auswahl,
+mehrzeilige Textarea (sie erscheint einzeilig), Formulare ohne Knopf.
 
 ## Offene Fragen (keine davon ist entschieden)
 

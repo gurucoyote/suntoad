@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Formular-Probe</title>
+<style>
+  body { font-family: sans-serif; font-size: 16px; margin: 40px; }
+  label { display: block; margin-top: 12px; }
+  input, select, textarea { font-family: sans-serif; font-size: 16px; }
+</style>
+</head>
+<body>
+<h1>Suche und Anmeldung</h1>
+
+<form action="/suchen" method="get">
+  <label for="q">Suchbegriff</label>
+  <input id="q" name="q" type="text" value="Terminalemulator" size="30">
+  <button type="submit">Suchen</button>
+</form>
+
+<form action="/anmelden" method="post">
+  <label for="benutzer">Benutzer</label>
+  <input id="benutzer" name="benutzer" type="text" value="martin">
+  <label for="passwort">Passwort</label>
+  <input id="passwort" name="passwort" type="password">
+  <label for="merken">Angemeldet bleiben</label>
+  <input id="merken" name="merken" type="checkbox" checked>
+  <label for="sprache">Sprache</label>
+  <select id="sprache" name="sprache">
+    <option value="de" selected>Deutsch</option>
+    <option value="en">Englisch</option>
+  </select>
+  <label for="notiz">Notiz</label>
+  <textarea id="notiz" name="notiz">Zeile eins
+Zeile zwei</textarea>
+  <input type="hidden" name="token" value="geheim">
+  <button type="submit">Anmelden</button>
+</form>
+
+<p>Nach dem Formular kommt noch ein Absatz.</p>
+</body>
+</html>

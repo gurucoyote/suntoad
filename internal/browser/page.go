@@ -11,9 +11,14 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/go-webengine/engine"
+	"github.com/go-webengine/engine/dom"
+	"github.com/go-webengine/engine/layout"
 
 	"joshua/fetch"
 	"joshua/textlayer"
@@ -44,6 +49,7 @@ type Line struct {
 	Text    string
 	Heading int // 1..6 for a heading, 0 otherwise
 	Links   []LinkRef
+	Field   int // index into Page.Fields when this line shows a field, else -1
 }
 
 // Page is a loaded document: its lines, and the source they came from, so a
@@ -52,10 +58,14 @@ type Page struct {
 	URL    string // the address as the visitor sees it
 	Title  string
 	Lines  []Line
+	Fields []Field
+	Forms  []Form
 	Target string // what to load to get here again: a path or a URL
 
 	html    string
 	baseURL string
+	root    *dom.Node
+	cols    int
 }
 
 // IsURL reports whether the target is one the session fetches, rather than a
@@ -99,16 +109,133 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	if cols < 20 {
 		cols = 20
 	}
+	p.cols = cols
 	vp := image.Rect(0, 0, int(float64(cols)*pxPerCol+0.5), int(layoutHeight+0.5))
-	lay, err := s.Engine().LayoutHTML(ctx, p.html, p.baseURL, vp)
+	e := s.Engine()
+
+	root, err := dom.Parse(p.html)
 	if err != nil {
 		return err
 	}
+	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: p.html}
+	lay := e.LayoutDocument(ctx, doc, vp)
 	if lay == nil {
 		return fmt.Errorf("layout of %s came back empty", p.URL)
 	}
-	p.Lines = lines(textlayer.Record(lay))
+	tl := textlayer.Record(lay)
+
+	// The live document is here for one thing: the hit-test index, which is
+	// the only place the engine names a form control with a rectangle
+	// (measured 2026-11-19: the paint stream does not). Closing it at once
+	// keeps no JS session alive.
+	els := map[*dom.Node]layout.Rect{}
+	if live, err := e.OpenDocument(ctx, doc, vp); err == nil {
+		els = live.Elements()
+		live.Close()
+	}
+
+	fields, forms := fields(root, els, p.baseURL)
+	// Lines carry only indices, so the field list is built first and then
+	// rewritten by buildLines with the line each one landed on.
+	placed, fields := buildLines(tl, fields, els)
+	sortFieldsByLine(fields)
+
+	p.root = root
+	p.Forms = forms
+	p.Fields = fields
+	p.Lines = placed
 	return nil
+}
+
+// Submit sends the form that holds f, with f's current value in it, and
+// returns the answer as a new page. This is what a search box needs: type,
+// press the submit, get the result list.
+func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, error) {
+	if f.Form < 0 || f.Form >= len(p.Forms) {
+		return nil, fmt.Errorf("field %q belongs to no form", f.Label)
+	}
+	form := p.Forms[f.Form]
+	// What the form would send on its own: every successful control, hidden
+	// inputs included (a token is exactly the control a browser must not
+	// drop), then what the visitor changed on top of it.
+	vals := url.Values{}
+	for k, v := range form.Values {
+		vals[k] = append([]string(nil), v...)
+	}
+	for i := range p.Fields {
+		other := &p.Fields[i]
+		if other.Form != f.Form || other.Name == "" {
+			continue
+		}
+		switch other.Type {
+		case "checkbox":
+			if other.Value == "an" {
+				vals.Set(other.Name, "on")
+			} else {
+				vals.Del(other.Name)
+			}
+		case "submit", "button":
+			// only the pressed button is sent, and only if it carries one
+		default:
+			v := other.Value
+			if other.send != "" {
+				v = other.send
+			}
+			vals.Set(other.Name, v)
+		}
+	}
+	if f.Type == "submit" || f.Type == "button" {
+		if f.Name != "" {
+			vals.Set(f.Name, f.Value)
+		}
+	}
+
+	var doc *engine.Document
+	var err error
+	if form.Method == "POST" {
+		doc, err = s.Post(ctx, form.Action, vals)
+	} else {
+		u, perr := url.Parse(form.Action)
+		if perr != nil {
+			return nil, perr
+		}
+		q := u.Query()
+		for k, v := range vals {
+			q[k] = v
+		}
+		u.RawQuery = q.Encode()
+		doc, err = s.Get(ctx, u.String())
+	}
+	if err != nil {
+		return nil, err
+	}
+	np := &Page{URL: doc.URL, Title: doc.Title, Target: doc.URL, html: doc.HTML, baseURL: doc.URL}
+	if err := np.Relayout(ctx, s, p.cols); err != nil {
+		return nil, err
+	}
+	return np, nil
+}
+
+// FieldAt returns the field shown on a display line, if any.
+func (p *Page) FieldAt(line int) *Field {
+	if line < 0 || line >= len(p.Lines) {
+		return nil
+	}
+	i := p.Lines[line].Field
+	if i < 0 || i >= len(p.Fields) {
+		return nil
+	}
+	return &p.Fields[i]
+}
+
+// SetField rewrites a field's value as it shows in the page. The DOM keeps the
+// old value: what gets sent is built from the form's values at submit time,
+// and setValues below puts this in.
+func (p *Page) SetField(f *Field, value string) {
+	f.Value = value
+	if f.Line >= 0 && f.Line < len(p.Lines) {
+		p.Lines[f.Line].Text = fieldText(*f)
+	}
 }
 
 // Runes returns the lines as the viewer wants them.
@@ -116,60 +243,6 @@ func (p *Page) Runes() [][]rune {
 	out := make([][]rune, len(p.Lines))
 	for i, l := range p.Lines {
 		out[i] = []rune(l.Text)
-	}
-	return out
-}
-
-// lines builds the display lines out of the text layer: a blank line between
-// blocks, headings marked with as many # as their level, and every link
-// attached to the lines its rectangle covers.
-func lines(t *textlayer.Doc) []Line {
-	out := make([]Line, 0, len(t.Lines))
-	// src maps each display line back to its line in the text layer; the
-	// blank lines between blocks have none.
-	src := make([]int, 0, len(t.Lines))
-	lastBlock := -1
-	for i, l := range t.Lines {
-		heading := 0
-		if l.Block >= 0 && l.Block < len(t.Blocks) {
-			heading = t.Blocks[l.Block].Level
-		}
-		text := l.Text
-		if heading > 0 {
-			text = strings.Repeat("#", heading) + " " + text
-		}
-		if lastBlock >= 0 && l.Block != lastBlock {
-			out = append(out, Line{})
-			src = append(src, -1)
-		}
-		lastBlock = l.Block
-		out = append(out, Line{Text: text, Heading: heading})
-		src = append(src, i)
-	}
-
-	for _, l := range t.Links {
-		if l.Text == "" {
-			continue // an image link has no text to put the cursor on
-		}
-		y0, y1 := l.Rect[1], l.Rect[3]
-		for i := range out {
-			if src[i] < 0 {
-				continue
-			}
-			y := t.Lines[src[i]].Y
-			if y < y0 || y > y1 {
-				continue
-			}
-			col := strings.Index(out[i].Text, l.Text)
-			if col < 0 {
-				continue
-			}
-			out[i].Links = append(out[i].Links, LinkRef{
-				Col:  len([]rune(out[i].Text[:col])),
-				Text: l.Text,
-				Href: l.Href,
-			})
-		}
 	}
 	return out
 }

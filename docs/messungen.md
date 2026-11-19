@@ -247,6 +247,43 @@ Grenzen: die Spaltenbreite ist geschaetzt (8 Geraetepixel je Spalte, nicht
 gemessen); ein Link ueber zwei Zeilen wird zweimal angeboten, ein Link ohne
 Text (Bild) gar nicht.
 
+## Formularfelder (Wegwerf-Probe), 2026-11-19
+
+    go run ./cmd/_probe     # eine Seite mit 8 Feldern, Paint-Marks und Live-Elements gezaehlt
+    tmux new-session -d -s josh -x 80 -y 24 -c /root/joshua
+    tmux send-keys -t josh '/tmp/joshua http://127.0.0.1:8099/suche.html' Enter
+
+Gemessen an testdata/form.html:
+
+    43 Paint-Marks, davon KEINER auf input, select, textarea, button oder form
+    (die Felder werden als Artifact gemalt; Mark tragen nur h1, p, label)
+
+Textschicht derselben Seite: 8 Zeilen, 8 Blöcke, kein Feldwert - nur
+Ueberschrift, Labels und ein Absatz.
+
+LiveDocument.Elements(): 20 Elemente MIT Rechteck, darunter alle acht
+Felder, mit ihren Attributen (id, name, type, value, checked, action,
+method). Beispiel: input q, x=40 y=121 w=170 h=26, value="Terminalemulator".
+
+LiveDocument.Type(ctx, node, " und mehr") aendert den Wert:
+value="Terminalemulator und mehr". Mit DisableJS=true panikt derselbe Aufruf
+(nil JS-Session im Focus) - deshalb nimmt der Browser diesen Weg nicht, er
+schreibt den Wert in seine eigene Feldliste und schickt per fetch ab.
+
+Ende zu Ende, gegen einen lokalen Server, in tmux: Zeile
+"[Suchbegriff: alt]" unter dem Label, Enter oeffnet den Editor mit "alt"
+vorbefuellt, Text ersetzt, Enter schickt ab, die Statuszeile zeigt
+".../ergebnis.html?q=Terminalemulator" und die Antwortseite "Trefferliste".
+
+Tests im Paket internal/browser: die Felder mit Werten und Zeilen,
+Absenden per GET (mit hidden input), Absenden per POST (ohne nicht
+angekreuzte Checkbox). Sperre per Mutation geprueft: DOM-Werte weglassen
+macht den GET-Test rot ("hidden input not sent").
+
+Grenzen: Textarea erscheint einzeilig mit Leerzeichen; Mehrfachauswahl,
+Datei-Upload und Radio-Gruppen sind nicht gebaut; ein Feld ohne Label zeigt
+seinen Namen; das Absenden schickt immer nur den gedrueckten Knopf.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

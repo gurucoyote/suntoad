@@ -152,7 +152,10 @@ func (a *app) draw() {
 	}
 	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:Link Tab:Link /:Suche B:zurueck F:vor",
 		shorten(url, 60), a.view.CursorRow+1, len(a.view.Lines))
-	if l := a.currentLink(); l != nil {
+	if f := a.fieldHere(); f != nil {
+		status = fmt.Sprintf("[%s] %s | %d/%d | Enter:aendern S:absenden",
+			shorten(f.Label, 24), shorten(f.Value, 24), a.view.CursorRow+1, len(a.view.Lines))
+	} else if l := a.currentLink(); l != nil {
 		status = fmt.Sprintf("[%s] %s | %d/%d", shorten(l.Text, 20), shorten(l.Href, 50),
 			a.view.CursorRow+1, len(a.view.Lines))
 	}
@@ -193,7 +196,17 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 	case ev.Key() == tcell.KeyBacktab:
 		a.nextLink(-1)
 	case ev.Key() == tcell.KeyEnter:
+		if f := a.page.FieldAt(a.view.CursorRow); f != nil {
+			return false, a.activateField(ctx, f)
+		}
 		return false, a.follow(ctx)
+	case ev.Rune() == 'S':
+		// submit without editing: for a checkbox just toggled, or a search
+		// box whose value the visitor already typed
+		if f := a.fieldHere(); f != nil {
+			return false, a.submit(ctx, f)
+		}
+		a.msg = "hier ist kein Feld"
 	case ev.Rune() == 'B':
 		return false, a.back(ctx)
 	case ev.Rune() == 'F':
@@ -347,6 +360,83 @@ func (a *app) prompt(prefix string) string {
 		case tcell.KeyEnter:
 			a.msg = ""
 			return string(typed)
+		case tcell.KeyBackspace, tcell.KeyBackspace2:
+			if len(typed) > 0 {
+				typed = typed[:len(typed)-1]
+			}
+		default:
+			if r := key.Rune(); r != 0 {
+				typed = append(typed, r)
+			}
+		}
+	}
+}
+
+// fieldHere is the field on the line the cursor is on, if any.
+func (a *app) fieldHere() *browser.Field {
+	return a.page.FieldAt(a.view.CursorRow)
+}
+
+// activateField is Enter on a field line: a button sends, a checkbox flips, a
+// text field opens the editor and then sends - typing a search term and
+// pressing Enter is the whole point of a form.
+func (a *app) activateField(ctx context.Context, f *browser.Field) error {
+	switch f.Type {
+	case "checkbox":
+		if f.Value == "an" {
+			a.page.SetField(f, "aus")
+		} else {
+			a.page.SetField(f, "an")
+		}
+		return nil
+	case "submit", "button":
+		return a.submit(ctx, f)
+	}
+	v, ok := a.promptValue(f.Label+": ", f.Value)
+	if !ok {
+		return nil
+	}
+	a.page.SetField(f, v)
+	return a.submit(ctx, f)
+}
+
+// submit sends the field's form and shows the answer.
+func (a *app) submit(ctx context.Context, f *browser.Field) error {
+	page, err := a.page.Submit(ctx, a.sess, f)
+	if err != nil {
+		return err
+	}
+	a.hist = append(a.hist, entry{target: a.page.Target, row: a.view.CursorRow})
+	a.fwd = nil
+	a.setPage(page)
+	return nil
+}
+
+// promptValue reads one line, prefilled with what the field holds now.
+// Escape leaves it alone.
+func (a *app) promptValue(prefix, value string) (string, bool) {
+	typed := []rune(value)
+	for {
+		a.msg = prefix + string(typed) + "_"
+		a.draw()
+		ev := a.scr.PollEvent()
+		key, ok := ev.(*tcell.EventKey)
+		if !ok {
+			if _, resize := ev.(*tcell.EventResize); resize {
+				a.scr.Sync()
+			}
+			continue
+		}
+		switch key.Key() {
+		case tcell.KeyEscape:
+			a.msg = ""
+			return "", false
+		case tcell.KeyCtrlC:
+			a.msg = ""
+			return "", false
+		case tcell.KeyEnter:
+			a.msg = ""
+			return string(typed), true
 		case tcell.KeyBackspace, tcell.KeyBackspace2:
 			if len(typed) > 0 {
 				typed = typed[:len(typed)-1]

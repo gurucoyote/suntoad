@@ -29,17 +29,20 @@ docs/design/tagged-pdf.md.
   tcell), Bedienung wie w3m (j k, Leertaste b, g G, Tab, Enter, B F, / n N, q),
   -plain für die Ausgabe ohne Bildschirm. In tmux mit Tasten geprüft; drei
   Tests in internal/browser (joshua-ihr.3).
+- Formulare (joshua-ihr.4): Felder kommen aus LiveDocument.Elements(), weil
+  der Paint-Strom sie nicht kennt; jede Feldzeile steht unter ihrem Label,
+  Enter öffnet den Editor und schickt ab, S schickt ohne Editor ab, GET und
+  POST über fetch. Ende zu Ende in tmux gegen einen lokalen Server geprüft;
+  drei Tests, Mutation bei den versteckten Feldern rot.
 - Die Zahlen stehen in docs/messungen.md, jede mit ihrem Befehl.
 
 ## Nächster Schritt
 
-joshua-ihr.4: Formulare. Ein Suchfeld zeigen, hineinschreiben, abschicken; die
-Engine hat dafür LiveDocument.Submit, das ist noch NICHT geprüft. Die Formular-
-felder selbst müssen erst aus dem Layout gewonnen werden - die Arbeit an
-joshua-kpo.1 (Messung der Felder im Paint-Strom) zahlt sich hier aus, deshalb
-vorher dort nachsehen.
-
-Danach joshua-ihr.5 als Abnahme an Google.
+joshua-ihr.5: die Abnahme an Google - Suche abschicken, Liste lesen, Treffer
+öffnen, zurück, zweiter Treffer. Alles dafür ist gebaut; ob Google mitspielt
+(JavaScript, Einwilligungsseite, Bot-Prüfung), ist offen und ist genau der
+Punkt dieses Tickets. Wenn Google sperrt: DuckDuckGo-Lite oder Bing als
+Ausweichziel festhalten, ohne das Ziel zu verwandeln.
 
 Offen und benannt, nicht gebaut: die Spaltenbreite ist geschaetzt (8 Geraete-
 pixel je Spalte, gemessen werden muss sie an einem echten Terminal); ein Link

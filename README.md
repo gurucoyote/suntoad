@@ -32,8 +32,9 @@ Links zum Folgen und Verlauf zurück.
     go run ./cmd/joshua -plain testdata/probe.html   # nur Text, kein Vollbild
 
 Tasten: j k oder Pfeile Zeile, Leertaste und b Seite, g und G Anfang und Ende,
-Tab nächster Link (Shift-Tab zurück), Enter folgt, B zurück, F vor, / sucht,
-n und N nächster und voriger Treffer, q beendet.
+Tab nächster Link (Shift-Tab zurück), Enter folgt einem Link oder öffnet ein
+Feld, S schickt das Formular ab, B zurück, F vor, / sucht, n und N nächster
+und voriger Treffer, q beendet.
 
 ## Bauen und prüfen
 

@@ -35,7 +35,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `fetch/`: one browsing session - the engine's client with its cookie jar,
   redirects followed, GET and form POST, plus the chain fetch-layout-text.
 - `internal/browser/`: an address into display lines - fetch or read, lay out
-  at the terminal width, attach links to their lines.
+  at the terminal width, attach links and form fields to their lines, submit
+  a form with fetch (GET and POST).
 - `internal/viewer/`, `internal/ui/width/`: the screen, copied from
   /root/vannevar (Martin, 2026-11-19): line buffer, cursor, scrolling, status
   line, search. Import paths adapted, nothing else.
