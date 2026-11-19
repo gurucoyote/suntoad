@@ -11,11 +11,12 @@ Name, den Falken ihm gab.
 ## Stand
 
 Das Projekt ist am 2026-11-19 aus dem Startpad gezogen. Fertig ist das erste
-nutzbare Artefakt: `cmd/html2pdf` schreibt ein getaggtes PDF aus HTML. Die
-Textschicht `textlayer` steht ebenfalls: sie liest aus dem Paint-Strom eines
-fertigen Layouts die Zeilen in Lesereihenfolge, die Blöcke mit Rolle und
-Überschriftsebene, die Links mit Ziel und die Kandidaten für Seitenumbrüche.
-Der Browser selbst ist Absicht, nicht Code.
+nutzbare Artefakt: `cmd/html2pdf` schreibt ein getaggtes PDF aus HTML, seit
+dem 2026-11-19 auch mehrseitig; die Schnitte fallen zwischen Zeilen, nie
+innerhalb einer. Die Textschicht `textlayer` steht ebenfalls: sie liest aus
+dem Paint-Strom eines fertigen Layouts die Zeilen in Lesereihenfolge, die
+Blöcke mit Rolle und Überschriftsebene, die Links mit Ziel und die Kandidaten
+für Seitenumbrüche. Der Browser selbst ist Absicht, nicht Code.
 
 - Erster Artefakt, gemessen: siehe `docs/messungen.md`.
 - Plan und Stufen für das getaggte PDF: `docs/design/tagged-pdf.md`.

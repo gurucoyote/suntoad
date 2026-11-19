@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -100,4 +102,104 @@ func TestTextSurvives(t *testing.T) {
 
 func hasStructureRoot(pdf string) bool {
 	return regexp.MustCompile(`/StructTreeRoot`).MatchString(pdf) && regexp.MustCompile(`/ParentTree`).MatchString(pdf)
+}
+
+// longDoc is a document that cannot fit on one A4 page: 30 paragraphs of 60
+// numbered words each, so a word duplicated at a page cut is visible.
+func longDoc() string {
+	var sb strings.Builder
+	sb.WriteString(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Lang</title>
+<style>body { font-family: sans-serif; margin: 40px; font-size: 16px; } p { margin: 12px 0; }</style>
+</head><body><h1>Kapitel eins</h1>`)
+	for i := 0; i < 30; i++ {
+		fmt.Fprintf(&sb, "<p>Absatz %d.", i)
+		for j := 0; j < 60; j++ {
+			fmt.Fprintf(&sb, " a%02dw%02d", i, j)
+		}
+		sb.WriteString("</p>\n")
+	}
+	sb.WriteString("</body></html>")
+	return sb.String()
+}
+
+func buildLongDoc(t *testing.T, tagged bool) string {
+	t.Helper()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "long.html")
+	if err := os.WriteFile(src, []byte(longDoc()), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	out := filepath.Join(dir, "long.pdf")
+	if _, _, err := build(src, out, tagged); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read %s: %v", out, err)
+	}
+	return string(b)
+}
+
+var pageRE = regexp.MustCompile(`/Type /Page\b`)
+
+// TestLongDocumentGetsSeveralPages is the acceptance of joshua-05f.1: a
+// document that cannot fit on one page comes out as several pages, every page
+// carries structure of its own, and the structure still follows the document.
+func TestLongDocumentGetsSeveralPages(t *testing.T) {
+	pdf := buildLongDoc(t, true)
+
+	pages := len(pageRE.FindAllString(pdf, -1))
+	if pages < 3 {
+		t.Fatalf("got %d pages, want at least 3 for thirty paragraphs", pages)
+	}
+
+	// Every page must have its own parent-tree entry; a page without one holds
+	// no tagged content.
+	got := map[string]bool{}
+	for _, m := range regexp.MustCompile(`/StructParents ([0-9]+)`).FindAllStringSubmatch(pdf, -1) {
+		got[m[1]] = true
+	}
+	if len(got) != pages {
+		t.Errorf("%d pages but %d distinct /StructParents: %v", pages, len(got), got)
+	}
+
+	if !hasStructureRoot(pdf) {
+		t.Error("no /StructTreeRoot with /ParentTree: the multi-page PDF is not tagged")
+	}
+	r := roles(pdf)
+	// The paragraph at a cut may come out as two P elements, one per page: the
+	// element map lives in a page's canvas. Never fewer than the document has.
+	if r["Document"] != 1 {
+		t.Errorf("Document: got %d, want 1", r["Document"])
+	}
+	if r["H1"] != 1 {
+		t.Errorf("H1: got %d, want 1", r["H1"])
+	}
+	if r["P"] < 30 {
+		t.Errorf("P: got %d, want at least the 30 paragraphs of the document", r["P"])
+	}
+	for role, n := range r {
+		switch role {
+		case "Document", "H1", "P":
+		default:
+			t.Errorf("unexpected role %s (%d) in a document of headings and paragraphs", role, n)
+		}
+	}
+
+	if pages != 0 && !regexp.MustCompile(`/MediaBox \[0 0 595(\.0+)? 842(\.0+)?\]`).MatchString(pdf) {
+		t.Error("a page is not A4 any more")
+	}
+}
+
+// TestPaginationDoesNotDependOnTagging keeps the two apart: the same document
+// must be cut into the same pages with and without tagging.
+func TestPaginationDoesNotDependOnTagging(t *testing.T) {
+	tagged := len(pageRE.FindAllString(buildLongDoc(t, true), -1))
+	untagged := len(pageRE.FindAllString(buildLongDoc(t, false), -1))
+	if tagged != untagged {
+		t.Errorf("tagged PDF has %d pages, untagged %d", tagged, untagged)
+	}
+	if tagged < 3 {
+		t.Errorf("only %d pages: the fixture no longer spans pages", tagged)
+	}
 }

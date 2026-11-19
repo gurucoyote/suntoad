@@ -90,6 +90,41 @@ descent 0,25 der Schriftgröße), nicht gemessen; Floats, mehrspaltiger Satz
 und absolut positionierte Kästen sind ungemessen, ebenso die Trennung zweier
 Zellen einer Tabellenzeile, die auf derselben Grundlinie stehen.
 
+## Mehrseitiges PDF (cmd/html2pdf), 2026-11-19
+
+Dokument: 30 Absätze zu je 60 eindeutigen Wörtern (a00w00 bis a29w59), A4,
+16 px, dazu eine h1.
+
+    go test ./cmd/html2pdf/ -v
+    go run ./cmd/html2pdf -file <dieselbe Datei>.html -out /tmp/long.pdf
+    qpdf --qdf --object-streams=disable /tmp/long.pdf /tmp/o.pdf
+    grep -ao "/S /[A-Za-z0-9]*" /tmp/o.pdf | sort | uniq -c
+    grep -ao "/StructParents [0-9]*" /tmp/o.pdf | sort | uniq -c
+    pdftotext /tmp/long.pdf - | grep -o "a[0-9][0-9]w[0-9][0-9]" | wc -l
+
+Gemessen:
+
+    4 Seiten, 4 verschiedene /StructParents (0..3)
+    Document 1, H1 1, P 43  (40 Absätze, davon 3 über eine Seitengrenze
+    geteilt und deshalb je zwei P-Elemente)
+    glyphs=11071, Laufzeit 99 ms für das ganze Dokument
+    1800 Wörter in der Quelle, 1800 im PDF, 0 doppelt, 0 fehlend
+
+Gegenprobe ohne Tag (-tag=false): dieselben 4 Seiten, keine Rollen, kein
+Structure Root. Der Test TestPaginationDoesNotDependOnTagging hält das fest.
+
+Sperre per Mutation geprüft: ersetzt man in sheet.Glyphs die Regel "Zeile
+gehört hierher, wenn ihre Unterkante die Seitengrenze nicht überschreitet"
+durch "nur die Grundlinie zählt", werden an jeder Seitengrenze Wörter
+doppelt geschrieben (gemessen: 1809 statt 1800 Wörter im PDF), und
+TestSheetKeepsOnlyItsPage wird rot.
+
+Was mehrseitig NICHT gilt: ein Absatz über zwei Seiten wird zu zwei
+P-Elementen, weil pdfcanvas seine Elementtabelle je Seite führt. pdfkit
+selbst könnte einen P über zwei Seiten tragen (MCR mit eigenem /Pg), der Weg
+dorthin führt aber an pdfcanvas vorbei. Ein farbiger html/body-Hintergrund
+wird nicht auf jeder Seite wiederholt.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

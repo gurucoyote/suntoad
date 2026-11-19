@@ -16,6 +16,8 @@ import (
 	"github.com/go-pdfkit/pdfkit"
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/pdfcanvas"
+
+	"joshua/textlayer"
 )
 
 func main() {
@@ -81,16 +83,40 @@ func build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 	}
 
 	doc := pdfkit.New(pdfkit.Options{Compress: false})
-	page := doc.AddPage(pdfkit.NewPageSize(pageW, pageH))
-	c := pdfcanvas.New(page, scale, pdfcanvas.NewFonts())
-	if tagged {
-		c.Tag(doc.Structure())
+	fonts := pdfcanvas.NewFonts()
+
+	// The text layer says where the pages break: its cuts fall between lines,
+	// never inside one. One page is always painted, even an empty one.
+	text := textlayer.Record(lay)
+	usable := float64(viewport.Dy())
+	tops := []float64{0}
+	tops = append(tops, text.Breaks(usable)...)
+
+	for i, top := range tops {
+		page := doc.AddPage(pdfkit.NewPageSize(pageW, pageH))
+		c := pdfcanvas.New(page, scale, fonts)
+		if tagged {
+			// One structure root per document, the page's elements under it:
+			// the shape pdfcanvas.Tag documents for several pages.
+			c.Tag(doc.Structure())
+		}
+		s := &sheet{c: c, top: top, bottom: top + usable}
+		st := lay.PaintVector(s)
+		if c.Err != nil {
+			return stats, 0, fmt.Errorf("paint page %d of %d: %w", i+1, len(tops), c.Err)
+		}
+		if tagged {
+			c.Finish()
+		}
+		// Glyphs are what this page actually drew: the paint stats count every
+		// glyph handed to the canvas, and every page is offered the whole
+		// document. Vectors and images come from the paint stats unchanged;
+		// they are offered per page the same way.
+		stats.Glyphs += s.drawn
+		stats.Vectors += st.Vectors
+		stats.Images += st.Images
+		stats.Rasterized += st.Rasterized
 	}
-	s := lay.PaintVector(c)
-	if c.Err != nil {
-		return stats, 0, fmt.Errorf("paint: %w", c.Err)
-	}
-	stats = Stats{s.Glyphs, s.Vectors, s.Images, s.Rasterized}
 	elapsed := time.Since(start)
 
 	f, err := os.Create(outFile)

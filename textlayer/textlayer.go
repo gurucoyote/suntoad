@@ -118,19 +118,21 @@ func (d *Doc) Text() string {
 func (b Block) Heading() bool { return b.Level > 0 }
 
 // The line box is estimated from the font size, because the layout's own line
-// boxes are not reachable: ascent above the baseline, descent below it. Both
-// are the fractions Inter (the probe's font) uses, rounded outward so a page
-// is never overfilled by the estimate.
+// boxes are not reachable: Ascender above the baseline, Descender below it.
+// Both are the fractions Inter (the probe's font) uses, rounded outward so a
+// page is never overfilled by the estimate. A page painter must use the same
+// Descender: a line that reaches past a page's bottom edge belongs to the next
+// page, and drawing it on both duplicates its text.
 const (
-	ascent  = 0.80
-	descent = 0.25
+	Ascender  = 0.80
+	Descender = 0.25
 )
 
 // Top is the estimated top edge of the line, device px.
-func (l Line) Top() float64 { return l.Y - ascent*l.Size }
+func (l Line) Top() float64 { return l.Y - Ascender*l.Size }
 
 // Bottom is the estimated bottom edge of the line, device px.
-func (l Line) Bottom() float64 { return l.Y + descent*l.Size }
+func (l Line) Bottom() float64 { return l.Y + Descender*l.Size }
 
 // Breaks returns the baseline of the first line of every page after the
 // first if the document is cut into pages usable up to pageHeight device px:
