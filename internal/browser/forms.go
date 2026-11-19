@@ -116,18 +116,21 @@ func fields(root *dom.Node, els map[*dom.Node]layout.Rect, base string) ([]Field
 			f.Label = ownLabel(n)
 		}
 		if f.Label == "" {
-			// A button whose text is painted some other way still has to be
-			// nameable: aria-label, then its value, then the tag.
+			// A control still has to be nameable even when it carries no
+			// label element: aria-label, then the placeholder the visitor
+			// reads on screen, then what kind of control it is.
 			if a := n.Attr["aria-label"]; a != "" {
 				f.Label = a
 			}
 		}
 		if f.Label == "" {
-			if f.Type == "submit" || f.Type == "button" {
-				f.Label = "Knopf"
-			} else {
-				f.Label = f.Name
-			}
+			f.Label = n.Attr["placeholder"]
+		}
+		if f.Label == "" {
+			f.Label = f.Name
+		}
+		if f.Label == "" {
+			f.Label = typeName(f.Type)
 		}
 		if fm := enclosingForm(n); fm != nil {
 			if i, ok := formIndex[fm]; ok {
@@ -286,6 +289,31 @@ func labelTexts(root *dom.Node) map[string]string {
 		}
 	})
 	return out
+}
+
+// typeName is what a control is called when the page gives it no name at
+// all: a bare input on a Vue app has neither label nor name, and "Textfeld"
+// is more use to a screen reader than an empty bracket.
+func typeName(typ string) string {
+	switch typ {
+	case "text", "search", "email", "tel", "url", "number", "date":
+		return "Textfeld"
+	case "password":
+		return "Passwort"
+	case "checkbox":
+		return "Kästchen"
+	case "radio":
+		return "Auswahlknopf"
+	case "select":
+		return "Auswahl"
+	case "textarea":
+		return "Mehrzeiliges Textfeld"
+	case "submit", "button":
+		return "Knopf"
+	case "file":
+		return "Dateiauswahl"
+	}
+	return "Feld"
 }
 
 // ownLabel is the label a control carries itself: a button's own text, or the

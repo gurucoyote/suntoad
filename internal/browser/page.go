@@ -18,7 +18,6 @@ import (
 
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
-	"github.com/go-webengine/engine/layout"
 
 	"joshua/fetch"
 	"joshua/nav"
@@ -67,7 +66,7 @@ type Page struct {
 
 	html    string
 	baseURL string
-	root    *dom.Node
+	root    *dom.Node // the tree the page rendered into
 	cols    int
 }
 
@@ -116,30 +115,41 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	vp := image.Rect(0, 0, int(float64(cols)*pxPerCol+0.5), int(layoutHeight+0.5))
 	e := s.Engine()
 
+	// One tree, one script run. The live pass goes first: the page's scripts
+	// mount their app and mutate the DOM, and that mutation is what the
+	// visitor sees. The layout pass then runs with scripts OFF, so a script
+	// that mounts an app on load cannot mount it a second time - measured on
+	// todomvc.com/examples/vue, where two passes on one tree gave two h3, two
+	// headers and two footers, and two separate trees gave an element index
+	// whose geometry no longer matched the text.
 	root, err := dom.Parse(p.html)
 	if err != nil {
 		return err
 	}
 	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: p.html}
-	lay := e.LayoutDocument(ctx, doc, vp)
-	if lay == nil {
-		return fmt.Errorf("layout of %s came back empty", p.URL)
-	}
-	tl := textlayer.Record(lay)
 
 	// The live document is here for one thing: the hit-test index, which is
 	// the only place the engine names a form control with a rectangle
 	// (measured 2026-11-19: the paint stream does not). Closing it at once
 	// keeps no JS session alive.
-	els := map[*dom.Node]layout.Rect{}
-	if live, err := e.OpenDocument(ctx, doc, vp); err == nil {
-		els = live.Elements()
-		live.Close()
+	live, err := e.OpenDocument(ctx, doc, vp)
+	if err != nil {
+		return fmt.Errorf("element index of %s: %w", p.URL, err)
 	}
+	els := live.Elements()
+	live.Close()
 
+	wasNoJS := e.DisableJS
+	e.DisableJS = true
+	lay := e.LayoutDocument(ctx, doc, vp)
+	e.DisableJS = wasNoJS
+	if lay == nil {
+		return fmt.Errorf("layout of %s came back empty", p.URL)
+	}
+	tl := textlayer.Record(lay)
+
+	// Fields, labels and forms come from the same tree the index describes.
 	fields, forms := fields(root, els, p.baseURL)
-	// Lines carry only indices, so the field list is built first and then
-	// rewritten by buildLines with the line each one landed on.
 	placed, fields := buildLines(tl, fields, els)
 	sortFieldsByLine(fields)
 

@@ -365,6 +365,41 @@ Sperren per Mutation geprueft: `lastRole != "li"` zu `== "li"` macht den
 Listenanfang falsch (Test meldet "Zweiter Punkt" als Anfang), und in nav ohne
 die Bedingung `e.Line <= from` springt Seek auf die eigene Zeile (Test rot).
 
+## JS-gerenderte Seite ohne React (Vue), 2026-11-19
+
+    curl -s https://todomvc.com/examples/vue/dist/ | head      # 766 Bytes, leerer <section class="todoapp">
+    /tmp/joshua -plain -cols 80 'https://todomvc.com/examples/vue/dist/'
+    tmux send-keys -t josh 'e' Enter 'Brot kaufen' Enter       # Feld suchen, tippen
+
+TodoMVC mit Vue (kein React, kein Server-Rendering):
+
+    roh ........................ 766 Bytes, <section class="todoapp"></section> leer
+    im Browser ................. 21 Zeilen bei 90 Spalten, u.a. "### Vue.js",
+                                 "##### Example", "Source", "# todos"
+    Feld ....................... e springt auf "[What needs to be done?: (leer)]",
+                                 Beschriftung aus dem placeholder (das Feld hat
+                                 weder label noch name noch id)
+    Enter, tippen, Enter ....... Editor oeffnet und nimmt Text an, dann:
+                                 field "What needs to be done?" belongs to no form
+                                 - Vue haengt an keyup.enter, es gibt kein <form>;
+                                 das Absenden per fetch kann das nicht ausloesen
+
+vuejs.org (VitePress, Vue): 147 Zeilen, Inhalt da ("# TheProgressive",
+"# JavaScriptFramework"), aber die Wortabstaende fehlen: "andversatileframework...
+- der Text steht dort in einzelnen Spans ohne Luecke, und die Textschicht setzt
+ein Leerzeichen nur, wenn zwischen zwei Laeufen Platz ist.
+
+Zwei Fehler dabei gefunden und behoben:
+
+- Zwei Durchlaeufe auf einem DOM: Skripte, die eine App einhaengen, haengen sie
+zweimal ein (gemessen: zwei h3, zwei header, zwei footer im Elementindex).
+  Jetzt laeuft der Live-Durchlauf zuerst, der Layout-Durchlauf mit
+  DisableJS=true auf demselben Baum. Test TestScriptRunsOnce, Mutation rot
+  ("the script ran 2 times").
+- Felder ohne label, name und id verschwanden ganz. Jetzt: label, aria-label,
+  placeholder, dann die Art des Feldes ("Textfeld", "Passwort", ...).
+  Test TestUnnamedFieldStillHasAName.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
