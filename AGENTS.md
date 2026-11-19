@@ -1,0 +1,99 @@
+# AGENTS.md
+
+Scope: entire joshua repository.
+
+## Project intent
+
+joshua is a terminal-based browser on a Go web engine, built to be usable by
+a blind screenreader user. The goal is stated by Martin, 2026-11-19: a fully
+usable browser with w3m-style operation, practical enough for real pages,
+search engines included.
+
+Two things belong to the project, in this order:
+
+1. The tagged-PDF output path (html2pdf). This is the first usable artifact,
+   not the goal: it proves the engine's layout can be turned into a document
+   a screenreader reads.
+2. The browser itself: the same engine, driven from the terminal.
+
+Anything that only serves one of these two belongs elsewhere.
+
+The name is from WarGames (1983): the machine is WOPR, Joshua is the name
+Falken gave it.
+
+## Where it comes from
+
+It started as the prototype `getaggt-pdf-probe` in the Startpad `/root/docs`
+and moved here on 2026-11-19, from Startpad commit 0f38c69. The Startpad
+keeps a one-line trace to this repository. The prose that led there stays in
+`/root/docs/getaggte-pdfs.md`; the plan lives here now.
+
+## Project Layout
+
+- `cmd/html2pdf/`: the first artifact, HTML in, tagged PDF out. `build` is
+  the function the tests call; `run` is the CLI.
+- `testdata/probe.html`: the probe document, one of every structure type the
+  engine can tag (heading, paragraph, list, link, table).
+- `docs/design/tagged-pdf.md`: the plan for the tagged PDF, in three stages,
+  with the measured result of stage one.
+- `docs/design/terminal-browser.md`: the goal of the browser and the open
+  questions, deliberately without a promise.
+- `docs/messungen.md`: measured numbers with the command that produced them.
+- `HANDOFF.md`: state for the next session.
+
+## Abhaengigkeiten
+
+Zwei Abhängigkeiten, beide bewusst:
+
+- `github.com/go-webengine/engine` (BSD-3-Clause), the layout engine. It is a
+  foreign repository at `/root/3rd/engine`, pinned by `replace` to that path,
+  not by version. It is three months old, one contributor, 0.x versions: the
+  plan is to keep our own code behind a narrow interface so the engine can be
+  swapped. Never patch the engine in place without saying so; a change there
+  is lost on the next clone.
+- `github.com/go-pdfkit/pdfkit` (BSD-3-Clause), the PDF writer with the
+  structure tree.
+
+Further dependencies only by Martin's decision.
+
+## Build and test
+
+    export GOTOOLCHAIN=auto
+    go build ./...
+    go test ./...
+    go vet ./...
+
+`GOTOOLCHAIN=auto` is required: the engine pins Go 1.27.4, the installed
+toolchain is older and gets fetched on first use.
+
+A PDF is only "tagged" when a probe says so. The acceptance is in
+`docs/messungen.md`; a test that passes because tagging is always on proves
+nothing, which is why `TestUntaggedHasNoStructure` exists and is checked by
+mutation.
+
+## Tickets
+
+Tickets are kept with bd in `.beads/`, prefix `joshua`, config has
+`no-daemon: true`:
+
+    bd create ... --no-daemon
+    bd export -o .beads/issues.jsonl
+
+`--sandbox` does not write the JSONL, so every call uses `--no-daemon` and
+the JSONL is exported and staged before a commit. No remote git operations:
+no push, no pull, no clone of our own remotes.
+
+## Sprache
+
+- Code, identifiers, comments, error messages and everything on stdout and
+  stderr: English.
+- progress.txt and learnings.txt count as code documentation: English.
+- Content stays German: README prose, design documents, notes, commit
+  messages may be German.
+- German text uses real umlauts (ä, ö, ü, ß), never ae, oe, ue, ss.
+
+## Sicherheit
+
+No secrets, tokens or personal data in the repository. Copied logs are
+cleaned before they are stored. Large binaries (PDFs, builds, models) stay
+out; the tests build their own PDFs into a temporary directory.
