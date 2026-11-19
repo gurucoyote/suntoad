@@ -33,6 +33,11 @@ type sheet struct {
 	top    float64                // document y of this page's top edge, device px
 	bottom float64                // document y of its bottom edge
 	drawn  int                    // glyphs this sheet let through
+	// pad is where the body starts on the page: the room the running title
+	// takes at the top. Without it the first line would run under it.
+	pad    float64
+	width  float64 // page width in device px, for right-aligned chrome
+	height float64 // page height in device px
 }
 
 // inside reports whether [y0,y1) overlaps the page, half-open at the bottom so
@@ -65,9 +70,9 @@ func (s *sheet) Shade(sh paint.Shading) {
 	if !s.inside(y0, y1) {
 		return
 	}
-	sh.Y0 -= s.top
-	sh.Y1 -= s.top
-	sh.CY -= s.top
+	sh.Y0 -= s.top - s.pad
+	sh.Y1 -= s.top - s.pad
+	sh.CY -= s.top - s.pad
 	s.c.Shade(sh)
 }
 
@@ -75,7 +80,7 @@ func (s *sheet) Image(img image.Image, dst paint.Rect) {
 	if !s.inside(dst.Y, dst.Y+dst.H) {
 		return
 	}
-	dst.Y -= s.top
+	dst.Y -= s.top - s.pad
 	s.c.Image(img, dst)
 }
 
@@ -91,7 +96,7 @@ func (s *sheet) Glyphs(run *paint.GlyphRun) {
 		return
 	}
 	cp := *run
-	cp.Y -= s.top
+	cp.Y -= s.top - s.pad
 	s.drawn += len(run.Glyphs)
 	s.c.Glyphs(&cp)
 }
@@ -128,7 +133,7 @@ func (s *sheet) shift(p *paint.Path) *paint.Path {
 	out := &paint.Path{Ops: make([]paint.PathOp, len(p.Ops))}
 	for i, op := range p.Ops {
 		for j := range op.P {
-			op.P[j].Y -= s.top
+			op.P[j].Y -= s.top - s.pad
 		}
 		out.Ops[i] = op
 	}

@@ -876,6 +876,28 @@ Nicht jede Schrift fuellt jedes Feld: Open Sans hat Copyright und URL, aber kein
 Lizenztext; Lora und Go Mono haben alle drei. Fehlt alles, steht "Lizenz:
 unbekannt" - erfunden wird nichts.
 
+## Kopf- und Fusszeile im PDF, 2026-11-19
+
+Jede Seite traegt jetzt den Dokumenttitel oben und "Seite N von M" unten
+rechts, beides echter Text (Glyph-Runs wie der Fliesstext, also auffindbar und
+kopierbar, 9 px grau). Der Koerper bekommt den Platz dafuer abgezogen: oben
+34 px, unten 26 px, damit keine Zeile unter der Kopfzeile durchlaeuft.
+
+    Optionen ....... pdfdoc.Options{Tagged, Chrome{Header, Footer}}
+    html2pdf ....... -bare schaltet beides ab; ohne Flag ist es an
+    :savePdf ....... immer an
+    gemessen ....... Markdown-Seite: 3 Seiten, jede mit "Seite N von 3",
+                     Titel "Pagination-Probe" oben; pdftotext findet 3 Treffer
+
+Zwei Fehler auf dem Weg: eine Glyph-Run ohne Color ist transparent und malt
+nichts (die erste Messung zeigte keine Seite), und das Zeichnen muss nach
+Canvas.Finish passieren, sonst haengt die Kopfzeile an der Struktur des
+Dokuments statt daneben zu stehen.
+
+Geprueft mit Mutation: Chrome.Enabled() fest auf false -> zwei Tests rot;
+pad=0 (Koerper unter der Kopfzeile) -> "body starts at y=11.9, the title ends at
+y=18.3: they overlap".
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

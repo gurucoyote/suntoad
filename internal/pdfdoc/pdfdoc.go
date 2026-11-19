@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/pdfcanvas"
@@ -22,10 +23,24 @@ import (
 // Stats counts what PaintVector drew.
 type Stats struct{ Glyphs, Vectors, Images, Rasterized, Links int }
 
+// Options are what a caller decides about the document.
+type Options struct {
+	// Tagged writes the structure tree a screen reader follows.
+	Tagged bool
+	// Chrome is the running title and the page number. The zero value draws
+	// neither, which is what a caller that wants a bare page passes.
+	Chrome Chrome
+}
+
 // Build lays out srcFile at A4 and writes the PDF to outFile. The document is
 // written uncompressed, so its structure can be read back without a PDF
 // library.
 func Build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
+	return BuildWith(srcFile, outFile, Options{Tagged: tagged})
+}
+
+// BuildWith is Build with the page furniture a caller asks for.
+func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, error) {
 	var stats Stats
 	src, err := os.ReadFile(srcFile)
 	if err != nil {
@@ -43,7 +58,8 @@ func Build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 		scale        = 72.0 / 96.0
 		pageW, pageH = 595.0, 842.0
 	)
-	viewport := image.Rect(0, 0, int(pageW/scale), int(pageH/scale))
+	pageX, pageY := pageW/scale, pageH/scale
+	viewport := image.Rect(0, 0, int(pageX), int(pageY))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -77,6 +93,19 @@ func Build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 	// never inside one. One page is always painted, even an empty one.
 	text := textlayer.Record(lay)
 	usable := float64(viewport.Dy())
+	var chrome *opentype.Font
+	pad := 0.0
+	if opts.Chrome.Enabled() {
+		// The body keeps clear of the two lines; the page gets the same
+		// width, only less height that text can use.
+		pad = chromeTop
+		usable = pageY - chromeTop - chromeBottom
+		f, err := chromeFont()
+		if err != nil {
+			return stats, 0, err
+		}
+		chrome = f
+	}
 	tops := []float64{0}
 	tops = append(tops, text.Breaks(usable)...)
 
@@ -84,18 +113,24 @@ func Build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 	for i, top := range tops {
 		page := doc.AddPage(pdfkit.NewPageSize(pageW, pageH))
 		c := pdfcanvas.New(page, scale, fonts)
-		if tagged {
+		if opts.Tagged {
 			// One structure root per document, the page's elements under it:
 			// the shape pdfcanvas.Tag documents for several pages.
 			c.Tag(doc.Structure())
 		}
-		s := &sheet{c: c, top: top, bottom: top + usable}
+		s := &sheet{c: c, top: top, bottom: top + usable, pad: pad, width: pageX, height: pageY}
 		st := lay.PaintVector(s)
 		if c.Err != nil {
 			return stats, 0, fmt.Errorf("paint page %d of %d: %w", i+1, len(tops), c.Err)
 		}
-		if tagged {
+		if opts.Tagged {
 			c.Finish()
+		}
+		if opts.Chrome.Enabled() {
+			// After Finish, so the page furniture stands outside the
+			// document's structure: it is not content, it is the frame. It
+			// is still text, so it can be found and copied.
+			drawChrome(s, chrome, title, i+1, len(tops), opts.Chrome)
 		}
 		// Glyphs are what this page actually drew: the paint stats count every
 		// glyph handed to the canvas, and every page is offered the whole

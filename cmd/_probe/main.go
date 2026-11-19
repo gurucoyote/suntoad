@@ -35,12 +35,12 @@ func (p *probe) Mark(m paint.Mark) {
 		}
 	}
 }
-func (p *probe) Save()                                        {}
-func (p *probe) Restore()                                     {}
+func (p *probe) Save()                                         {}
+func (p *probe) Restore()                                      {}
 func (p *probe) Clip(path *paint.Path, evenOdd bool)           {}
 func (p *probe) Fill(path *paint.Path, c css.Color, even bool) {}
-func (p *probe) Shade(s paint.Shading)                        {}
-func (p *probe) Image(img image.Image, dst paint.Rect)        {}
+func (p *probe) Shade(s paint.Shading)                         {}
+func (p *probe) Image(img image.Image, dst paint.Rect)         {}
 
 func (p *probe) Glyphs(run *paint.GlyphRun) {
 	var sb strings.Builder

@@ -296,7 +296,12 @@ func (a *app) savePDF(name string) error {
 		return nil
 	}
 	tmp.Close()
-	stats, took, err := pdfdoc.Build(tmpName, file, true)
+	// The page carries a running title and "Seite N von M": on paper and in a
+	// search that is how a reader knows where they are.
+	stats, took, err := pdfdoc.BuildWith(tmpName, file, pdfdoc.Options{
+		Tagged: true,
+		Chrome: pdfdoc.Chrome{Header: true, Footer: true},
+	})
 	if err != nil {
 		a.msg = "kein PDF: " + err.Error()
 		return nil

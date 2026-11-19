@@ -20,6 +20,7 @@ func main() {
 // error, 2 on a bad invocation, the convention of cmd/render.
 func run(args []string, stderr *os.File) int {
 	fs := flag.NewFlagSet("html2pdf", flag.ContinueOnError)
+	bare := fs.Bool("bare", false, "no running title, no page number")
 	fs.SetOutput(stderr)
 	file := fs.String("file", "testdata/probe.html", "local HTML file")
 	out := fs.String("out", "probe.pdf", "output PDF")
@@ -27,7 +28,10 @@ func run(args []string, stderr *os.File) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	p, elapsed, err := pdfdoc.Build(*file, *out, *tagged)
+	p, elapsed, err := pdfdoc.BuildWith(*file, *out, pdfdoc.Options{
+		Tagged: *tagged,
+		Chrome: pdfdoc.Chrome{Header: !*bare, Footer: !*bare},
+	})
 	if err != nil {
 		fmt.Fprintln(stderr, "html2pdf:", err)
 		return 1
