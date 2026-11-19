@@ -97,3 +97,15 @@ no push, no pull, no clone of our own remotes.
 No secrets, tokens or personal data in the repository. Copied logs are
 cleaned before they are stored. Large binaries (PDFs, builds, models) stay
 out; the tests build their own PDFs into a temporary directory.
+
+## Session completion
+
+This repository is local-only. There is no remote: no push, no pull, no
+clone. A session ends when:
+
+1. `go build ./...`, `go vet ./...`, `go test ./...` are green.
+2. `bd export -o .beads/issues.jsonl --no-daemon` ran and `.beads/issues.jsonl`
+   is staged and committed, so a reader without the SQLite file sees the tickets.
+3. `HANDOFF.md` states the real state: what is done and verified, what is
+   decided but not built, and the next step.
+4. The working tree is clean or the remaining files are named in the handoff.

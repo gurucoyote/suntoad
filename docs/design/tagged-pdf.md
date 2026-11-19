@@ -3,6 +3,9 @@
 Stand 2026-11-19. Der Plan, der im Startpad entstand, mit dem gemessenen
 Ergebnis von Stufe eins. Herkunft: /root/docs/getaggte-pdfs.md.
 
+Tickets: Epic joshua-05f, Aufgaben joshua-05f.1 (mehrseitig), .2 (Link-
+Annotationen), .3 (PDF/UA-Metadaten), .4 (veraPDF), .5 (Figur mit Alt-Text).
+
 ## Worum es geht
 
 Ein PDF kann Text enthalten, ohne dass ein Screenreader es als Dokument

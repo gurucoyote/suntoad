@@ -3,6 +3,10 @@
 Ziel, erklärt von Martin am 2026-11-19. Dieses Dokument hält das Ziel und die
 offenen Fragen fest. Es verspricht nichts, was nicht gemessen ist.
 
+Tickets: Epic joshua-ihr, Aufgaben joshua-ihr.1 (Textschicht), .2 (Abruf),
+.3 (TUI, blockiert von .1), .4 (Formulare, blockiert von .2), .5 (Abnahme an
+Google, blockiert von .3 und .4).
+
 ## Das Ziel
 
 Ein terminal-basierter, voll nutzbarer Browser auf der eigenen Engine, mit
