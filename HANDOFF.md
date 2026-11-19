@@ -34,6 +34,11 @@ die Testkette gehört oder ein dokumentierter Handlauf bleibt.
 Alternativen ohne Vorbedingung: joshua-05f.5 (Figur mit Alt-Text, Probe um
 ein Bild erweitern) oder der Browser (joshua-ihr.2 Abruf, dann ihr.3 TUI).
 
+Neu und eigenständig: Epic joshua-kpo, ausfüllbare PDF-Formulare (AcroForm).
+Plan in docs/design/pdf-forms.md. joshua-kpo.1 ist eine Messung, joshua-kpo.3
+eine Entscheidung, die Martin treffen muss (eigener Writer oder
+go-pdfkit/forms als Abhängigkeit); der Writer (.4) hängt an beiden.
+
 Der geteilte Absatz bleibt eine offene Design-Frage und braucht keine Eile:
 ein Absatz über eine Seitengrenze wird zu zwei P-Elementen, weil pdfcanvas
 seine Elementtabelle je Seite führt. Ein einzelnes P über zwei Seiten ginge

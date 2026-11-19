@@ -42,6 +42,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
   with the measured result of stage one.
 - `docs/design/terminal-browser.md`: the goal of the browser and the open
   questions, deliberately without a promise.
+- `docs/design/pdf-forms.md`: fillable PDF forms (AcroForm) from HTML forms,
+  with what the two libraries do and do not offer. Epic joshua-kpo.
 - `docs/messungen.md`: measured numbers with the command that produced them.
 - `HANDOFF.md`: state for the next session.
 
