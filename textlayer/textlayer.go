@@ -60,6 +60,7 @@ type Block struct {
 type Link struct {
 	Href string
 	Text string
+	Node *dom.Node  // the <a> element, for tying a PDF annotation to its tag
 	Rect [4]float64 // x0, y0, x1, y1 in device px: the anchor's bounding box
 }
 
@@ -83,6 +84,7 @@ func Record(lay *engine.PageLayout) *Doc {
 	for _, l := range lay.Links() {
 		link := Link{
 			Href: l.Href,
+			Node: l.Node,
 			Rect: [4]float64{float64(l.Rect.Min.X), float64(l.Rect.Min.Y), float64(l.Rect.Max.X), float64(l.Rect.Max.Y)},
 		}
 		var sb strings.Builder

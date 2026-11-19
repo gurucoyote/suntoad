@@ -1,6 +1,6 @@
 # Handoff
 
-Stand 2026-11-19, 14:50. Wer hier weitermacht, braucht diesen Text und das
+Stand 2026-11-19, 15:35. Wer hier weitermacht, braucht diesen Text und das
 Repo /root/joshua.
 
 ## Woher
@@ -12,26 +12,27 @@ docs/design/tagged-pdf.md.
 
 ## Was steht
 
-- cmd/html2pdf baut aus HTML ein getaggtes PDF, mehrseitig seit 2026-11-19.
-  Die Schnitte kommen aus textlayer, gemalt wird je Seite mit einem sheet
-  (Y-Versatz, alles andere fällt weg). Elf Tests; Negativfall, Blatt-Regel
-  und die Sprachregel per Mutation geprüft.
-- Der Katalog trägt /Lang aus dem lang-Attribut, /Title aus title (sonst der
-  Dateiname) und /ViewerPreferences mit /DisplayDocTitle true (joshua-05f.3).
+- cmd/html2pdf baut aus HTML ein getaggtes PDF, mehrseitig, mit klickbaren
+  Links (2026-11-19). Schnitte aus textlayer, je Seite ein sheet, danach
+  eine /Link-Annotation je Link und Seite mit /URI, /Contents und /OBJR.
+  Fünfzehn Tests; Negativfall, Blatt-Regel, Sprachregel und die getaggte
+  Annotation per Mutation geprüft.
+- Katalog: /Lang aus dem lang-Attribut, /Title aus title (sonst der
+  Dateiname), /ViewerPreferences mit /DisplayDocTitle true.
 - textlayer: Zeilen in Lesereihenfolge, Blöcke mit Rolle und
-  Überschriftsebene, Links mit Ziel und Text, Kandidaten für Seitenumbrüche.
-  Vier Tests, per Mutation geprüft.
+  Überschriftsebene, Links mit Ziel, Text und Knoten, Kandidaten für
+  Seitenumbrüche. Vier Tests, per Mutation geprüft.
 - Die Zahlen stehen in docs/messungen.md, jede mit ihrem Befehl.
 
 ## Nächster Schritt
 
-joshua-05f.2: Link-Annotationen. Der Link steht als Rolle im Baum, aber ohne
-Rechteck zum Anklicken; PageLayout.Links() liefert Rect, Href und Node, und
-pdfkit hat das Werkzeug dafür (linkannot-Tests im Fremdrepo). Zusätzlich zum
-Link-Tag, ohne den Baum zu ändern.
+joshua-05f.4: veraPDF als fremder Zeuge. Ohne ihn bleibt PDF/UA eine
+Behauptung, und bis dahin schreibt das Werkzeug bewusst KEIN pdfuaid:part 1.
+Zu klären ist der Bezugsweg (Alpine-Paket, podman-Image) und ob der Lauf in
+die Testkette gehört oder ein dokumentierter Handlauf bleibt.
 
-Danach joshua-05f.4: veraPDF als fremder Zeuge. Ohne ihn bleibt PDF/UA eine
-Behauptung; bis dahin schreibt das Werkzeug bewusst KEIN pdfuaid:part 1.
+Alternativen ohne Vorbedingung: joshua-05f.5 (Figur mit Alt-Text, Probe um
+ein Bild erweitern) oder der Browser (joshua-ihr.2 Abruf, dann ihr.3 TUI).
 
 Der geteilte Absatz bleibt eine offene Design-Frage und braucht keine Eile:
 ein Absatz über eine Seitengrenze wird zu zwei P-Elementen, weil pdfcanvas
@@ -50,11 +51,14 @@ nur an pdfcanvas vorbei, direkt auf pdfkit.
 - Ein farbiger html/body-Hintergrund wird nicht auf jeder Seite wiederholt;
   weiss ist unsichtbar, weil die Seite von sich aus weiss ist.
 - Formularfelder fehlen in der Textschicht.
-- PDF/UA ist NICHT belegt. Metadaten sind gesetzt, aber es gibt keinen
-  XMP-Strom mit pdfuaid:part 1, keinen /RoleMap (unnötig, die Rollen sind
-  standardisiert) und keinen fremden Zeugen: veraPDF und Java fehlen.
-  Belegt ist "getaggt", nicht "konform".
+- PDF/UA ist NICHT belegt. Metadaten und Link-Annotationen sind gesetzt, aber
+  es gibt keinen XMP-Strom mit pdfuaid:part 1, keinen /RoleMap (unnötig, die
+  Rollen sind standardisiert) und keinen fremden Zeugen: veraPDF und Java
+  fehlen. Belegt ist "getaggt", nicht "konform".
 - Ein Bild mit Alt-Text ist NICHT geprüft; die Probe enthält keins.
+- Link auf ein Sprungziel im selben Dokument (GoTo) ist nicht gebaut;
+  engine.Links liefert nur Adressen. Ein Link über eine Seitengrenze ist nur
+  im Unit-Test belegt, nicht an einem echten Dokument.
 - Die Engine ist ein Fremd-Repo unter /root/3rd/engine, per replace
   gepinnt. Bis jetzt ist dort nichts geändert.
 
@@ -72,6 +76,7 @@ nur an pdfcanvas vorbei, direkt auf pdfkit.
   Seitengrenze auf beide Seiten; die Unterkante gehört dazu
   (textlayer.Descender). Ohne das: 9 Wörter doppelt im Messlauf.
 - Titel und Sprache gibt PageLayout nicht heraus; cmd/html2pdf parst die
-  Quelle ein zweites Mal (cmd/html2pdf/meta.go). Der Test auf das
-  Klammer-Escaping im Titel steht, weil ein Titel mit Klammern sonst den
-  PDF-String vorzeitig beendet.
+  Quelle ein zweites Mal (cmd/html2pdf/meta.go).
+- Der Rollen-Test darf nicht jede "/S /X"-Zeichenfolge im PDF zählen: eine
+  Link-Annotation trägt "/S /URI" als Aktionstyp. Nur Objekte mit
+  "/Type /StructElem" zählen (roles() in main_test.go).

@@ -40,13 +40,13 @@ func run(args []string, stderr *os.File) int {
 		fmt.Fprintln(stderr, "html2pdf:", err)
 		return 1
 	}
-	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d tagged=%v\n",
-		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, *tagged)
+	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d links=%d tagged=%v\n",
+		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, *tagged)
 	return 0
 }
 
 // Stats counts what PaintVector drew.
-type Stats struct{ Glyphs, Vectors, Images, Rasterized int }
+type Stats struct{ Glyphs, Vectors, Images, Rasterized, Links int }
 
 // build lays out srcFile at A4 and writes the PDF to outFile. The document is
 // written uncompressed, so its structure can be read back without a PDF
@@ -106,6 +106,7 @@ func build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 	tops := []float64{0}
 	tops = append(tops, text.Breaks(usable)...)
 
+	pages := make([]pageTarget, 0, len(tops))
 	for i, top := range tops {
 		page := doc.AddPage(pdfkit.NewPageSize(pageW, pageH))
 		c := pdfcanvas.New(page, scale, fonts)
@@ -130,7 +131,12 @@ func build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 		stats.Vectors += st.Vectors
 		stats.Images += st.Images
 		stats.Rasterized += st.Rasterized
+		pages = append(pages, pageTarget{page: page, canvas: c, top: top, bottom: top + usable})
 	}
+
+	// Links after the pages: an annotation belongs to a page, and the Link
+	// element it hangs under is the one that page's canvas made.
+	stats.Links = addLinkAnnotations(pages, text.Links, pageH, scale)
 	elapsed := time.Since(start)
 
 	f, err := os.Create(outFile)

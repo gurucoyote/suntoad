@@ -158,6 +158,39 @@ Zeuge (joshua-05f.4).
 Sperre per Mutation geprüft: eine erfundene Sprache ("de" für jedes Dokument)
 macht TestMissingMetadataIsNotInvented und TestTitleIsEscaped rot.
 
+## Link-Annotationen (cmd/html2pdf), 2026-11-19
+
+    go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/p.pdf
+    qpdf --qdf --object-streams=disable /tmp/p.pdf /tmp/o.pdf
+    grep -a -A12 "/Subtype /Link" /tmp/o.pdf
+    grep -ac "/OBJR" /tmp/o.pdf
+    pdftotext /tmp/p.pdf - | grep -c Verweis
+
+Gemessen am Link der Probe (Gerätepixel [277 126 339 145] × 0,75):
+
+    /Rect [207.75 733.25 254.25 747.5]      (46,5 × 14,25 pt, y gespiegelt)
+    /A <</S /URI /URI (https://example.com/)>>
+    /Contents (Verweis)
+    /StructParent 1
+    /OBJR: 1                                 (Annotation hängt am Link-Element)
+
+Ohne Tag: dieselbe Annotation, kein /OBJR (es gibt kein Element, an dem sie
+hängen könnte) und kein /StructParent.
+
+Die Rollen bleiben unverändert (Document 1, H1 1, P 2, H2 1, L 1, Link 1,
+LI 2, Lbl 2, LBody 2, Table 1, TR 3, TH 2, TD 4): die Annotation fügt keine
+Rolle hinzu. pdftotext findet "Verweis" genau einmal - die Annotation
+verdoppelt den Text nicht.
+
+Sperre per Mutation geprüft: ohne die getaggte Fassung (also ohne /OBJR und
+/Contents) wird TestLinkIsClickable rot.
+
+Grenze: dass ein Link, der über einen Seitenumbruch läuft, je Seite ein
+Rechteck bekommt, ist im Unit-Test belegt (TestLinkAcrossAPageBreakGetsOne-
+PerPage, zwei Annotationen mit den Rändern 10 742 und 10 832); am echten
+Dokument ist dieser Fall nicht gemessen. Ein Link auf ein Sprungziel im
+selben Dokument (GoTo) ist nicht gebaut; engine.Links liefert nur Adressen.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

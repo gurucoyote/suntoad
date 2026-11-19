@@ -63,8 +63,13 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
    selbst könnte einen P über zwei Seiten tragen (MCR mit eigenem /Pg,
    structure.go fillStruct), dieser Weg führt aber an pdfcanvas vorbei.
    Risiko 2 unten ist damit beantwortet, nicht beseitigt.
-2. Link-Annotationen. Der Link ist eine Rolle im Baum, aber ohne Rechteck
-   zum Anklicken; PageLayout.Links() liefert die Rechtecke.
+2. Link-Annotationen sind gebaut (2026-11-19): jedes Link-Rechteck aus
+   PageLayout.Links wird eine /Link-Annotation mit /URI, /Contents (der
+   Linktext) und /OBJR unter dem Link-Element; ein Link über einen
+   Seitenumbruch bekommt je Seite ein Rechteck. Gemessen: /Rect, /URI,
+   /Contents und /OBJR im PDF, Rollen unverändert, der Text bleibt einmal.
+   Offen: Sprungziele im selben Dokument (GoTo); engine.Links liefert nur
+   Adressen.
 3. PDF/UA-Metadaten sind gesetzt (2026-11-19): /Lang aus dem lang-Attribut,
    /Title aus title (sonst der Dateiname) und /ViewerPreferences mit
    /DisplayDocTitle true. /RoleMap fehlt weiterhin und wird nicht gebraucht:
@@ -82,7 +87,8 @@ Stufe eins ist erledigt (oben). Stufe zwei, brauchbar:
 - Mehrseitig mit den Schnitten aus textlayer, Struktur je Seite richtig
   aufgeteilt. Erledigt 2026-11-19, mit dem Vorbehalt oben (geteilter Absatz
   wird zu zwei P-Elementen).
-- Link-Annotationen zusätzlich zu den Link-Tags.
+- Link-Annotationen zusätzlich zu den Link-Tags. Erledigt 2026-11-19, mit
+  /OBJR am Link-Element und /Contents als Alternativtext.
 - PDF/UA-Metadaten setzen. Erledigt 2026-11-19 für /Lang, /Title und
   /DisplayDocTitle; /RoleMap entfällt, der XMP-Strom bleibt offen.
 - veraPDF in die Testkette, mit --flavour ua1.

@@ -52,6 +52,7 @@ Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
     qpdf --qdf --object-streams=disable /tmp/probe.pdf /tmp/out.pdf
     grep -ao "/S /[A-Za-z0-9]*" /tmp/out.pdf | sort | uniq -c
     grep -a "/Lang\|/Title\|/DisplayDocTitle" /tmp/out.pdf
+    grep -a "/Subtype /Link\|/OBJR\|/Contents" /tmp/out.pdf   # Link klickbar
 
 ## Was das Projekt nicht ist
 

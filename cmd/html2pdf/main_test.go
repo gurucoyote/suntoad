@@ -1,12 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/go-pdfkit/pdfkit"
+
+	"joshua/textlayer"
 )
 
 // buildForTest writes the PDF of probe.html and returns it as text. The
@@ -26,11 +31,21 @@ func buildForTest(t *testing.T, tagged bool) string {
 
 var roleRE = regexp.MustCompile(`/S /([A-Za-z0-9]+)`)
 
-// roles counts the structure types in an uncompressed PDF.
+// objRE cuts an uncompressed PDF into its indirect objects.
+var objRE = regexp.MustCompile(`(?s)\d+ \d+ obj(.*?)endobj`)
+
+// roles counts the structure types in an uncompressed PDF. Only structure
+// elements count: a link annotation also carries "/S /URI" (its action type),
+// which is not a role.
 func roles(pdf string) map[string]int {
 	m := map[string]int{}
-	for _, sub := range roleRE.FindAllStringSubmatch(pdf, -1) {
-		m[sub[1]]++
+	for _, obj := range objRE.FindAllStringSubmatch(pdf, -1) {
+		if !strings.Contains(obj[1], "/Type /StructElem") {
+			continue
+		}
+		for _, sub := range roleRE.FindAllStringSubmatch(obj[1], -1) {
+			m[sub[1]]++
+		}
 	}
 	return m
 }
@@ -177,6 +192,119 @@ func TestTitleIsEscaped(t *testing.T) {
 	}
 	if !strings.Contains(pdf, "/Lang (de-DE)") {
 		t.Error("a regional language tag was not carried as written")
+	}
+}
+
+// linkAnnots returns the link annotation objects of an uncompressed PDF.
+func linkAnnots(pdf string) []string {
+	var out []string
+	for _, obj := range objRE.FindAllStringSubmatch(pdf, -1) {
+		if strings.Contains(obj[1], "/Subtype /Link") {
+			out = append(out, obj[1])
+		}
+	}
+	return out
+}
+
+// TestLinkIsClickable is the acceptance of joshua-05f.2: the link that is a
+// role in the tree is also a rectangle a viewer can click, with its address,
+// its text as the alternate description, and tied to the Link element.
+func TestLinkIsClickable(t *testing.T) {
+	pdf := buildForTest(t, true)
+	annots := linkAnnots(pdf)
+	if len(annots) != 1 {
+		t.Fatalf("got %d link annotations, want 1", len(annots))
+	}
+	a := annots[0]
+	for _, want := range []string{
+		"/URI (https://example.com/)",
+		"/Contents (Verweis)",
+		"/Rect",
+		"/StructParent",
+	} {
+		if !strings.Contains(a, want) {
+			t.Errorf("annotation lacks %q: %s", want, a)
+		}
+	}
+	if !strings.Contains(pdf, "/OBJR") {
+		t.Error("the annotation is not a kid (/OBJR) of its Link element")
+	}
+	if n := roles(pdf)["Link"]; n != 1 {
+		t.Errorf("Link role: got %d, want 1: the annotation must not add a role", n)
+	}
+}
+
+// TestClickableLinkWithoutTag keeps the two halves apart: clickability does not
+// depend on the structure tree, only the /OBJR does.
+func TestClickableLinkWithoutTag(t *testing.T) {
+	pdf := buildForTest(t, false)
+	if n := len(linkAnnots(pdf)); n != 1 {
+		t.Fatalf("untagged PDF has %d link annotations, want 1", n)
+	}
+	if strings.Contains(pdf, "/OBJR") {
+		t.Error("an untagged PDF has an /OBJR: nothing to tie it to")
+	}
+}
+
+// TestLinkAnnotationLandsOnItsPage checks the rectangle's page: an annotation
+// belongs to the page whose band its link is on, not to page one.
+func TestLinkAnnotationLandsOnItsPage(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Lang</title>
+<style>body { font-family: sans-serif; margin: 40px; font-size: 16px; }</style></head><body>`)
+	for i := 0; i < 30; i++ {
+		fmt.Fprintf(&sb, "<p>Absatz %d. %s</p>\n", i, strings.Repeat("Wort ", 40))
+	}
+	sb.WriteString(`<p>Zuletzt ein <a href="https://example.com/">Verweis</a>.</p></body></html>`)
+	pdf := buildString(t, "link.html", sb.String(), true)
+
+	var withAnnots []int
+	for i, page := range objRE.FindAllStringSubmatch(pdf, -1) {
+		if !strings.Contains(page[1], "/Type /Page\n") && !strings.Contains(page[1], "/Type /Page ") {
+			continue
+		}
+		if strings.Contains(page[1], "/Annots") {
+			withAnnots = append(withAnnots, i)
+		}
+	}
+	if len(withAnnots) != 1 {
+		t.Fatalf("%d pages carry annotations, want exactly 1", len(withAnnots))
+	}
+	if n := len(linkAnnots(pdf)); n != 1 {
+		t.Errorf("%d link annotations, want 1", n)
+	}
+}
+
+// TestLinkAcrossAPageBreakGetsOnePerPage is the unit test of the clipping: a
+// link whose rectangle runs over a page boundary needs a rectangle on both
+// pages, each clipped to its own page.
+func TestLinkAcrossAPageBreakGetsOnePerPage(t *testing.T) {
+	doc := pdfkit.New(pdfkit.Options{Compress: false})
+	p1 := doc.AddPage(pdfkit.NewPageSize(595, 842))
+	p2 := doc.AddPage(pdfkit.NewPageSize(595, 842))
+	pages := []pageTarget{
+		{page: p1, top: 0, bottom: 100},
+		{page: p2, top: 100, bottom: 200},
+	}
+	link := textlayer.Link{Href: "https://example.com/", Text: "Verweis", Rect: [4]float64{10, 90, 50, 110}}
+
+	if n := addLinkAnnotations(pages, []textlayer.Link{link}, 842, 1); n != 2 {
+		t.Fatalf("added %d annotations, want 2", n)
+	}
+	var buf bytes.Buffer
+	if err := doc.Write(&buf); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	annots := linkAnnots(buf.String())
+	if len(annots) != 2 {
+		t.Fatalf("PDF has %d link annotations, want 2", len(annots))
+	}
+	// Page one shows the part above the cut (y 90..100), page two the part
+	// below it (y 100..110); each rectangle is in its own page's coordinates.
+	for i, want := range []string{"10 742", "10 832"} {
+		if !strings.Contains(annots[i], want) {
+			t.Errorf("annotation %d lacks %q:\n%s", i, want, annots[i])
+		}
 	}
 }
 
