@@ -47,5 +47,5 @@ require (
 
 // The layout engine is a foreign repository, pinned by path, not by version:
 // it changes under us and is not ours to fork. Risk and the reason are in
-// AGENTS.md, "Abhaengigkeiten".
+// AGENTS.md, "Abhängigkeiten".
 replace github.com/go-webengine/engine => ../3rd/engine

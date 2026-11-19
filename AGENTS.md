@@ -41,7 +41,7 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `docs/messungen.md`: measured numbers with the command that produced them.
 - `HANDOFF.md`: state for the next session.
 
-## Abhaengigkeiten
+## Abhängigkeiten
 
 Zwei Abhängigkeiten, beide bewusst:
 
