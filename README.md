@@ -120,3 +120,9 @@ Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 Kein Fork von go-webengine. Die Engine liegt als Fremd-Repo unter
 `/root/3rd/engine` und wird über `replace` gepinnt; unsere Arbeit liegt in
 diesem Repo.
+
+## Lizenz
+
+BSD-3-Clause, siehe LICENSE. Die Abhaengigkeiten stehen unter eigenen Lizenzen
+(Engine und PDF-Bibliothek BSD-3-Clause, goldmark MIT); vor jeder neuen
+Abhaengigkeit wird die Lizenz geprueft, siehe AGENTS.md.
