@@ -820,6 +820,41 @@ Lizenz: Lora und Go Mono sind OFL-1.1, unveraendert benutzt, Einbetten erlaubt.
 TestFontsMayBeEmbedded liest dafuer fsType aus der OS/2-Tabelle jeder Schrift und
 schlaegt fehl, wenn das Verbot-Bit gesetzt waere.
 
+## Schriften der Seite (Google Fonts), 2026-11-19
+
+Die Familie, die die Seite verlangt, wird jetzt geholt und eingebettet; sonst
+bleibt es bei Lora. Kein neues Paket, rund 150 Zeilen in internal/webfonts/google.go.
+
+Gemessen (Seite mit font-family "Open Sans"):
+
+    Erkennung ...... Detect liest "Open Sans" aus dem style-Block
+    Abruf .......... 3 Schnitte (Regular, Bold, Italic), 371 KB, 480 ms
+    docx ........... LibreOffice baut daraus ein PDF mit OpenSans-Regular,
+                     OpenSans-Bold und GoMono - die Schrift kam also aus dem
+                     Dokument, nicht von der Maschine
+    epub ........... open-sans-regular/bold/italic.ttf, 3 @font-face-Regeln,
+                     4 font/ttf im Manifest
+    Meldung ........ "docx gespeichert: ..., gesetzt in Open Sans"
+    Fremdschrift ... "Söhne Nichtda" gibt es nicht: "Schrift Söhne Nichtda nicht
+                     geholt - Lora genommen", Dokument bleibt lesbar
+
+Wie es gebaut ist: fonts.googleapis.com/css2 mit dem alten User-Agent
+"Mozilla/5.0" liefert TTF statt woff2 (mit modernem UA kommt nur woff2, das Word
+nicht nimmt). Die Antwort wird als @font-face gelesen, die TTF-Adressen geholt,
+und jede Datei geprueft: Schriftkopf (TrueType/sfnt, keine Sammlung), dann fsType
+aus der OS/2-Tabelle - Bit 1 verbietet Einbetten, dann faellt die Schrift weg.
+Ein 404-Oder-HTML-Body wird nicht als Schrift genommen.
+
+Zwei Fehler auf dem Weg: der Statuscode wurde zuerst nicht geprueft (Fehlerseite
+als Stylesheet), und der Filter verlangte einen unicode-range - die TTF-Antwort
+hat keinen, also fiel der einzige Schnitt weg und die Seite bekam still Lora.
+Erst die Meldung im Browser machte das sichtbar; jetzt sagt sie bei jedem Erfolg
+die Familie und bei jedem Fehlschlag den Grund.
+
+Noch nicht gebaut: ein Cache fuer die geholten Schriften (jeder Speichervorgang
+laedt neu, 480 ms) und das Ersetzen mehrerer Familien (heute zaehlt die erste
+Angabe der Seite).
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

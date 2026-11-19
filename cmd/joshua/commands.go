@@ -18,6 +18,7 @@ import (
 	"joshua/internal/docx"
 	"joshua/internal/epub"
 	"joshua/internal/pdfdoc"
+	"joshua/internal/webfonts"
 )
 
 // command runs a line typed after ':'. It is deliberately small: open, the
@@ -233,11 +234,11 @@ func (a *app) saveDocx(name string) error {
 	defer out.Close()
 	ua := a.sess.Engine().UserAgent
 	load := func(u string) ([]byte, error) { return loadImage(a.sess.Client(), ua, u) }
-	if err := docx.FromHTMLImages(out, []byte(a.page.Source()), a.page.BaseURL(), load); err != nil {
+	if err := docx.FromHTMLFonts(out, []byte(a.page.Source()), a.page.BaseURL(), load, a.pageFonts()); err != nil {
 		a.msg = "kein docx: " + err.Error()
 		return nil
 	}
-	a.msg = "docx gespeichert: " + file
+	a.msg = "docx gespeichert: " + file + a.fontNote
 	return nil
 }
 
@@ -261,13 +262,13 @@ func (a *app) saveEpub(name string) error {
 	defer out.Close()
 	ua := a.sess.Engine().UserAgent
 	load := func(u string) ([]byte, error) { return loadImage(a.sess.Client(), ua, u) }
-	meta := epub.Meta{Title: a.page.Title, Author: "joshua"}
+	meta := epub.Meta{Title: a.page.Title, Author: "joshua", Fonts: a.pageFonts()}
 	stats, err := epub.FromHTML(out, []byte(a.page.Source()), a.page.BaseURL(), meta, load)
 	if err != nil {
 		a.msg = "kein epub: " + err.Error()
 		return nil
 	}
-	a.msg = fmt.Sprintf("epub gespeichert: %s (%d Bilder)", file, stats.Images)
+	a.msg = fmt.Sprintf("epub gespeichert: %s (%d Bilder, %d Schriften)%s", file, stats.Images, stats.Fonts, a.fontNote)
 	return nil
 }
 
@@ -416,4 +417,27 @@ func loadImage(client *http.Client, userAgent, raw string) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("Bild %s: unbekanntes Schema %q", raw, u.Scheme)
 	}
+}
+
+// pageFonts is what the page asks to be set in, when it can be had: the family
+// from its own stylesheet, fetched from Google Fonts and checked. A miss is not
+// an error - nil means the bundled set, and the document still looks right.
+func (a *app) pageFonts() []webfonts.Family {
+	a.fontNote = ""
+	name := webfonts.Detect([]byte(a.page.Source()))
+	if name == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	g := webfonts.Google{Client: a.sess.Client()}
+	fam, err := g.Fetch(ctx, name)
+	if err != nil {
+		// No reason to fail the save: the bundled set keeps the document
+		// readable, and the note says why the page's own font is missing.
+		a.fontNote = ", Schrift " + name + " nicht geholt - Lora genommen"
+		return nil
+	}
+	a.fontNote = ", gesetzt in " + fam.Name
+	return webfonts.BookWith(fam)
 }

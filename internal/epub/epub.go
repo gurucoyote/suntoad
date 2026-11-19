@@ -39,11 +39,13 @@ import (
 // ImageLoader returns the bytes behind an image address.
 type ImageLoader func(rawURL string) ([]byte, error)
 
-// Meta is what a reader shows about the book and what a library sorts by.
+// Meta is what a reader shows about the book, and what it is set in.
 type Meta struct {
 	Title  string
 	Lang   string
 	Author string
+	// Fonts are the programs to embed; empty means the bundled set.
+	Fonts []webfonts.Family
 }
 
 // Stats counts what went into the book.
@@ -94,7 +96,11 @@ func FromHTML(w io.Writer, source []byte, baseURL string, meta Meta, load ImageL
 	}
 
 	b := &book{load: load, base: baseURL, ids: map[string]bool{}}
-	b.addFonts(webfonts.Book())
+	fonts := meta.Fonts
+	if len(fonts) == 0 {
+		fonts = webfonts.Book()
+	}
+	b.addFonts(fonts)
 	body := b.body(root)
 
 	nav := b.nav(title)

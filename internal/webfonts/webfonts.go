@@ -64,6 +64,25 @@ func Book() []Family {
 	}
 }
 
+// BookWith is Book() with another family for running text: what the page asked
+// for, when it could be fetched. Code keeps Go Mono.
+func BookWith(body ...Family) []Family {
+	out := Book()
+	for _, f := range body {
+		if f.Name == "" || len(f.Faces) == 0 {
+			continue
+		}
+		faces := make([]Face, 0, len(f.Faces))
+		for _, face := range f.Faces {
+			face.Family = f.Name
+			faces = append(faces, face)
+		}
+		out[0] = Family{Name: f.Name, Faces: faces}
+		break
+	}
+	return out
+}
+
 // FSType reports the OS/2 embedding permission of a font program: 0 means the
 // font may be embedded freely, 2 forbids it, 4 allows printing and previewing
 // only, 8 allows editable embedding. Anything with bit 1 set (value 2) must not

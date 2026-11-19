@@ -96,6 +96,8 @@ type app struct {
 	hist []entry // pages behind the visitor
 	fwd  []entry // pages the visitor came back from
 	msg  string
+	// fontNote says which font a save used, or why it fell back.
+	fontNote string
 	// pendingG is true after one g, waiting for the second: gg is the top.
 	pendingG bool
 	// pendingD is true after one d in the history, waiting for the second:

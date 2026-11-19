@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/go-webengine/engine/dom"
+
+	"joshua/internal/webfonts"
 )
 
 // FromHTML writes the .docx of an HTML document. This is the main path: a page
@@ -23,8 +25,15 @@ func FromHTML(w io.Writer, source []byte, baseURL string) error {
 // one through load. A picture that cannot be loaded or decoded leaves its
 // description in the text, so nothing goes silently missing.
 func FromHTMLImages(w io.Writer, source []byte, baseURL string, load ImageLoader) error {
+	return FromHTMLFonts(w, source, baseURL, load, nil)
+}
+
+// FromHTMLFonts writes the .docx with the given fonts; an empty list means the
+// bundled set. The caller decides, because fetching a page's own family costs a
+// network round trip and may fail.
+func FromHTMLFonts(w io.Writer, source []byte, baseURL string, load ImageLoader, fonts []webfonts.Family) error {
 	d := New()
-	d.EmbedFonts()
+	d.EmbedFonts(fonts...)
 	d.load = load
 	if err := d.HTML(source, baseURL); err != nil {
 		return err

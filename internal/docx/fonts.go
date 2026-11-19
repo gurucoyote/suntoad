@@ -31,8 +31,19 @@ type fontPart struct {
 // EmbedFonts puts the font programs into the document. It is the host's
 // decision, not the walker's: a book with fonts is noticeably bigger, and a
 // caller may prefer a small file.
-func (d *Doc) EmbedFonts() {
-	for _, fam := range webfonts.Book() {
+func (d *Doc) EmbedFonts(families ...webfonts.Family) {
+	if len(families) == 0 {
+		families = webfonts.Book()
+	}
+	for _, fam := range families {
+		if fam.Name != "" {
+			if len(d.fontFamilies) == 0 {
+				d.bodyFont = fam.Name
+			} else {
+				d.monoFont = fam.Name
+			}
+			d.fontFamilies = append(d.fontFamilies, fam.Name)
+		}
 		for _, f := range fam.Faces {
 			d.fonts = append(d.fonts, fontPart{
 				name:   "fonts/font" + strconv.Itoa(len(d.fonts)+1) + ".odttf",
@@ -131,10 +142,16 @@ func fontTableXML(d *Doc) string {
 		` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`)
 	// A family with no embed entry is still listed: readers like a complete
 	// table, and Word writes the standard families before the embedded ones.
-	for _, fam := range []struct{ name, family, pitch string }{
-		{"Lora", "roman", "variable"},
-		{"Go Mono", "modern", "fixed"},
-	} {
+	names := d.fontFamilies
+	if len(names) == 0 {
+		names = []string{"Lora", "Go Mono"}
+	}
+	for i, name := range names {
+		family, pitch := "roman", "variable"
+		if i > 0 {
+			family, pitch = "modern", "fixed"
+		}
+		fam := struct{ name, family, pitch string }{name, family, pitch}
 		b.WriteString(`<w:font w:name="` + fam.name + `"><w:family w:val="` + fam.family + `"/>` +
 			`<w:pitch w:val="` + fam.pitch + `"/>`)
 		for _, f := range d.fonts {

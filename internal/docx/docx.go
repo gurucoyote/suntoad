@@ -52,6 +52,10 @@ type Doc struct {
 	// fonts are the embedded font programs, empty unless EmbedFonts was
 	// called.
 	fonts []fontPart
+	// fontFamilies, bodyFont and monoFont carry the names into the styles.
+	fontFamilies []string
+	bodyFont     string
+	monoFont     string
 	// numLists holds one numbering instance per numbered list, so that every
 	// list starts at one again instead of continuing the last one.
 	numLists []int
@@ -93,7 +97,7 @@ func (d *Doc) Save(w io.Writer) error {
 		{"word/document.xml", documentXML(d.body.String())},
 		{"word/_rels/fontTable.xml.rels", fontRelsXML(d)},
 		{"word/fontTable.xml", fontTableXML(d)},
-		{"word/styles.xml", stylesXML},
+		{"word/styles.xml", stylesXML(d)},
 		{"word/numbering.xml", numberingXML(d.numLists)},
 	}
 	for _, f := range d.fonts {
@@ -359,7 +363,18 @@ func documentRels(rels []rel, hasFonts bool) string {
 
 // stylesXML defines every style the writer names. A w:pStyle that points at a
 // style which does not exist leaves the paragraph plain, silently.
-const stylesXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+func stylesXML(d *Doc) string {
+	body, mono := d.bodyFont, d.monoFont
+	if body == "" {
+		body = "Lora"
+	}
+	if mono == "" {
+		mono = "Go Mono"
+	}
+	return strings.NewReplacer("Lora", body, "Go Mono", mono).Replace(stylesXMLTemplate)
+}
+
+const stylesXMLTemplate = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 	`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
 	`<w:docDefaults><w:rPrDefault><w:rPr>` +
 	`<w:rFonts w:ascii="Lora" w:hAnsi="Lora" w:cs="Lora"/>` +
