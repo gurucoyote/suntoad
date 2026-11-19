@@ -44,8 +44,8 @@ Befehle nach einem Doppelpunkt:
     :removeHistory     den Verlauf ganz löschen (auch rh)
     :saveHtml <datei>  den Quelltext sichern
     :savePdf <datei>   ein getaggtes PDF sichern
-    :saveDocx <datei>  ein Word-Dokument sichern, Links anklickbar, Bilder drin
-    :saveEpub <datei>  ein EPUB-Buch sichern, mit Bildern und Inhaltsverzeichnis
+    :saveDocx <datei>  ein Word-Dokument sichern, mit Bildern und Schriften
+    :saveEpub <datei>  ein EPUB-Buch sichern, mit Bildern, Schriften und Inhalt
     :help              die Liste der Befehle
     :quit              beenden
 

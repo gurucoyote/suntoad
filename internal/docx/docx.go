@@ -49,6 +49,9 @@ type Doc struct {
 	// load fetches the bytes of an image URL; nil means no picture is
 	// embedded and the description stands in for it.
 	load ImageLoader
+	// fonts are the embedded font programs, empty unless EmbedFonts was
+	// called.
+	fonts []fontPart
 	// numLists holds one numbering instance per numbered list, so that every
 	// list starts at one again instead of continuing the last one.
 	numLists []int
@@ -84,12 +87,20 @@ func (d *Doc) Save(w io.Writer) error {
 		name string
 		body string
 	}{
-		{"[Content_Types].xml", contentTypes(d.images)},
+		{"[Content_Types].xml", contentTypes(d.images, len(d.fonts) > 0)},
 		{"_rels/.rels", packageRels},
-		{"word/_rels/document.xml.rels", documentRels(d.rels)},
+		{"word/_rels/document.xml.rels", documentRels(d.rels, len(d.fonts) > 0)},
 		{"word/document.xml", documentXML(d.body.String())},
+		{"word/_rels/fontTable.xml.rels", fontRelsXML(d)},
+		{"word/fontTable.xml", fontTableXML(d)},
 		{"word/styles.xml", stylesXML},
 		{"word/numbering.xml", numberingXML(d.numLists)},
+	}
+	for _, f := range d.fonts {
+		parts = append(parts, struct {
+			name string
+			body string
+		}{"word/" + f.name, string(f.data)})
 	}
 	for _, img := range d.images {
 		parts = append(parts, struct {
@@ -278,7 +289,7 @@ func documentXML(body string) string {
 		`</w:sectPr></w:body></w:document>`
 }
 
-func contentTypes(images []imagePart) string {
+func contentTypes(images []imagePart, hasFonts bool) string {
 	seen := map[string]bool{}
 	var b strings.Builder
 	b.WriteString(contentTypesHead)
@@ -288,6 +299,12 @@ func contentTypes(images []imagePart) string {
 		}
 		seen[img.ext] = true
 		b.WriteString(`<Default Extension="` + img.ext + `" ContentType="image/` + img.ext + `"/>`)
+	}
+	if hasFonts {
+		// An obfuscated font part has its own content type, and the font table
+		// needs an override - Word will not open a file without both.
+		b.WriteString(`<Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/>`)
+		b.WriteString(`<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>`)
 	}
 	b.WriteString(contentTypesTail)
 	return b.String()
@@ -311,7 +328,7 @@ const packageRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 // documentRels has to name the styles, the numbering part and every hyperlink:
 // a part that is in the package but in no relationship is invisible to Word,
 // and a w:hyperlink whose r:id is missing here is dead.
-func documentRels(rels []rel) string {
+func documentRels(rels []rel, hasFonts bool) string {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`)
 	b.WriteString(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`)
@@ -330,6 +347,12 @@ func documentRels(rels []rel) string {
 				Escape(r.target) + `"/>`)
 		}
 	}
+	if hasFonts {
+		// The font table is a part of the main document; its own relationship
+		// part carries the font programs.
+		b.WriteString(`<Relationship Id="rId` + strconv.Itoa(relBase+len(rels)) +
+			`" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>`)
+	}
 	b.WriteString(`</Relationships>`)
 	return b.String()
 }
@@ -339,14 +362,14 @@ func documentRels(rels []rel) string {
 const stylesXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 	`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
 	`<w:docDefaults><w:rPrDefault><w:rPr>` +
-	`<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>` +
+	`<w:rFonts w:ascii="Lora" w:hAnsi="Lora" w:cs="Lora"/>` +
 	`<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="de-DE"/>` +
 	`</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120"/></w:pPr></w:pPrDefault></w:docDefaults>` +
 	`<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>` +
 	headingStyles +
 	`<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:contextualSpacing/></w:pPr></w:style>` +
-	`<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="19"/></w:rPr><w:pPr><w:spacing w:after="0"/></w:pPr></w:style>` +
-	`<w:style w:type="character" w:styleId="CodeChar"><w:name w:val="Code Char"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr></w:style>` +
+	`<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:rPr><w:rFonts w:ascii="Go Mono" w:hAnsi="Go Mono"/><w:sz w:val="19"/></w:rPr><w:pPr><w:spacing w:after="0"/></w:pPr></w:style>` +
+	`<w:style w:type="character" w:styleId="CodeChar"><w:name w:val="Code Char"/><w:rPr><w:rFonts w:ascii="Go Mono" w:hAnsi="Go Mono"/></w:rPr></w:style>` +
 	`<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>` +
 	`<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:rPr><w:i/></w:rPr></w:style>` +
 	`<w:style w:type="paragraph" w:styleId="TableHeader"><w:name w:val="Table Header"/><w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr><w:pPr><w:spacing w:after="0"/></w:pPr></w:style>` +

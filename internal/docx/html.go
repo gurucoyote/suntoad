@@ -24,6 +24,7 @@ func FromHTML(w io.Writer, source []byte, baseURL string) error {
 // description in the text, so nothing goes silently missing.
 func FromHTMLImages(w io.Writer, source []byte, baseURL string, load ImageLoader) error {
 	d := New()
+	d.EmbedFonts()
 	d.load = load
 	if err := d.HTML(source, baseURL); err != nil {
 		return err

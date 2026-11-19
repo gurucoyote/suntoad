@@ -11,6 +11,8 @@ import (
 	"image/png"
 	"io"
 	"strings"
+
+	"joshua/internal/webfonts"
 	"testing"
 )
 
@@ -251,5 +253,46 @@ func manifestHrefs(opf string) []string {
 			continue
 		}
 		out = append(out, tag[:e])
+	}
+}
+
+// TestFontsTravelWithTheBook: the programs are files in the book, declared in
+// the stylesheet with @font-face and listed in the manifest - all three, or a
+// reader has no way to find them.
+func TestFontsTravelWithTheBook(t *testing.T) {
+	var buf bytes.Buffer
+	stats, err := FromHTML(&buf, []byte(`<html><body><p>Text.</p></body></html>`), "", Meta{}, nil)
+	if err != nil {
+		t.Fatalf("FromHTML: %v", err)
+	}
+	faces := 0
+	for _, fam := range webfonts.Book() {
+		faces += len(fam.Faces)
+	}
+	if stats.Fonts != faces {
+		t.Errorf("fonts: %d, want %d", stats.Fonts, faces)
+	}
+	parts, _ := open(t, buf.Bytes())
+	css := parts["OEBPS/style.css"]
+	opf := parts["OEBPS/content.opf"]
+	n := 0
+	for name := range parts {
+		if !strings.HasPrefix(name, "OEBPS/fonts/") {
+			continue
+		}
+		n++
+		rel := strings.TrimPrefix(name, "OEBPS/")
+		if !strings.Contains(opf, `href="`+rel+`" media-type="font/ttf"`) {
+			t.Errorf("%s is not in the manifest as a font", name)
+		}
+		if !strings.Contains(css, `src: url("`+rel+`")`) {
+			t.Errorf("%s has no @font-face rule", name)
+		}
+	}
+	if n != faces {
+		t.Errorf("font files: %d, want %d", n, faces)
+	}
+	if !strings.Contains(css, `font-family: "Lora", serif`) {
+		t.Errorf("the body does not ask for the embedded family")
 	}
 }

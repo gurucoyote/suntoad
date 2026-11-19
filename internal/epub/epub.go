@@ -32,6 +32,8 @@ import (
 	"time"
 
 	"github.com/go-webengine/engine/dom"
+
+	"joshua/internal/webfonts"
 )
 
 // ImageLoader returns the bytes behind an image address.
@@ -47,7 +49,17 @@ type Meta struct {
 // Stats counts what went into the book.
 type Stats struct {
 	Images int
+	Fonts  int
 	Pages  int // files in the spine
+}
+
+// fontPart is a font program that travels with the book.
+type fontPart struct {
+	href   string // "fonts/lora-regular.ttf"
+	family string // the CSS family name
+	style  string // "normal", "bold", "italic"
+	weight string // "400", "700"
+	data   []byte
 }
 
 // imagePart is a picture that travels with the book.
@@ -82,11 +94,13 @@ func FromHTML(w io.Writer, source []byte, baseURL string, meta Meta, load ImageL
 	}
 
 	b := &book{load: load, base: baseURL, ids: map[string]bool{}}
+	b.addFonts(webfonts.Book())
 	body := b.body(root)
 
 	nav := b.nav(title)
 	opf := b.packageDoc(title, lang, meta.Author)
 	stats.Images = len(b.images)
+	stats.Fonts = len(b.fonts)
 
 	zw := zip.NewWriter(w)
 	// mimetype first and stored: a reader reads the first entry and expects it
@@ -107,7 +121,13 @@ func FromHTML(w io.Writer, source []byte, baseURL string, meta Meta, load ImageL
 		{"OEBPS/content.opf", []byte(opf)},
 		{"OEBPS/nav.xhtml", []byte(nav)},
 		{"OEBPS/text.xhtml", []byte(textXHTML(title, lang, body))},
-		{"OEBPS/style.css", []byte(styleCSS)},
+		{"OEBPS/style.css", []byte(b.style())},
+	}
+	for _, f := range b.fonts {
+		parts = append(parts, struct {
+			name string
+			body []byte
+		}{"OEBPS/" + f.href, f.data})
 	}
 	for _, p := range parts {
 		if err := writePart(zw, p.name, p.body); err != nil {
@@ -140,6 +160,7 @@ type book struct {
 	load   ImageLoader
 	base   string
 	images []imagePart
+	fonts  []fontPart
 	ids    map[string]bool
 	// toc is the table of contents, filled from the headings.
 	toc []heading
@@ -345,6 +366,44 @@ func writeTOC(out *strings.Builder, nodes []*tocNode) {
 	out.WriteString("</ol>")
 }
 
+// addFonts puts the font programs into the book, so the text looks the same on
+// a machine that has none of them installed: a book is read where it lands, not
+// where it was made.
+func (b *book) addFonts(families []webfonts.Family) {
+	for _, fam := range families {
+		for _, f := range fam.Faces {
+			style, weight := "normal", "400"
+			switch f.Style {
+			case webfonts.Bold:
+				weight = "700"
+			case webfonts.Italic:
+				style = "italic"
+			case webfonts.BoldItalic:
+				weight, style = "700", "italic"
+			}
+			b.fonts = append(b.fonts, fontPart{
+				href:   "fonts/" + slug(f.Family) + "-" + strings.ToLower(string(f.Style)) + ".ttf",
+				family: f.Family,
+				style:  style,
+				weight: weight,
+				data:   f.TTF,
+			})
+		}
+	}
+}
+
+// style is the book's stylesheet: the font declarations come first, since
+// without an @font-face rule the embedded programs would never be used.
+func (b *book) style() string {
+	var out strings.Builder
+	for _, f := range b.fonts {
+		out.WriteString("@font-face { font-family: \"" + f.family + "\"; font-style: " + f.style +
+			"; font-weight: " + f.weight + "; src: url(\"" + f.href + "\"); }\n")
+	}
+	out.WriteString(styleCSS)
+	return out.String()
+}
+
 // packageDoc writes content.opf: the metadata, the manifest of everything in
 // the book, and the reading order.
 func (b *book) packageDoc(title, lang, author string) string {
@@ -364,6 +423,9 @@ func (b *book) packageDoc(title, lang, author string) string {
 	m.WriteString(`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`)
 	m.WriteString(`<item id="text" href="text.xhtml" media-type="application/xhtml+xml"/>`)
 	m.WriteString(`<item id="css" href="style.css" media-type="text/css"/>`)
+	for i, f := range b.fonts {
+		m.WriteString(`<item id="font` + strconv.Itoa(i+1) + `" href="` + f.href + `" media-type="font/ttf"/>`)
+	}
 	for i, img := range b.images {
 		m.WriteString(`<item id="img` + strconv.Itoa(i+1) + `" href="` + img.href + `" media-type="image/` + img.ext + `"/>`)
 	}
@@ -525,10 +587,10 @@ const containerXML = `<?xml version="1.0" encoding="utf-8"?>
 <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>`
 
-const styleCSS = `body { font-family: serif; line-height: 1.5; margin: 0 5%; }
+const styleCSS = `body { font-family: "Lora", serif; line-height: 1.5; margin: 0 5%; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.2; }
 img { max-width: 100%; height: auto; }
-pre { white-space: pre-wrap; font-family: monospace; }
+pre, code { white-space: pre-wrap; font-family: "Go Mono", monospace; }
 blockquote { margin-left: 1.5em; font-style: italic; }
 table { border-collapse: collapse; }
 td, th { border: 1px solid #999; padding: 0.2em 0.4em; }

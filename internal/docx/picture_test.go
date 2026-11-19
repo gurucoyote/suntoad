@@ -100,8 +100,8 @@ func TestUnreachableImageKeepsItsDescription(t *testing.T) {
 		t.Fatalf("FromHTMLImages: %v", err)
 	}
 	p := parts(t, buf.Bytes())
-	if n := len(partNames(p)); n != 6 {
-		t.Errorf("parts: %v, want the six without media", partNames(p))
+	if hasMedia(p) {
+		t.Errorf("a picture part was written although none loaded: %v", partNames(p))
 	}
 	if !strings.Contains(p["word/document.xml"], "[Nicht erreichbar]") {
 		t.Errorf("description missing:\n%s", p["word/document.xml"])
@@ -118,7 +118,7 @@ func TestUndecodableImageKeepsItsDescription(t *testing.T) {
 		t.Fatalf("FromHTMLImages: %v", err)
 	}
 	p := parts(t, buf.Bytes())
-	if n := len(partNames(p)); n != 6 {
+	if hasMedia(p) {
 		t.Errorf("a non-picture became a part: %v", partNames(p))
 	}
 	if !strings.Contains(p["word/document.xml"], "[Ein Kreis]") {
@@ -160,4 +160,14 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(b)
+}
+
+// hasMedia reports whether the package carries a picture part.
+func hasMedia(p map[string]string) bool {
+	for name := range p {
+		if strings.HasPrefix(name, "word/media/") {
+			return true
+		}
+	}
+	return false
 }

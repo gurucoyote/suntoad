@@ -787,6 +787,39 @@ Pruefung ohne epubcheck (nicht installiert): mimetype an erster Stelle und
 unkomprimiert, container.xml zeigt auf das OPF, jedes XML-Teil parst, Manifest
 und Dateien deckungsgleich, nav mit properties="nav".
 
+## Schriften in docx und epub, 2026-11-19
+
+Eingebettet werden die Schriften, die auch das PDF nimmt: Lora (regular, fett,
+kursiv) und Go Mono. Quelle sind die Pakete go-opentype/fonts/lora und /gomono,
+also dieselben Programme, mit denen die Engine rechnet - PDF, docx und epub
+zeigen damit dasselbe Bild.
+
+Gemessen:
+
+    Wikipedia (Terminalemulation)
+      docx ... 317 KB, 4 Schriftteile, LibreOffice macht daraus ein PDF mit
+               Lora-Regular, Lora-Italic, GoMono (dazu DejaVu fuer Glyphen,
+               die Lora nicht hat)
+      epub ... 359 KB, 4 Schriftdateien, 4 @font-face-Regeln, 5 Bilder
+    kleine Testseite ... docx 300 KB, epub 298 KB
+
+Wie es gebaut ist:
+
+- epub: Schriftdateien unter OEBPS/fonts/, @font-face-Regeln in style.css,
+  Manifest-Eintraege mit media-type font/ttf. Ohne die @font-face-Regel waeren
+  die Dateien im Buch, aber unbenutzt.
+- docx: word/fontTable.xml mit w:embedRegular/w:embedBold/w:embedItalic und
+  w:fontKey, die Programme als word/fonts/fontN.odttf, Beziehungen in
+  word/_rels/fontTable.xml.rels (dort loest das r:id auf), Default-Eintrag
+  "odttf" plus Override fuer fontTable in [Content_Types].xml.
+- Obfuskation nach ECMA-376: die 32 Hexziffern der GUID als 16 Bytes, umgedreht,
+  die ersten 32 Bytes der Schrift zweimal damit XOR. Test prueft Hin- und
+  Rueckweg und dass ein fremder Schluessel nicht zuruecksetzt.
+
+Lizenz: Lora und Go Mono sind OFL-1.1, unveraendert benutzt, Einbetten erlaubt.
+TestFontsMayBeEmbedded liest dafuer fsType aus der OS/2-Tabelle jeder Schrift und
+schlaegt fehl, wenn das Verbot-Bit gesetzt waere.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
