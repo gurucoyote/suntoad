@@ -740,6 +740,28 @@ Wichtig fuer die Testdateien: png.Encode schreibt in Stuecken, und base64 je
 Stueck ergibt kein gueltiges base64 - erst in einen Puffer, dann einmal
 kodieren. Sonst laedt das Bild im Test nie und der Test misst nichts.
 
+## Bilder im docx, 2026-11-19
+
+Ein Bild der Seite wird jetzt in das Word-Dokument eingebettet: eigener Teil
+(word/media/bildN.png), Beziehung, Content-Type-Default und w:drawing mit Groesse
+in EMU (9525 je CSS-Pixel), Breite auf die Textflaeche begrenzt, Seitenverhaeltnis
+bleibt.
+
+    Wikipedia (Terminalemulation) .. 2 Bilder im Paket, LibreOffice zeigt im
+                                     HTML-Export 2 <img>
+    Testseite mit data:-PNG ........ 1 Bild, Groesse 571500x285750 EMU (60x30 px)
+    Bild nicht erreichbar .......... kein media-Teil, stattdessen "[<alt>]" im Text
+    SVG ............................ nicht eingebettet (Word kennt es nicht im
+                                     Drawing ohne Fallback), Text bleibt
+
+Zwei Fehler, die das echte Werkzeug zeigte:
+
+- Ein w:drawing in einem bereits offenen w:p ist ein verschachtelter Absatz; die
+  Bilder verschwanden im LibreOffice-Export vollstaendig. Jetzt schreibt Drawing
+  nur einen Run, den Absatz schreibt der Aufrufer. Test prueft auf "<w:p><w:p>".
+- Ohne User-Agent antwortet Wikimedia mit 403, deshalb kam kein einziges Bild an.
+  loadImage schickt den Agent der Sitzung mit.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

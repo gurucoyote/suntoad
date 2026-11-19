@@ -47,9 +47,13 @@ func parts(t *testing.T, data []byte) map[string]string {
 		if err != nil {
 			t.Fatalf("read %s: %v", f.Name, err)
 		}
-		var v any
-		if err := xml.Unmarshal(b, &v); err != nil {
-			t.Errorf("%s is not well-formed XML: %v", f.Name, err)
+		// Only the XML parts are checked: a picture is bytes, and the zip
+		// reader reads it the same way.
+		if strings.HasSuffix(f.Name, ".xml") || strings.HasSuffix(f.Name, ".rels") {
+			var v any
+			if err := xml.Unmarshal(b, &v); err != nil {
+				t.Errorf("%s is not well-formed XML: %v", f.Name, err)
+			}
 		}
 		out[f.Name] = string(b)
 	}

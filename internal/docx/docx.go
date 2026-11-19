@@ -41,20 +41,42 @@ import (
 // Doc collects the body of a document and the parts that go with it.
 type Doc struct {
 	body strings.Builder
-	// links holds one target per hyperlink, in the order they were written;
-	// the relationship id is linkBase plus its index.
-	links []string
+	// rels holds one relationship per hyperlink and per picture, in the order
+	// they were written; the id is relBase plus its index.
+	rels []rel
+	// images holds the picture files that go into the package.
+	images []imagePart
+	// load fetches the bytes of an image URL; nil means no picture is
+	// embedded and the description stands in for it.
+	load ImageLoader
 	// numLists holds one numbering instance per numbered list, so that every
 	// list starts at one again instead of continuing the last one.
 	numLists []int
 }
 
+// ImageLoader returns the bytes behind an image address.
+type ImageLoader func(rawURL string) ([]byte, error)
+
 // New returns an empty document.
 func New() *Doc { return &Doc{} }
 
-// linkBase is the first relationship id used for hyperlinks. rId1 and rId2 are
-// the styles and the numbering part.
-const linkBase = 3
+// rel is one relationship of the main part: a hyperlink target or a picture.
+type rel struct {
+	// kind is "hyperlink" or "image"; the relationship type follows from it.
+	kind   string
+	target string
+}
+
+// imagePart is a picture that travels with the document.
+type imagePart struct {
+	name string // "media/bild1.png", relative to the word/ directory
+	data []byte
+	ext  string // "png", "jpeg", "gif"
+}
+
+// relBase is the first relationship id used for links and pictures. rId1 and
+// rId2 are the styles and the numbering part.
+const relBase = 3
 
 // Save writes the document as a .docx.
 func (d *Doc) Save(w io.Writer) error {
@@ -62,12 +84,18 @@ func (d *Doc) Save(w io.Writer) error {
 		name string
 		body string
 	}{
-		{"[Content_Types].xml", contentTypes},
+		{"[Content_Types].xml", contentTypes(d.images)},
 		{"_rels/.rels", packageRels},
-		{"word/_rels/document.xml.rels", documentRels(d.links)},
+		{"word/_rels/document.xml.rels", documentRels(d.rels)},
 		{"word/document.xml", documentXML(d.body.String())},
 		{"word/styles.xml", stylesXML},
 		{"word/numbering.xml", numberingXML(d.numLists)},
+	}
+	for _, img := range d.images {
+		parts = append(parts, struct {
+			name string
+			body string
+		}{"word/" + img.name, string(img.data)})
 	}
 	zw := zip.NewWriter(w)
 	for _, p := range parts {
@@ -159,8 +187,8 @@ func (d *Doc) Link(target string, fn func()) {
 		fn()
 		return
 	}
-	d.links = append(d.links, target)
-	id := "rId" + strconv.Itoa(linkBase+len(d.links)-1)
+	d.rels = append(d.rels, rel{kind: "hyperlink", target: target})
+	id := "rId" + strconv.Itoa(relBase+len(d.rels)-1)
 	d.body.WriteString(`<w:hyperlink r:id="` + id + `">`)
 	fn()
 	d.body.WriteString("</w:hyperlink>")
@@ -240,21 +268,40 @@ func documentXML(body string) string {
 		// r: is what w:hyperlink needs for its r:id; without the declaration the
 		// part is invalid and Word calls the file damaged (measured: LibreOffice
 		// refused to open the document as soon as one link was in it).
-		` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+		` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"` +
+		// wp: is the drawing namespace a w:drawing needs; without it Word sees
+		// an element it does not know and drops the picture.
+		` xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">` +
 		`<w:body>` + body +
 		`<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>` +
 		`<w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417"/>` +
 		`</w:sectPr></w:body></w:document>`
 }
 
-const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+func contentTypes(images []imagePart) string {
+	seen := map[string]bool{}
+	var b strings.Builder
+	b.WriteString(contentTypesHead)
+	for _, img := range images {
+		if seen[img.ext] {
+			continue
+		}
+		seen[img.ext] = true
+		b.WriteString(`<Default Extension="` + img.ext + `" ContentType="image/` + img.ext + `"/>`)
+	}
+	b.WriteString(contentTypesTail)
+	return b.String()
+}
+
+const contentTypesHead = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 	`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
 	`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
 	`<Default Extension="xml" ContentType="application/xml"/>` +
 	`<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
 	`<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
-	`<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>` +
-	`</Types>`
+	`<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>`
+
+const contentTypesTail = `</Types>`
 
 const packageRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 	`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
@@ -264,16 +311,24 @@ const packageRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 // documentRels has to name the styles, the numbering part and every hyperlink:
 // a part that is in the package but in no relationship is invisible to Word,
 // and a w:hyperlink whose r:id is missing here is dead.
-func documentRels(links []string) string {
+func documentRels(rels []rel) string {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`)
 	b.WriteString(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`)
 	b.WriteString(`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`)
 	b.WriteString(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>`)
-	for i, target := range links {
-		b.WriteString(`<Relationship Id="rId` + strconv.Itoa(linkBase+i) +
-			`" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="` +
-			Escape(target) + `" TargetMode="External"/>`)
+	for i, r := range rels {
+		id := ` Id="rId` + strconv.Itoa(relBase+i) + `"`
+		switch r.kind {
+		case "hyperlink":
+			b.WriteString(`<Relationship` + id +
+				` Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="` +
+				Escape(r.target) + `" TargetMode="External"/>`)
+		case "image":
+			b.WriteString(`<Relationship` + id +
+				` Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="` +
+				Escape(r.target) + `"/>`)
+		}
 	}
 	b.WriteString(`</Relationships>`)
 	return b.String()

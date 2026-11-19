@@ -16,7 +16,15 @@ import (
 // the document that goes into the .docx is the one that was on screen and not
 // a second reading with a different idea of the markup.
 func FromHTML(w io.Writer, source []byte, baseURL string) error {
+	return FromHTMLImages(w, source, baseURL, nil)
+}
+
+// FromHTMLImages writes the .docx and embeds the page's pictures, loading each
+// one through load. A picture that cannot be loaded or decoded leaves its
+// description in the text, so nothing goes silently missing.
+func FromHTMLImages(w io.Writer, source []byte, baseURL string, load ImageLoader) error {
 	d := New()
+	d.load = load
 	if err := d.HTML(source, baseURL); err != nil {
 		return err
 	}
@@ -104,11 +112,7 @@ func (h *htmlWriter) block(n *dom.Node) {
 	case "hr":
 		h.doc.Rule()
 	case "img":
-		// No image part in the package; the description stands in for the
-		// picture, the way a reader without images would report it.
-		if alt := n.Attr["alt"]; alt != "" {
-			h.para("", func() { h.doc.Run("["+alt+"]", RunProps{}) })
-		}
+		h.picture(n, true)
 	case "br":
 		// A break between blocks has no meaning.
 	default:
@@ -332,9 +336,7 @@ func (h *htmlWriter) runNode(n *dom.Node) {
 		h.flushSpace()
 		h.doc.Link(h.href(n.Attr["href"]), func() { h.inline(n) })
 	case "img":
-		if alt := n.Attr["alt"]; alt != "" {
-			h.run("["+alt+"]", RunProps{})
-		}
+		h.picture(n, false)
 	case "br":
 		h.doc.Break()
 		h.space, h.start = false, true
@@ -348,6 +350,41 @@ func (h *htmlWriter) runNode(n *dom.Node) {
 		}
 		h.inline(n)
 	}
+}
+
+// picture embeds an image, or writes its description when the bytes are out of
+// reach: an .docx with a hole where a photo was is worse than one that says
+// what stood there.
+func (h *htmlWriter) picture(n *dom.Node, block bool) {
+	alt := strings.TrimSpace(n.Attr["alt"])
+	if block {
+		drew := false
+		h.para("", func() { drew = h.draw(n) })
+		if !drew && alt != "" {
+			h.para("", func() { h.doc.Run("["+alt+"]", RunProps{}) })
+		}
+		return
+	}
+	if h.draw(n) {
+		h.start, h.space = false, false
+		return
+	}
+	if alt != "" {
+		h.run("["+alt+"]", RunProps{})
+	}
+}
+
+// draw writes the image as a run inside the paragraph that is open.
+func (h *htmlWriter) draw(n *dom.Node) bool {
+	src := strings.TrimSpace(n.Attr["src"])
+	if h.doc.load == nil || src == "" {
+		return false
+	}
+	data, err := h.doc.load(h.href(src))
+	if err != nil {
+		return false
+	}
+	return h.doc.Drawing(data, strings.TrimSpace(n.Attr["alt"]))
 }
 
 // prop writes the children of a node with extra run properties.

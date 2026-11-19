@@ -2,7 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -223,7 +228,9 @@ func (a *app) saveDocx(name string) error {
 		return nil
 	}
 	defer out.Close()
-	if err := docx.FromHTML(out, []byte(a.page.Source()), a.page.BaseURL()); err != nil {
+	ua := a.sess.Engine().UserAgent
+	load := func(u string) ([]byte, error) { return loadImage(a.sess.Client(), ua, u) }
+	if err := docx.FromHTMLImages(out, []byte(a.page.Source()), a.page.BaseURL(), load); err != nil {
 		a.msg = "kein docx: " + err.Error()
 		return nil
 	}
@@ -330,4 +337,49 @@ func helpPage() *browser.Page {
 		items = append(items, browser.ListItem{Text: r})
 	}
 	return browser.ListPage("Befehle", items)
+}
+
+// loadImage reads the bytes behind an image address: a data: URL carries them,
+// a file: URL points at them, and anything else is fetched with the session's
+// client, so an embedded picture needs the same cookies the page did.
+func loadImage(client *http.Client, userAgent, raw string) ([]byte, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	switch u.Scheme {
+	case "data":
+		_, data, ok := strings.Cut(u.Opaque, ",")
+		if !ok {
+			return nil, errors.New("data-URL ohne Komma")
+		}
+		if strings.Contains(u.Opaque, ";base64") {
+			return base64.StdEncoding.DecodeString(data)
+		}
+		return []byte(data), nil
+	case "file":
+		return os.ReadFile(u.Path)
+	case "http", "https":
+		req, err := http.NewRequest(http.MethodGet, raw, nil)
+		if err != nil {
+			return nil, err
+		}
+		// Wikimedia (and others) answer 403 to a client without a name; the
+		// page was fetched with the session's own agent, the picture has to
+		// introduce itself the same way.
+		if userAgent != "" {
+			req.Header.Set("User-Agent", userAgent)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("Bild %s: %s", raw, resp.Status)
+		}
+		return io.ReadAll(io.LimitReader(resp.Body, 20<<20))
+	default:
+		return nil, fmt.Errorf("Bild %s: unbekanntes Schema %q", raw, u.Scheme)
+	}
 }
