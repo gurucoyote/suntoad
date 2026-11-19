@@ -456,6 +456,44 @@ Grenzen: das Feld wird ueber id, name, placeholder, Klasse oder Tag gesucht -
 ein Feld ohne eines davon trifft das erste seiner Art; Seiten, deren Handler
 auf andere Tasten oder auf Maus hoeren, bleiben unbedient.
 
+## Ereignisse in der Engine (goja), 2026-11-19
+
+Frage: kann die Engine sinnvoll auf Ereignisse reagieren? Gemessen mit
+TestEngineFiresEventHandlers, eine Seite mit drei Knöpfen, jeder über
+LiveDocument.Click gedrückt:
+
+    inline onclick="..." im HTML ....... feuert NICHT
+    el.onclick = function () { ... } ... feuert
+    addEventListener am Container ...... feuert, mit Bubbling (e.target richtig)
+
+Code dazu: js/events.go (Listener, once, Bubbling, stopPropagation,
+stopImmediatePropagation, target/currentTarget) und js/dom.go, das onload,
+onerror, onclick und onsubmit als Eigenschaften verdrahtet. Inline-Attribute
+werden nirgends ausgewertet - es gibt keinen Parser dafür, nur die
+Eigenschaften.
+
+Die Engine bringt eine eigene Eingabe-API mit: LiveDocument.Focus, Blur, Type
+(Zeichen für Zeichen keydown, input, keyup, respektiert preventDefault),
+Backspace, KeyDown für benannte Tasten und Click (mousedown, mouseup, click,
+Fokus vorher, meldet preventDefault). Unser PressField schickt stattdessen ein
+selbstgeschriebenes Eval-Skript.
+
+Verbreitung der Inline-Attribute, gemessen über curl und grep auf
+"[ \"]on[a-z]+=":
+
+    heise.de ............... 0  (918 KB)
+    tagesschau.de .......... 0  (1,7 MB)
+    de.wikipedia.org ....... 0
+    spiegel.de ............. 2  (2,1 MB)
+    bahn.de ................ 0
+
+Also: der fehlende Inline-Zweig ist auf großen Seiten kaum ein Verlust, die
+Eigenschaften und die Delegation tragen.
+
+Grenze aus dem Code: Listener am window erreicht der Dispatcher nicht, weil
+window nicht in der Parent-Kette der Knoten liegt (dokumentiert in js/events.go);
+Delegation am document funktioniert.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
