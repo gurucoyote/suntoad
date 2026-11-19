@@ -30,6 +30,12 @@ Links zum Folgen und Verlauf zurück.
     go run ./cmd/joshua https://de.wikipedia.org/wiki/Terminalemulator
     go run ./cmd/joshua -profile arbeit https://beispiel.de/   # eigenes Profil
 
+Markdown-Dateien liest der Browser wie eine Webseite: `joshua README.md`.
+Überschriften, Listen und Links funktionieren mit denselben Tasten, auch ein
+Verweis auf eine andere `.md`-Datei lässt sich mit Enter öffnen. Das
+YAML-Frontmatter fällt weg, `lang: de` wandert ins Dokument, und die
+Sprungmarken behalten Umlaute (`#erste-überschrift`).
+
 Befehle nach einem Doppelpunkt:
 
     :open <adresse>    oder einfach :<adresse> - eine Seite laden

@@ -15,12 +15,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
 	"joshua/fetch"
+	"joshua/internal/mdhtml"
 	"joshua/nav"
 	"joshua/profile"
 	"joshua/textlayer"
@@ -98,7 +100,8 @@ type Page struct {
 
 	html    string
 	baseURL string
-	root    *dom.Node // the tree the page rendered into
+	root    *dom.Node     // the tree the page rendered into
+	mdLinks []mdhtml.Link // links of a Markdown page, attached after layout
 	cols    int
 }
 
@@ -124,6 +127,10 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		p.URL, p.Title, p.html, p.baseURL = doc.URL, doc.Title, doc.HTML, doc.URL
 	} else {
 		path := strings.TrimPrefix(target, "file://")
+		// A "#fragment" names a place inside the file, not part of its name.
+		if i := strings.Index(path, "#"); i >= 0 {
+			path = path[:i]
+		}
 		src, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
@@ -131,6 +138,22 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		p.URL = "file://" + filepath.Join(absPath(filepath.Dir(path)), filepath.Base(path))
 		p.html = string(src)
 		p.baseURL = "file://" + absPath(filepath.Dir(path)) + "/"
+	}
+	// A Markdown file becomes HTML first: after that step the page is an
+	// ordinary document, so headings, lists and links carry the same keys.
+	if mdhtml.IsMarkdownFile(target) || mdhtml.IsMarkdownFile(p.URL) {
+		raw := []byte(p.html)
+		converted, err := mdhtml.ConvertWithBase(raw, p.baseURL)
+		if err != nil {
+			return nil, err
+		}
+		p.html = string(converted)
+		if t := mdhtml.FirstHeading(raw); t != "" {
+			p.Title = t
+		}
+		// The engine keeps only http(s) links, so the Markdown links are
+		// collected here and attached to the lines after layout.
+		p.mdLinks = mdhtml.Links(raw, p.baseURL)
 	}
 	if err := p.Relayout(ctx, s, cols); err != nil {
 		return nil, err
@@ -194,8 +217,57 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	p.Forms = forms
 	p.Fields = fields
 	p.Lines = placed
-	p.Nav = nav.Build(navLines(placed, p.Fields))
+	p.attachMarkdownLinks()
+	p.Nav = nav.Build(navLines(p.Lines, p.Fields))
 	return nil
+}
+
+// attachMarkdownLinks puts the Markdown document's links onto the lines, in
+// reading order. A link the layout already carries (http and https survive
+// the engine) is left alone, so nothing appears twice; a link whose text the
+// layout broke or rewrote is skipped rather than placed at a guess.
+func (p *Page) attachMarkdownLinks() {
+	if len(p.mdLinks) == 0 {
+		return
+	}
+	for _, lk := range p.mdLinks {
+		if lk.Text == "" || lk.Href == "" || p.linkPresent(lk) {
+			continue
+		}
+		for i := 0; i < len(p.Lines); i++ {
+			col := runeIndex(p.Lines[i].Text, lk.Text)
+			if col < 0 {
+				continue
+			}
+			p.Lines[i].Links = append(p.Lines[i].Links, LinkRef{Col: col, Text: lk.Text, Href: lk.Href})
+			break
+		}
+	}
+	for i := range p.Lines {
+		links := p.Lines[i].Links
+		sort.SliceStable(links, func(a, b int) bool { return links[a].Col < links[b].Col })
+	}
+}
+
+// linkPresent reports whether the layout already carries this link.
+func (p *Page) linkPresent(lk mdhtml.Link) bool {
+	for _, l := range p.Lines {
+		for _, have := range l.Links {
+			if have.Href == lk.Href && have.Text == lk.Text {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// runeIndex is strings.Index in runes, which is what a column is here.
+func runeIndex(line, sub string) int {
+	byteAt := strings.Index(line, sub)
+	if byteAt < 0 {
+		return -1
+	}
+	return len([]rune(line[:byteAt]))
 }
 
 // Submit sends the form that holds f, with f's current value in it, and

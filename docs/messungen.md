@@ -618,6 +618,37 @@ Der PDF-Bau ist dafuer von cmd/html2pdf nach internal/pdfdoc umgezogen (Build,
 Stats und die vier Dateien links/meta/sheet und ihre Tests); cmd/html2pdf ist
 nur noch die Befehlszeile drumherum, und vannevar kann das Paket mitnehmen.
 
+## Markdown als Seite, 2026-11-19
+
+In tmux, /tmp/mdprobe2 mit eins.md (Verweis auf zwei.md) und zwei.md:
+
+    joshua README.md ................ 119 Zeilen, Titel "joshua", Absaetze umbrochen
+    h ............................... springt zur naechsten Ueberschrift (Zeile 10)
+    :o docs/messungen.md ............ 544 Zeilen, Titel "Messungen"
+    Tab ............................. "[Verweis auf Kapitel zwei] file:///tmp/mdprobe2/zwei.md"
+    Enter ........................... laedt zwei.md, Titel "Kapitel zwei"
+    :savePdf /tmp/mdprobe2/zwei ..... 34 Glyphen, 6 ms, /StructTreeRoot vorhanden
+
+Zwei Messungen, die den Weg bestimmt haben:
+
+- Die Engine behaelt nur http(s) in der Linktabelle (engine/linkmap.go:186,
+  FIDELITY.md: "The link hit-map rejects javascript:, mailto:, tel: and
+  data:"). Gemessen: in einer HTML-Probe mit fuenf Zielen ueberlebte nur
+  https://example.com/y; file:///tmp/x.md, /tmp/x.md und ./zwei.md fielen weg.
+  Deshalb sammelt mdhtml.Links die Ziele aus dem Markdown-Baum, und
+  Page.attachMarkdownLinks haengt sie nach dem Layout an die Zeilen (Text
+  suchen, Spalte in Runen, doppelte Ziele ueberspringen).
+- goldmarks eigene Sprungmarken werfen alles ausser ASCII weg: aus
+  "Erste Ueberschrift" wurde id="erste-berschrift". Eigene parser.IDs
+  (mdhtml.ids) behalten Buchstaben jeder Schrift; der Test prueft
+  `<h1 id="erste-überschrift">`. Die IDs muessen durch den Parse-Kontext
+  (parser.NewContext(parser.WithIDs(...))), nicht durch WithParserOptions -
+  WithIDs ist eine ContextOption, der Bau bricht sonst mit "does not implement
+  parser.Option".
+
+Mutation geprueft: Page.attachMarkdownLinks aus Relayout entfernt, dann meldet
+TestMarkdownLinkToMarkdownOpens "no link on the start page".
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
