@@ -100,6 +100,86 @@ func TestTextSurvives(t *testing.T) {
 	}
 }
 
+// buildString writes html to a temporary file named name and returns its PDF
+// as text.
+func buildString(t *testing.T, name, html string, tagged bool) string {
+	t.Helper()
+	dir := t.TempDir()
+	src := filepath.Join(dir, name)
+	if err := os.WriteFile(src, []byte(html), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	out := filepath.Join(dir, "out.pdf")
+	if _, _, err := build(src, out, tagged); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read %s: %v", out, err)
+	}
+	return string(b)
+}
+
+// TestCatalogCarriesMetadata is the acceptance of joshua-05f.3: the document
+// language comes from <html lang>, the title from <title>, and the viewer is
+// asked to show that title. A screen reader that finds /Lang and /Title can
+// choose its voice and name the document.
+func TestCatalogCarriesMetadata(t *testing.T) {
+	pdf := buildForTest(t, true)
+	for _, want := range []string{
+		"/Lang (de)",
+		"/Title (Getaggte PDF Probe)",
+		"/ViewerPreferences",
+		"/DisplayDocTitle true",
+	} {
+		if !strings.Contains(pdf, want) {
+			t.Errorf("catalog does not carry %q", want)
+		}
+	}
+	// The roles themselves are standard PDF names, so no /RoleMap is needed:
+	// writing one would map each role onto itself.
+	for _, std := range []string{"/S /H1", "/S /P", "/S /Table", "/S /Link"} {
+		if !strings.Contains(pdf, std) {
+			t.Errorf("standard role %q missing: a /RoleMap would have to cover it", std)
+		}
+	}
+}
+
+// TestMetadataIsIndependentOfTagging keeps the two apart: the metadata is
+// about the document, not about the structure tree.
+func TestMetadataIsIndependentOfTagging(t *testing.T) {
+	pdf := buildForTest(t, false)
+	if !strings.Contains(pdf, "/Lang (de)") || !strings.Contains(pdf, "/Title (Getaggte PDF Probe)") {
+		t.Error("an untagged PDF lost its language or title")
+	}
+}
+
+// TestMissingMetadataIsNotInvented checks the honest failure: no <title> means
+// the file's name stands in, and no lang attribute means no /Lang at all —
+// better none than a wrong voice.
+func TestMissingMetadataIsNotInvented(t *testing.T) {
+	pdf := buildString(t, "ohne.html", "<!doctype html><html><body><p>Text</p></body></html>", true)
+	if !strings.Contains(pdf, "/Title (ohne.html)") {
+		t.Error("a document without <title> did not fall back to the file name")
+	}
+	if strings.Contains(pdf, "/Lang ") {
+		t.Error("a document without lang got a /Lang anyway")
+	}
+}
+
+// TestTitleIsEscaped is the small thing that breaks a catalog: a title with a
+// parenthesis must not end the PDF string early.
+func TestTitleIsEscaped(t *testing.T) {
+	pdf := buildString(t, "klammer.html", `<!doctype html><html lang="de-DE"><head><title>Kapitel (eins)</title></head><body><p>x</p></body></html>`, true)
+	want := `/Title (Kapitel \(eins\))`
+	if !strings.Contains(pdf, want) {
+		t.Errorf("title not escaped as %q", want)
+	}
+	if !strings.Contains(pdf, "/Lang (de-DE)") {
+		t.Error("a regional language tag was not carried as written")
+	}
+}
+
 func hasStructureRoot(pdf string) bool {
 	return regexp.MustCompile(`/StructTreeRoot`).MatchString(pdf) && regexp.MustCompile(`/ParentTree`).MatchString(pdf)
 }

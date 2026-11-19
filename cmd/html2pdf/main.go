@@ -82,7 +82,21 @@ func build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 		return stats, 0, fmt.Errorf("layout: %w", err)
 	}
 
-	doc := pdfkit.New(pdfkit.Options{Compress: false})
+	// The engine's own layout does not hand out the title or the document
+	// language, so they are read from the source a second time. Parsing is
+	// cheap next to layout.
+	title, lang := documentMeta(src, filepath.Base(srcFile))
+
+	doc := pdfkit.New(pdfkit.Options{
+		Compress: false,
+		// A screen reader picks its voice from /Lang and shows /Title in the
+		// window's title bar; PDF/UA requires both, and DisplayDocTitle asks
+		// viewers to honour the title. PDFUA itself is not claimed: that would
+		// say "conformant", and nothing has checked it (joshua-05f.4).
+		Title:           title,
+		Lang:            lang,
+		DisplayDocTitle: true,
+	})
 	fonts := pdfcanvas.NewFonts()
 
 	// The text layer says where the pages break: its cuts fall between lines,

@@ -65,8 +65,11 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
    Risiko 2 unten ist damit beantwortet, nicht beseitigt.
 2. Link-Annotationen. Der Link ist eine Rolle im Baum, aber ohne Rechteck
    zum Anklicken; PageLayout.Links() liefert die Rechtecke.
-3. PDF/UA-Metadaten. Gemessen fehlen /Lang im Katalog, /Title,
-   /ViewerPreferences mit /DisplayDocTitle true und /RoleMap.
+3. PDF/UA-Metadaten sind gesetzt (2026-11-19): /Lang aus dem lang-Attribut,
+   /Title aus title (sonst der Dateiname) und /ViewerPreferences mit
+   /DisplayDocTitle true. /RoleMap fehlt weiterhin und wird nicht gebraucht:
+   die Rollen sind schon die standardisierten Namen. Nicht gesetzt: der
+   XMP-Strom mit pdfuaid:part 1, weil das Konformität behauptet.
 4. Ein unabhängiger Zeuge. veraPDF fehlt auf dem Rechner (kein Java). Ohne
    ihn ist "getaggt" belegt, "PDF/UA-konform" nicht.
 5. Figuren mit Alt-Text sind nicht geprüft; die Probe enthält kein Bild.
@@ -80,7 +83,8 @@ Stufe eins ist erledigt (oben). Stufe zwei, brauchbar:
   aufgeteilt. Erledigt 2026-11-19, mit dem Vorbehalt oben (geteilter Absatz
   wird zu zwei P-Elementen).
 - Link-Annotationen zusätzlich zu den Link-Tags.
-- PDF/UA-Metadaten setzen.
+- PDF/UA-Metadaten setzen. Erledigt 2026-11-19 für /Lang, /Title und
+  /DisplayDocTitle; /RoleMap entfällt, der XMP-Strom bleibt offen.
 - veraPDF in die Testkette, mit --flavour ua1.
 - Negativtest bleibt.
 

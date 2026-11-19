@@ -46,10 +46,12 @@ Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 
 ## Prüfen, dass das PDF wirklich getaggt ist
 
+    pdfinfo /tmp/probe.pdf                         # Title, "Tagged: yes"
     pdftotext /tmp/probe.pdf -                      # Text vorhanden
     pdffonts /tmp/probe.pdf                         # eingebettet, uni=yes
     qpdf --qdf --object-streams=disable /tmp/probe.pdf /tmp/out.pdf
     grep -ao "/S /[A-Za-z0-9]*" /tmp/out.pdf | sort | uniq -c
+    grep -a "/Lang\|/Title\|/DisplayDocTitle" /tmp/out.pdf
 
 ## Was das Projekt nicht ist
 

@@ -125,6 +125,39 @@ selbst könnte einen P über zwei Seiten tragen (MCR mit eigenem /Pg), der Weg
 dorthin führt aber an pdfcanvas vorbei. Ein farbiger html/body-Hintergrund
 wird nicht auf jeder Seite wiederholt.
 
+## PDF/UA-Metadaten im Katalog (cmd/html2pdf), 2026-11-19
+
+    go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/p.pdf
+    pdfinfo /tmp/p.pdf
+    qpdf --qdf --object-streams=disable /tmp/p.pdf /tmp/o.pdf
+    grep -a "/Lang\|/Title\|/ViewerPreferences\|/DisplayDocTitle\|/RoleMap" /tmp/o.pdf
+
+Gemessen:
+
+    /Lang (de)
+    /Title (Getaggte PDF Probe)
+    /ViewerPreferences << /DisplayDocTitle true >>
+    /RoleMap: nicht vorhanden
+    pdfinfo: Title: Getaggte PDF Probe, Tagged: yes, Metadata Stream: no
+
+/lang kommt aus dem lang-Attribut des html-Elements, der Titel aus /title;
+fehlt der Titel, steht der Dateiname da, fehlt lang, wird kein /Lang
+geschrieben (erfunden wäre es schlimmer als keins). Beides gilt auch ohne
+Tag, Metadaten hängen nicht am Strukturbaum.
+
+/RoleMap braucht es nicht: die Rollen sind bereits die standardisierten
+Namen (H1, P, L, LI, Table, TR, TH, TD, Link, Figure), eine RoleMap würde
+jede Rolle auf sich selbst abbilden. Die frühere Notiz "PDF/UA verlangt
+RoleMap" war ungenau: verlangt wird sie nur für nicht standardisierte Rollen.
+
+Was weiter fehlt, um PDF/UA zu behaupten: der XMP-Metadatenstrom mit
+pdfuaid:part 1 (pdfkit kann ihn mit Options.PDFUA schreiben, dann behauptet
+das Dokument aber Konformität, und geprüft hat das niemand) und ein fremder
+Zeuge (joshua-05f.4).
+
+Sperre per Mutation geprüft: eine erfundene Sprache ("de" für jedes Dokument)
+macht TestMissingMetadataIsNotInvented und TestTitleIsEscaped rot.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

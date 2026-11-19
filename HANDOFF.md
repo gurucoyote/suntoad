@@ -1,6 +1,6 @@
 # Handoff
 
-Stand 2026-11-19, 13:35. Wer hier weitermacht, braucht diesen Text und das
+Stand 2026-11-19, 14:50. Wer hier weitermacht, braucht diesen Text und das
 Repo /root/joshua.
 
 ## Woher
@@ -12,10 +12,12 @@ docs/design/tagged-pdf.md.
 
 ## Was steht
 
-- cmd/html2pdf baut aus HTML ein getaggtes PDF, seit 2026-11-19 mehrseitig.
+- cmd/html2pdf baut aus HTML ein getaggtes PDF, mehrseitig seit 2026-11-19.
   Die Schnitte kommen aus textlayer, gemalt wird je Seite mit einem sheet
-  (Y-Versatz, alles andere fällt weg). Sieben Tests, Negativfall und
-  Blatt-Regel per Mutation geprüft.
+  (Y-Versatz, alles andere fällt weg). Elf Tests; Negativfall, Blatt-Regel
+  und die Sprachregel per Mutation geprüft.
+- Der Katalog trägt /Lang aus dem lang-Attribut, /Title aus title (sonst der
+  Dateiname) und /ViewerPreferences mit /DisplayDocTitle true (joshua-05f.3).
 - textlayer: Zeilen in Lesereihenfolge, Blöcke mit Rolle und
   Überschriftsebene, Links mit Ziel und Text, Kandidaten für Seitenumbrüche.
   Vier Tests, per Mutation geprüft.
@@ -23,16 +25,18 @@ docs/design/tagged-pdf.md.
 
 ## Nächster Schritt
 
-joshua-05f.3: die PDF/UA-Metadaten. Klein, messbar, ohne offene Frage:
-/Lang aus dem lang-Attribut, /Title aus title, /ViewerPreferences mit
-/DisplayDocTitle true, /RoleMap. Danach joshua-05f.2 (Link-Annotationen,
-PageLayout.Links liefert die Rechtecke) und joshua-05f.4 (veraPDF als
-fremder Zeuge).
+joshua-05f.2: Link-Annotationen. Der Link steht als Rolle im Baum, aber ohne
+Rechteck zum Anklicken; PageLayout.Links() liefert Rect, Href und Node, und
+pdfkit hat das Werkzeug dafür (linkannot-Tests im Fremdrepo). Zusätzlich zum
+Link-Tag, ohne den Baum zu ändern.
 
-Der geteilte Absatz bleibt eine offene Design-Frage und braucht keine
-Eile: ein Absatz über eine Seitengrenze wird zu zwei P-Elementen, weil
-pdfcanvas seine Elementtabelle je Seite führt. Ein einzelnes P über zwei
-Seiten ginge nur an pdfcanvas vorbei, direkt auf pdfkit.
+Danach joshua-05f.4: veraPDF als fremder Zeuge. Ohne ihn bleibt PDF/UA eine
+Behauptung; bis dahin schreibt das Werkzeug bewusst KEIN pdfuaid:part 1.
+
+Der geteilte Absatz bleibt eine offene Design-Frage und braucht keine Eile:
+ein Absatz über eine Seitengrenze wird zu zwei P-Elementen, weil pdfcanvas
+seine Elementtabelle je Seite führt. Ein einzelnes P über zwei Seiten ginge
+nur an pdfcanvas vorbei, direkt auf pdfkit.
 
 ## Was man nicht annehmen darf
 
@@ -46,9 +50,10 @@ Seiten ginge nur an pdfcanvas vorbei, direkt auf pdfkit.
 - Ein farbiger html/body-Hintergrund wird nicht auf jeder Seite wiederholt;
   weiss ist unsichtbar, weil die Seite von sich aus weiss ist.
 - Formularfelder fehlen in der Textschicht.
-- PDF/UA ist NICHT belegt. /Lang, /Title, /DisplayDocTitle und /RoleMap
-  fehlen; veraPDF und Java sind auf dem Rechner nicht installiert. Belegt
-  ist "getaggt", nicht "konform".
+- PDF/UA ist NICHT belegt. Metadaten sind gesetzt, aber es gibt keinen
+  XMP-Strom mit pdfuaid:part 1, keinen /RoleMap (unnötig, die Rollen sind
+  standardisiert) und keinen fremden Zeugen: veraPDF und Java fehlen.
+  Belegt ist "getaggt", nicht "konform".
 - Ein Bild mit Alt-Text ist NICHT geprüft; die Probe enthält keins.
 - Die Engine ist ein Fremd-Repo unter /root/3rd/engine, per replace
   gepinnt. Bis jetzt ist dort nichts geändert.
@@ -66,3 +71,7 @@ Seiten ginge nur an pdfcanvas vorbei, direkt auf pdfkit.
 - Ein Zeilentest nur über die Grundlinie schreibt die Zeile an einer
   Seitengrenze auf beide Seiten; die Unterkante gehört dazu
   (textlayer.Descender). Ohne das: 9 Wörter doppelt im Messlauf.
+- Titel und Sprache gibt PageLayout nicht heraus; cmd/html2pdf parst die
+  Quelle ein zweites Mal (cmd/html2pdf/meta.go). Der Test auf das
+  Klammer-Escaping im Titel steht, weil ein Titel mit Klammern sonst den
+  PDF-String vorzeitig beendet.
