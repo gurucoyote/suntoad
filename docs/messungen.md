@@ -562,6 +562,22 @@ Ende-zu-Ende: TestProfileCarriesLocalStorageBetweenLoads - erster Aufruf
 schreibt "3 artikel", zweiter Aufruf liest es, und ein dritter nach erneutem
 Oeffnen des Profils ebenfalls.
 
+## Verlauf im Browser, 2026-11-19
+
+In einer tmux-Sitzung mit Profil (drei Eintraege, dann eine Wikipedia-Seite):
+
+    v ............ Liste, neueste zuerst; Zeile "19.11. 18:46  Titel  URL"
+    /duck ........ springt auf die passende Zeile (2/4) - Suche wirkt auf der
+                   Liste wie auf jeder Seite, weil die Liste eine Seite ist
+    d ............ "d noch einmal drücken löscht diese Zeile"
+    d ............ "gelöscht: https://lite.duckduckgo.com/lite/?q=..." ,
+                   Liste baut sich neu, Cursor bleibt auf der Zeile,
+                   history.json faellt von 4 auf 3 Eintraege
+    B ............ zurueck zur vorigen Seite
+
+Die Bildschirmabfrage ueber tmux hinkt gelegentlich einen Frame nach: das erste
+v sah wie "nichts passiert" aus, der zweite Abgriff zeigte die fertige Liste.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
