@@ -142,6 +142,9 @@ Bing antwortet leer. DuckDuckGo in der Variante lite (GET-Formular auf der
 Startseite) liefert eine lesbare Liste; dort ist die Abnahme gelaufen:
 suchen, Treffer lesen, Artikel öffnen, zurück, vor, im Text suchen.
 
+Vorgabe für Tests ist DuckDuckGo lite (Martins Entscheidung, 2026-11-19);
+Google bleibt draußen, solange es Treffer nur per Skript liefert.
+
 Der Verlauf hält die Seiten selbst, nicht ihre Adressen, höchstens fünfzig
 davon. Zurück ist damit sofort da und funktioniert auch für Antworten auf
 ein POST, die es unter ihrer Adresse gar nicht gäbe.
