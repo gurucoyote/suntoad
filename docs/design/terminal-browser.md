@@ -125,6 +125,14 @@ hidden inputs also auch; ein nicht angekreuztes Kästchen nicht.
 Nicht gebaut: Mehrfachauswahl, Datei-Upload, Radio-Gruppen als Auswahl,
 mehrzeilige Textarea (sie erscheint einzeilig), Formulare ohne Knopf.
 
+JavaScript läuft dabei: LayoutDocument führt Kaskade, Skript-Settle und
+Layout aus, ein Skript darf seinen Text also umschreiben (gemessen,
+TestScriptsRunInTheLayout). Was der Browser NICHT tut, ist eine lebende
+Sitzung offen halten, um in Felder zu tippen - das ist der Weg von
+LiveDocument.Type, und der braucht die JS-Sitzung. Die offene Frage aus
+diesem Dokument ist damit nur noch: soll Skript im Browser bleiben, wenn es
+Tempo kostet? Heute läuft es, und ein Schalter dagegen fehlt.
+
 ## Offene Fragen (keine davon ist entschieden)
 
 - Bildschirmaufbau: entschieden (2026-11-19, Martin): TUI mit tcell, Code von

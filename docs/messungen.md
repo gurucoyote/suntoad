@@ -270,6 +270,11 @@ value="Terminalemulator und mehr". Mit DisableJS=true panikt derselbe Aufruf
 (nil JS-Session im Focus) - deshalb nimmt der Browser diesen Weg nicht, er
 schreibt den Wert in seine eigene Feldliste und schickt per fetch ab.
 
+JavaScript laeuft im Browser-Pfad trotzdem: LayoutDocument fuehrt die Kette
+Kaskade, Skript-Settle, Layout aus. Belegt durch TestScriptsRunInTheLayout -
+eine Seite, deren Skript einen Absatz umschreibt, zeigt den neuen Text.
+Nicht gebraucht wird das Live-Fenster nur fuer das Tippen in Felder.
+
 Ende zu Ende, gegen einen lokalen Server, in tmux: Zeile
 "[Suchbegriff: alt]" unter dem Label, Enter oeffnet den Editor mit "alt"
 vorbefuellt, Text ersetzt, Enter schickt ab, die Statuszeile zeigt
