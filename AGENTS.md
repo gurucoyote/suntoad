@@ -54,6 +54,9 @@ keeps a one-line trace to this repository. The prose that led there stays in
   engine can tag (heading, paragraph, list, link, table).
 - `docs/design/tagged-pdf.md`: the plan for the tagged PDF, in three stages,
   with the measured result of stage one.
+- `docs/design/renderer.md`: the plan to make the renderer exchangeable - an
+  interface in our words, the engine as one implementation, a CDP client
+  (Obscura/Chrome) as the other. Nothing of it is built (epic `joshua-6ao`).
 - `docs/design/terminal-browser.md`: the goal of the browser and the open
   questions, deliberately without a promise.
 - `docs/design/pdf-forms.md`: fillable PDF forms (AcroForm) from HTML forms,
