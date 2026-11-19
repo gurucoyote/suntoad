@@ -1,0 +1,105 @@
+// Command html2pdf builds a tagged PDF from a local HTML file through
+// go-webengine's own layout and go-pdfkit's structure tree. It answers one
+// question: can the structure pdfcanvas/tags.go builds be attached to a real
+// output path at all.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/go-pdfkit/pdfkit"
+	"github.com/go-webengine/engine"
+	"github.com/go-webengine/engine/pdfcanvas"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stderr))
+}
+
+// run builds one PDF and returns an exit code: 0 on success, 1 on a render
+// error, 2 on a bad invocation, the convention of cmd/render.
+func run(args []string, stderr *os.File) int {
+	fs := flag.NewFlagSet("html2pdf", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	file := fs.String("file", "testdata/probe.html", "local HTML file")
+	out := fs.String("out", "probe.pdf", "output PDF")
+	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	p, elapsed, err := build(*file, *out, *tagged)
+	if err != nil {
+		fmt.Fprintln(stderr, "html2pdf:", err)
+		return 1
+	}
+	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d tagged=%v\n",
+		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, *tagged)
+	return 0
+}
+
+// Stats counts what PaintVector drew.
+type Stats struct{ Glyphs, Vectors, Images, Rasterized int }
+
+// build lays out srcFile at A4 and writes the PDF to outFile. The document is
+// written uncompressed, so its structure can be read back without a PDF
+// library.
+func build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
+	var stats Stats
+	src, err := os.ReadFile(srcFile)
+	if err != nil {
+		return stats, 0, err
+	}
+	abs, err := filepath.Abs(srcFile)
+	if err != nil {
+		return stats, 0, err
+	}
+	dir := filepath.Dir(abs)
+
+	// A4 in points; the layout works in CSS pixels, so the viewport is the
+	// page in pixels at 96 dpi and scale brings it back to points.
+	var (
+		scale        = 72.0 / 96.0
+		pageW, pageH = 595.0, 842.0
+	)
+	viewport := image.Rect(0, 0, int(pageW/scale), int(pageH/scale))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	e := engine.New()
+	e.FileRoot = dir
+	lay, err := e.LayoutHTML(ctx, string(src), "file://"+dir+"/", viewport)
+	if err != nil {
+		return stats, 0, fmt.Errorf("layout: %w", err)
+	}
+
+	doc := pdfkit.New(pdfkit.Options{Compress: false})
+	page := doc.AddPage(pdfkit.NewPageSize(pageW, pageH))
+	c := pdfcanvas.New(page, scale, pdfcanvas.NewFonts())
+	if tagged {
+		c.Tag(doc.Structure())
+	}
+	s := lay.PaintVector(c)
+	if c.Err != nil {
+		return stats, 0, fmt.Errorf("paint: %w", c.Err)
+	}
+	stats = Stats{s.Glyphs, s.Vectors, s.Images, s.Rasterized}
+	elapsed := time.Since(start)
+
+	f, err := os.Create(outFile)
+	if err != nil {
+		return stats, elapsed, err
+	}
+	defer f.Close()
+	if err := doc.Write(f); err != nil {
+		return stats, elapsed, fmt.Errorf("write: %w", err)
+	}
+	return stats, elapsed, nil
+}

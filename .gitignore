@@ -1,4 +1,7 @@
-html2pdf
-joshua
+# Binaries built by `go build` in the repository root. Anchored: an
+# unanchored `html2pdf` also matched cmd/html2pdf/ and kept the command's
+# sources out of git (joshua-gc6).
+/html2pdf
+/joshua
 *.pdf
 *.log
