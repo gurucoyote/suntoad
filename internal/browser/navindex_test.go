@@ -32,7 +32,7 @@ func TestNavIndexFindsWhatTheKeysJumpTo(t *testing.T) {
 	if n := p.Nav.Count(nav.List); n != 1 {
 		t.Errorf("list starts: %d, want 1", n)
 	}
-	if line, ok := p.Nav.First(nav.List, 0); !ok || p.Lines[line].Text != "Erster Punkt" {
+	if line, ok := p.Nav.First(nav.List, 0); !ok || p.Lines[line].Text != "• Erster Punkt" {
 		t.Errorf("first list line: %d (%v), text %q", line, ok, p.Lines[line].Text)
 	}
 

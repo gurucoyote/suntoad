@@ -649,6 +649,28 @@ Zwei Messungen, die den Weg bestimmt haben:
 Mutation geprueft: Page.attachMarkdownLinks aus Relayout entfernt, dann meldet
 TestMarkdownLinkToMarkdownOpens "no link on the start page".
 
+## Listenzeichen in der Anzeige, 2026-11-19
+
+Vorher: eine Liste war von einem Absatz nicht zu unterscheiden (gemessen an
+testdata/probe.html: "Erster Punkt", "Zweiter Punkt", keine Zeichen).
+Nachher, in internal/browser/build.go (listMarker), gemessen:
+
+    <ul> ................ • Äpfel / • Birnen mit Verweis
+    <ol start="5"> ...... 5. fünf / 6. sechs (die Zahl malt die Engine selbst,
+                           sie wird nur nicht doppelt gesetzt)
+    <ul> in <ul> ........ "  • tiefer" (zwei Leerzeichen je Ebene)
+    <ol> in <ol> ........ "  1. eins-a"
+    Absatz danach ....... kein Zeichen
+
+Ein Link IN einem Listeneintrag behaelt seine Spalte, weil die Spalte am
+fertigen Text gemessen wird ("• Birnen mit Verweis" -> Verweis ab Spalte 9);
+TestListsCarryMarkers prueft genau das, Mutation (Markierung aus) macht ihn rot.
+
+Echte Seite: Wikipedia, 80 Spalten, grep auf "•" fand 8 Zeilen, alle aus den
+Navigationsmenues - die Artikel selbst enthalten dort keine Aufzaehlung. Eine
+Eigenheit bleibt: ein Menue mit EINEM Eintrag bekommt auch einen Punkt, weil
+die Engine kein ul-Element kennt, sondern nur li-Bloecke.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

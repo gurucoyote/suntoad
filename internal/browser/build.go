@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/go-webengine/engine/dom"
@@ -23,6 +24,9 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 	src := make([]int, 0, len(t.Lines))
 	lastBlock := -1
 	lastRole := ""
+	// lastItem is the list item that already carries a marker, so its
+	// continuation lines stay unmarked while a nested item still gets one.
+	var lastItem *dom.Node
 	for i, l := range t.Lines {
 		heading, role := 0, ""
 		if l.Block >= 0 && l.Block < len(t.Blocks) {
@@ -37,6 +41,17 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 		text := l.Text
 		if heading > 0 {
 			text = strings.Repeat("#", heading) + " " + text
+		}
+		// A list item gets its marker here: measured 2026-11-19, an unordered
+		// list and a Markdown "- item" both came out as bare text, so a reader
+		// could not tell a list from a paragraph. An ordered list is different
+		// - there the engine paints "5. " itself - so the marker is only added
+		// when the line does not already start with it.
+		if item := nearestItem(l.Node); item != nil && item != lastItem {
+			lastItem = item
+			if mark := listMarker(item, text); mark != "" {
+				text = mark + text
+			}
 		}
 		if lastBlock >= 0 && l.Block != lastBlock {
 			out = append(out, Line{Field: -1})
@@ -157,4 +172,61 @@ func fieldText(f Field) string {
 		return "[" + f.Label + "]"
 	}
 	return "[" + f.Label + ": " + v + "]"
+}
+
+// listMarker is the sign in front of a list item: "• " for an unordered
+// list, "1. " for an ordered one, two spaces more for every level of nesting.
+//
+// The numbering is counted in the tree, not taken from the paint; an
+// <ol start="5"> keeps its start. When the line already begins with the
+// marker (the engine paints ordered numbers), nothing is added.
+func listMarker(item *dom.Node, text string) string {
+	parent := item.Parent
+	for parent != nil && parent.Tag != "ul" && parent.Tag != "ol" {
+		parent = parent.Parent
+	}
+	if parent == nil {
+		return ""
+	}
+	depth := 0
+	for p := parent; p != nil; p = p.Parent {
+		if p.Tag == "ul" || p.Tag == "ol" {
+			depth++
+		}
+	}
+	indent := strings.Repeat("  ", max(depth-1, 0))
+	trimmed := strings.TrimLeft(text, " \t")
+	if parent.Tag == "ul" {
+		if strings.HasPrefix(trimmed, "•") {
+			return indent // the engine painted the bullet, the depth still shows
+		}
+		return indent + "• "
+	}
+	number := 1
+	if v := strings.TrimSpace(parent.Attr["start"]); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			number = n
+		}
+	}
+	for _, c := range parent.Children {
+		if c == item {
+			break
+		}
+		if c.Type == dom.Element && c.Tag == "li" {
+			number++
+		}
+	}
+	if strings.HasPrefix(trimmed, strconv.Itoa(number)+".") {
+		return indent // the engine painted the number, the depth still shows
+	}
+	return indent + strconv.Itoa(number) + ". "
+}
+
+// nearestItem is the innermost list item a line belongs to, or nil for a line
+// outside any list.
+func nearestItem(n *dom.Node) *dom.Node {
+	for n != nil && n.Tag != "li" {
+		n = n.Parent
+	}
+	return n
 }
