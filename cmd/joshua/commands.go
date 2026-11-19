@@ -442,6 +442,6 @@ func (a *app) pageFonts() []webfonts.Family {
 	if len(fam.Faces) > 0 {
 		lic = webfonts.NoticeOf(fam.Faces[0]).LicenseName()
 	}
-	a.fontNote = ", gesetzt in " + fam.Name + " (" + lic + ", Lizenz im Dokument)"
+	a.fontNote = ", gesetzt in " + fam.Name + " (" + lic + ")"
 	return webfonts.BookWith(fam)
 }
