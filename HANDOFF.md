@@ -23,9 +23,15 @@ Repo /root/joshua.
   zeichnete es doppelt). Offen und als joshua-0u7 notiert: Seiten, deren Inhalt
   aus externen Skripten kommt, bleiben leer, weil der PDF-Bau von einer Datei
   ausgeht.
-- Nächster Schritt: joshua-kpo.4, der AcroForm-Writer, Stufe 1 mit
-  /NeedAppearances; Stufe 2 sind eigene /AP-Ströme (joshua-cfa). Vorher ist
-  nichts mehr zu klären.
+- kpo.4 (Stufe 1) ist fertig: aus einem HTML-Formular wird ein ausfüllbares
+  PDF (/AcroForm, Feld und Widget in einem Objekt, /TU mit dem Label, Kästchen
+  mit beiden Darstellungen, Form-Tag mit /OBJR und ParentTree). forms.Read liest
+  Namen, Arten und Werte zurück; veraPDF bemängelt nur noch die Schriften im
+  /DR (7.21.4.1-1, 7.21.7-1) - das ist Stufe 2, joshua-cfa. Epic joshua-kpo
+  geschlossen.
+- Nächster Schritt: joshua-0u7 (PDF aus einer Adresse, damit Seiten mit externen
+  Skripten vollständig ankommen), danach joshua-cfa oder das Renderer-Epic
+  joshua-6ao.
 
 ## Woher
 
