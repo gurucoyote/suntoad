@@ -82,3 +82,42 @@ ist: Annotation plus OBJR am Element.
 - Die Engine zeichnet die Felder weiter als Grafik. Das bleibt richtig und
   nötig: ohne AcroForm-Unterstützung im Leser ist die Grafik das, was man
   sieht.
+
+## Entscheidung und Patch, 2026-11-21
+
+Entschieden (Martin, "go ahead"): eigener Writer im Repo, kein Zwei-Pass über
+reader. Grund in der Messung (docs/messungen.md): forms v0.6.0 kann lesen, füllen
+und Darstellungen zeichnen, aber nicht in ein pdfkit-Dokument schreiben; ein
+Zwei-Pass würde die ganze Datei neu serialisieren und den Strukturbaum samt
+PDF/UA-Stand gefährden. Auch pdfkit v0.24.0 kennt kein AcroForm.
+
+Was pdfkit dafür fehlte, steht jetzt im Patch
+`docs/design/patches/pdfkit-0.21.0-raw-objects.patch` (299 Zeilen, vier Dateien):
+
+- Rohobjekte (`pdfkit.NewRawDict`, `NewRawArray`, `NewRawStream`, `Set`,
+  `Append`, `SetDict`) mit den Werttypen `RawName` und `RawText`.
+- `doc.SetCatalogEntry(name, obj)` schreibt ein selbstgebautes Wörterbuch als
+  indirektes Objekt in den Katalog.
+- `page.AddRawAnnotation(obj)` hängt eine eigene Annotation an /Annots und
+  füllt /P (die Seite) selbst, weil nur der Schreiber die Objektnummer kennt.
+- `doc.AddRawObject(obj) RawRef` für Objekte, die referenziert werden müssen -
+  ein Stream ist nie dort gültig, wo er steht. Die Referenz wird beim Schreiben
+  aufgelöst (rebuild), damit keine "0 0 R" im Ergebnis landet.
+- Rolle `StructForm` ("Form") in der Rollenliste.
+
+Anwenden: `scripts/apply-pdfkit-patch.sh` (idempotent, `--check` prüft nur). Der
+Patch liegt auf der festen Version v0.21.0 und muss bei einem Update neu
+aufgesetzt werden - dieselbe Last wie beim goldmark-pdf-Patch in akmesh.
+
+Ein Fehler beim Bauen, der Zeit kostete: der Code lag zuerst in einer neuen Datei
+`raw.go`, und Go sah sie nicht - der Modul-Cache hat eine zwischengespeicherte
+Verzeichnisliste, neue Dateien bleiben unsichtbar (`go list` zeigte 18 Dateien,
+raw.go war auf der Platte; mit frischem GOCACHE war sie da). Deshalb steckt der
+Code jetzt in `objects.go`, einer Datei, die es schon gibt: eine Änderung an einer
+vorhandenen Datei wird sofort gesehen, eine neue nicht.
+
+Bewiesen: ein Programm außerhalb des Repos baut mit dem gepatchten pdfkit ein
+Formular, und go-pdfkit/forms liest es zurück - `Feld "Name" Art=text
+Wert="Anna"`. Im Repo prüft `internal/pdfdoc/raw_test.go` Katalog-Eintrag,
+Widget, /P und die aufgelöste /AP-Referenz; die Mutation "Referenz nicht
+auflösen" macht den Test rot.

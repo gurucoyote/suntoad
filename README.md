@@ -103,6 +103,13 @@ Getaggtes PDF aus einer Datei:
 
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
+Bauen: `go build ./...` setzt voraus, dass der pdfkit-Patch sitzt (joshua-54q,
+docs/design/pdf-forms.md). Nach einem frischen Modul-Cache einmal laufen lassen:
+
+    scripts/apply-pdfkit-patch.sh
+
+Ohne ihn fehlt `pdfkit.NewRawDict`, und der Build sagt das beim Übersetzen.
+
 Der Browser selbst: `joshua [-ua AGENT] URL` - der User-Agent ist der einzige
 Schalter, den die Seite zu sehen bekommt. Im Betrieb sichert `:saveImage DATEI`
 (auch `:si`) das Bild unter dem Cursor; ohne Dateinamen nimmt es den Namen aus

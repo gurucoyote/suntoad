@@ -1,0 +1,299 @@
+--- pkclean/document.go
++++ pkfix/document.go
+@@ -90,6 +90,13 @@
+ 	forms   []*Form            // creation order; index drives the /Fm<i> name
+ 	outline []outlineItem      // document outline (bookmarks), in document order
+ 
++	// catalogExtra are objects a caller adds under the catalog, written as
++	// indirect objects (raw.go: SetCatalogEntry).
++	catalogExtra []catalogEntry
++	// rawObjs are objects a caller registered to reference from elsewhere -
++	// a stream must be one (raw.go: AddRawObject).
++	rawObjs []*RawObject
++
+ 	// imgCache maps an image's content address (see imageKey) to the XObject
+ 	// already registered for it, so a bitmap drawn many times is embedded
+ 	// once. It is consulted, never iterated: the emitted order and the /Im<i>
+@@ -248,6 +255,13 @@
+ 	for i := range d.pages {
+ 		pageRefs[i] = bd.reserve()
+ 	}
++	// Objects a caller registered, reserved the same way: a raw object refers
++	// to another by index, and the number is only known once every body is
++	// written (raw.go: rebuild).
++	rawRefs := make([]objRef, len(d.rawObjs))
++	for i := range rawRefs {
++		rawRefs[i] = bd.reserve()
++	}
+ 
+ 	// All drawing has already happened, so glyph and image usage is final:
+ 	// embed the fonts and images first, then reference them from the pages.
+@@ -299,6 +313,17 @@
+ 		}
+ 		annots := append(d.buildLinkAnnots(bd, p.links, key),
+ 			d.buildTextAnnots(bd, p.notes, func(j int) int { return key(len(p.links) + j) })...)
++		// Annotations a caller built itself: a widget, a stamp. /P is filled
++		// in here rather than asked for, because only the writer knows the
++		// page's object number.
++		for _, raw := range p.rawAnnots {
++			if dict, ok := raw.v.(*pdfDict); ok {
++				if !dict.has("P") {
++					dict.set("P", pageRefs[i])
++				}
++			}
++			annots = append(annots, bd.add(rebuild(raw.v, rawRefs)))
++		}
+ 		if len(annots) > 0 {
+ 			node.set("Annots", annots)
+ 			if sw != nil {
+@@ -362,6 +387,13 @@
+ 		// left uncompressed, as XMP readers that scan files for packets
+ 		// expect
+ 		catDict.set("Metadata", bd.add(&pdfStream{dict: md, data: d.xmpMetadata()}))
++	}
++	for i, obj := range d.rawObjs {
++		obj.v = rebuild(obj.v, rawRefs)
++		bd.put(rawRefs[i], obj.v)
++	}
++	for _, e := range d.catalogExtra {
++		catDict.set(e.name, bd.add(rebuild(e.obj.v, rawRefs)))
+ 	}
+ 	bd.put(catalog, catDict)
+ 
+--- pkclean/objects.go
++++ pkfix/objects.go
+@@ -185,6 +185,16 @@
+ 	vals []pdfValue
+ }
+ 
++// has reports whether key is an entry of the dictionary.
++func (d *pdfDict) has(key string) bool {
++	for _, k := range d.keys {
++		if k == key {
++			return true
++		}
++	}
++	return false
++}
++
+ // newDict returns an empty dictionary ready for set.
+ func newDict() *pdfDict { return &pdfDict{} }
+ 
+@@ -237,4 +247,187 @@
+ func (r objRef) encodePDF(b *bytes.Buffer) {
+ 	b.WriteString(strconv.Itoa(int(r)))
+ 	b.WriteString(" 0 R")
++}
++
++// ---------------------------------------------------------------------------
++// Raw objects (joshua patch): the parts of the format this writer does not
++// model, built by the caller and written as indirect objects.
++// ---------------------------------------------------------------------------
++// Raw objects: the parts of the format this writer does not model, built by the
++// caller and written as indirect objects.
++//
++// pdfkit models what it draws - pages, text, images, links, the structure tree.
++// A form's fields are none of those: an /AcroForm is a dictionary of field
++// trees whose widgets are annotations, and a writer that models every corner of
++// it would be writing a second library. So instead of that, a caller builds the
++// dictionary itself and hands it over:
++//
++//	acro := pdfkit.NewRawDict()
++//	acro.Set("Fields", []any{field})
++//	doc.SetCatalogEntry("AcroForm", acro)
++//	page.AddRawAnnotation(widget)
++//
++// The object goes out as its own indirect object, referenced from the catalog
++// (SetCatalogEntry) or from the page's /Annots (AddRawAnnotation), and every
++// value inside it follows plain PDF syntax. Nothing is derived or validated:
++// what the caller writes is what the file says, which is the point.
++
++// RawObject is one PDF object, a tree of dictionaries, arrays, names, numbers,
++// strings and streams.
++type RawObject struct {
++	v pdfValue
++}
++
++// NewRawDict returns an empty dictionary.
++func NewRawDict() *RawObject { return &RawObject{v: newDict()} }
++
++// NewRawArray returns an empty array.
++func NewRawArray() *RawObject { return &RawObject{v: pdfArray{}} }
++
++// NewRawStream returns a stream whose data is written as given; the /Length is
++// computed by the writer, so the dictionary must not carry one.
++func NewRawStream(data []byte) *RawObject {
++	return &RawObject{v: &pdfStream{dict: newDict(), data: data}}
++}
++
++// RawName is a PDF name object: written as /Name.
++type RawName string
++
++// RawRef is an indirect reference to an object registered with AddRawObject.
++// Streams have to go through it: a stream is never written where it stands.
++type RawRef struct{ ix int }
++
++// pdfRef is a reference whose object number is not decided until the document
++// is written, so it is resolved then (rebuild).
++type pdfRef struct{ ix int }
++
++func (r pdfRef) encodePDF(b *bytes.Buffer) { b.WriteString("0 0 R") }
++
++// RawText is a PDF text string: written as UTF-16 when it is not plain ASCII,
++// which is what a reader does with a field name or a value.
++type RawText string
++
++// Set adds or replaces an entry of a dictionary.
++func (r *RawObject) Set(key string, value any) *RawObject {
++	if d, ok := r.v.(*pdfDict); ok {
++		d.set(key, rawValue(value))
++	}
++	return r
++}
++
++// SetDict adds or replaces an entry of a stream's dictionary.
++func (r *RawObject) SetDict(key string, value any) *RawObject {
++	if s, ok := r.v.(*pdfStream); ok {
++		s.dict.set(key, rawValue(value))
++	}
++	return r
++}
++
++// Append adds a value to the end of an array.
++func (r *RawObject) Append(value any) *RawObject {
++	if a, ok := r.v.(pdfArray); ok {
++		r.v = append(a, rawValue(value))
++	}
++	return r
++}
++
++// rawValue turns a Go value into a PDF object. A *RawObject keeps its identity,
++// so the writer can reference it from the place it stands.
++func rawValue(value any) pdfValue {
++	switch v := value.(type) {
++	case *RawObject:
++		if v == nil {
++			return pdfNull{}
++		}
++		return v.v
++	case RawName:
++		return pdfName(v)
++	case RawRef:
++		return pdfRef{ix: v.ix}
++	case RawText:
++		return pdfTextString(string(v))
++	case string:
++		return pdfTextString(v)
++	case int:
++		return pdfInt(v)
++	case int64:
++		return pdfInt(v)
++	case float64:
++		return pdfReal(v)
++	case bool:
++		return pdfBool(v)
++	case []byte:
++		return pdfString(v)
++	case []any:
++		out := make(pdfArray, 0, len(v))
++		for _, e := range v {
++			out = append(out, rawValue(e))
++		}
++		return out
++	}
++	return pdfNull{}
++}
++
++// AddRawObject registers an object and answers the reference to use inside
++// another raw object. A stream has to be registered: it cannot be written in
++// the place where it is referenced.
++func (d *Document) AddRawObject(obj *RawObject) RawRef {
++	if obj == nil {
++		return RawRef{ix: -1}
++	}
++	d.rawObjs = append(d.rawObjs, obj)
++	return RawRef{ix: len(d.rawObjs) - 1}
++}
++
++// rebuild replaces every unresolved reference in v with the object number it
++// stands for.
++func rebuild(v pdfValue, refs []objRef) pdfValue {
++	switch x := v.(type) {
++	case pdfRef:
++		if x.ix >= 0 && x.ix < len(refs) {
++			return refs[x.ix]
++		}
++		return pdfNull{}
++	case *pdfDict:
++		for i := range x.vals {
++			x.vals[i] = rebuild(x.vals[i], refs)
++		}
++		return x
++	case *pdfStream:
++		for i := range x.dict.vals {
++			x.dict.vals[i] = rebuild(x.dict.vals[i], refs)
++		}
++		return x
++	case pdfArray:
++		for i := range x {
++			x[i] = rebuild(x[i], refs)
++		}
++		return x
++	}
++	return v
++}
++
++// catalogEntry is an object a caller adds under the catalog dictionary.
++type catalogEntry struct {
++	name string
++	obj  *RawObject
++}
++
++// SetCatalogEntry puts obj under key in the document catalog, written as an
++// indirect object. It is how a caller adds what the writer does not model - an
++// /AcroForm, a custom key of a viewer - without a second PDF writer.
++func (d *Document) SetCatalogEntry(key string, obj *RawObject) {
++	if obj == nil {
++		return
++	}
++	d.catalogExtra = append(d.catalogExtra, catalogEntry{name: key, obj: obj})
++}
++
++// AddRawAnnotation adds an annotation the caller built itself - a form's
++// widget, a stamp - to the page's /Annots, written as an indirect object. The
++// writer fills in /P (the page), which only it can know.
++func (p *Page) AddRawAnnotation(obj *RawObject) {
++	if obj != nil {
++		p.rawAnnots = append(p.rawAnnots, obj)
++	}
+ }
+--- pkclean/page.go
++++ pkfix/page.go
+@@ -14,10 +14,13 @@
+ // methods are called; the operators mirror PDF's imaging model. The default
+ // user space has its origin at the lower-left corner with y increasing upward.
+ type Page struct {
+-	doc    *Document
+-	width  float64
+-	height float64
+-	buf    bytes.Buffer
++	doc *Document
++	// rawAnnots are annotations a caller built itself (raw.go:
++	// AddRawAnnotation), written after the writer's own.
++	rawAnnots []*RawObject
++	width     float64
++	height    float64
++	buf       bytes.Buffer
+ 	// marked counts the marked-content spans open (markedcontent.go); the
+ 	// page closes them when it is finished.
+ 	marked int
+--- pkclean/structure.go
++++ pkfix/structure.go
+@@ -53,6 +53,7 @@
+ 	StructSpan       = "Span"
+ 	StructLink       = "Link"
+ 	StructAnnot      = "Annot"
++	StructForm       = "Form"
+ 	StructFigure     = "Figure"
+ 	StructFormula    = "Formula"
+ 	StructCode       = "Code"

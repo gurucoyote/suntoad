@@ -128,6 +128,14 @@ in the commit message where it came from.
 `GOTOOLCHAIN=auto` is required: the engine pins Go 1.27.4, the installed
 toolchain is older and gets fetched on first use.
 
+The build also needs joshua's pdfkit patch, which opens the object model for
+AcroForm (docs/design/pdf-forms.md). After a fresh module cache:
+
+    scripts/apply-pdfkit-patch.sh
+
+It is idempotent and `--check` only reports. Without it the build fails with
+`undefined: pdfkit.NewRawDict`.
+
 A PDF is only "tagged" when a probe says so. The acceptance is in
 `docs/messungen.md`; a test that passes because tagging is always on proves
 nothing, which is why `TestUntaggedHasNoStructure` exists and is checked by
