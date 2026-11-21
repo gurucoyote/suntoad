@@ -942,8 +942,58 @@ Grenze der Messung: eine Seite, ein Bild, ein Link, ein Schriftfamilienfehlschla
 Netz, kein Word, kein veraPDF - die docx-Pruefung ist ein Blick in das Paket, nicht
 ein Oeffnen in Word.
 
+## veraPDF als Zeuge: PDF/UA-1, 2026-11-21
+
+Bezugsweg: `ghcr.io/verapdf/cli:latest` unter podman (81,7 MB, veraPDF 1.31.233).
+Das offizielle `docker.io/verapdf/verapdf` und `ghcr.io/verapdf/verapdf` gibt es
+nicht mehr oeffentlich - "requested access to the resource is denied" bzw. 403;
+der Container der veraPDF-Apps ist der Weg. Kein Java, kein Paket auf dem Host.
+
+    podman pull ghcr.io/verapdf/cli:latest
+    scripts/verify-ua.sh                      # baut Probe und Figur, prueft beide
+    scripts/verify-ua.sh datei.pdf [...]      # prueft vorhandene PDFs
+
+Erster Lauf ueber das Probe-PDF ohne PDF/UA-Anspruch:
+
+    FAIL /data/probe_tag.pdf ua1
+      FAIL 7.1-8
+      The Catalog dictionary ... shall contain the Metadata key whose value is a
+      metadata stream ... Type /Metadata and Subtype /XML
+
+Genau eine Regel, und es fehlte genau die XMP-Metadatenkette - MarkInfo,
+StructTreeRoot, /Lang, /Title, DisplayDocTitle und die Rolle selbst waren schon
+in Ordnung (105 Regeln bestanden, 1004 Pruefungen bestanden).
+
+Nach dem Bau von `Options.PDFUA` (schreibt die Metadatenkette aus pdfkit, mit
+dc:title und pdfuaid:part 1; ohne `Tagged` verweigert):
+
+    scripts/verify-ua.sh
+    PASS /data/probe.pdf ua1
+    PASS /data/figure.pdf ua1
+
+Grenze, gemessen an einer echten Seite (Wikipedia-Artikel mit 10 Bildern,
+/tmp/wikiimg.pdf, ohne PDF/UA-Anspruch gebaut):
+
+    FAIL /data/wikiimg.pdf ua1
+      FAIL 7.4.2-1   Ueberschriftenfolge: H1 muss zuerst kommen, keine Stufe
+                     uebersprungen (hasCorrectNestingLevel)
+      FAIL 7.1-8     (die Metadatenkette, oben behoben)
+
+Die Ueberschriftenfolge kommt aus dem Quelltext: beginnt die Seite bei h2 oder
+springt sie, folgt der Strukturbaum ihr. Das ist eine Entscheidung im
+pdfcanvas-Tagschreiber (Engine, wird nicht gepatcht) - deshalb bleibt der
+PDF/UA-Anspruch eine Option (-ua), kein Standard, und die Frage steht als
+Ticket joshua-aqw.
+
+Nebenbei beim Container-Lauf gelernt: das Image laeuft als Benutzer, der /root
+(drwx-----x) nicht durchqueren kann. Ein PDF unter dem Heimatverzeichnis war im
+Container unsichtbar, veraPDF meldete "File /data/x.pdf doesn't exist" - obwohl
+die Datei da war. `--user 0:0` im Skript behebt das.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
-- veraPDF: nicht vorhanden, java nicht vorhanden
+- veraPDF 1.31.233: als Container `ghcr.io/verapdf/cli:latest` unter podman
+  (81,7 MB), Aufruf ueber `scripts/verify-ua.sh`; auf dem Host gibt es weiter
+  kein Java, und das ist auch nicht noetig (2026-11-21)
 - pypdf: nicht vorhanden

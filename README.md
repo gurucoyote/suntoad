@@ -103,6 +103,17 @@ Getaggtes PDF aus einer Datei:
 
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
+`-ua` behauptet PDF/UA-1 (XMP-Strom mit pdfuaid:part 1) und wird ohne `-tag`
+verweigert. Ob die Behauptung stimmt, sagt nicht das Programm, sondern veraPDF -
+ohne Java, als Container:
+
+    podman pull ghcr.io/verapdf/cli:latest
+    scripts/verify-ua.sh          # baut Probe und Figur, prüft beide mit ua1
+
+Probe und Figur bestehen; auf echten Seiten bleibt die Überschriftenfolge ein
+offener Punkt (Ticket joshua-aqw), deshalb ist PDF/UA eine Option und nicht
+der Standard.
+
 Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 
     go test ./textlayer/ -v

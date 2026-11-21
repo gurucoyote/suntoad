@@ -25,11 +25,13 @@ func run(args []string, stderr *os.File) int {
 	file := fs.String("file", "testdata/probe.html", "local HTML file")
 	out := fs.String("out", "probe.pdf", "output PDF")
 	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
+	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs -tag (veraPDF has to agree)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	p, elapsed, err := pdfdoc.BuildWith(*file, *out, pdfdoc.Options{
 		Tagged: *tagged,
+		PDFUA:  *ua,
 		Chrome: pdfdoc.Chrome{Header: !*bare, Footer: !*bare},
 	})
 	if err != nil {
@@ -38,5 +40,17 @@ func run(args []string, stderr *os.File) int {
 	}
 	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d links=%d tagged=%v\n",
 		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, *tagged)
+	if *ua {
+		fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
+	}
 	return 0
+}
+
+// uaNote says why no claim was written when -ua came with -tag=false: a PDF/UA
+// claim on an untagged document would be a lie, so the option is refused.
+func uaNote(tagged bool) string {
+	if tagged {
+		return ""
+	}
+	return " - refused: -tag=false, PDF/UA needs a structure tree"
 }

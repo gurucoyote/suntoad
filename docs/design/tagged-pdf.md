@@ -75,9 +75,19 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
    /DisplayDocTitle true. /RoleMap fehlt weiterhin und wird nicht gebraucht:
    die Rollen sind schon die standardisierten Namen. Nicht gesetzt: der
    XMP-Strom mit pdfuaid:part 1, weil das Konformität behauptet.
-4. Ein unabhängiger Zeuge. veraPDF fehlt auf dem Rechner (kein Java). Ohne
-   ihn ist "getaggt" belegt, "PDF/UA-konform" nicht.
-5. Figuren mit Alt-Text sind nicht geprüft; die Probe enthält kein Bild.
+4. Ein unabhängiger Zeuge: erledigt 2026-11-21. veraPDF 1.31.233 läuft als
+   Container aus ghcr.io/verapdf/cli unter podman (scripts/verify-ua.sh); auf dem
+   Host braucht es weiter kein Java. Ohne PDF/UA-Anspruch nannte der erste Lauf
+   genau eine fehlende Sache (7.1-8, der XMP-Strom). Mit Options.PDFUA (Option
+   -ua) sagen Probe und Figur PASS über PDF/UA-1. Auf echten Seiten bleibt ein
+   Befund: 7.4.2-1, die Überschriftenfolge folgt dem Quelltext und beginnt nicht
+   zwingend bei H1 (Ticket joshua-aqw). Deshalb ist PDF/UA eine Option, kein
+   Standard.
+5. Figuren mit Alt-Text: erledigt 2026-11-21. testdata/figure.html (eigene Probe,
+   weil die Zeilenzahlen der Browser-Tests an probe.html hängen), Test prüft
+   /S /Figure, /Alt mit dem alt-Text und den Negativfall ohne Tagging; veraPDF
+   nimmt dieselbe Datei mit -ua an. Bilddaten selbst sind nicht Teil des
+   Strukturbaums.
 6. Kopf- und Fußzeile mit Seitenzahl, Lesezeichen aus Überschriften.
 
 ## Stufen
@@ -91,7 +101,9 @@ Stufe eins ist erledigt (oben). Stufe zwei, brauchbar:
   /OBJR am Link-Element und /Contents als Alternativtext.
 - PDF/UA-Metadaten setzen. Erledigt 2026-11-19 für /Lang, /Title und
   /DisplayDocTitle; /RoleMap entfällt, der XMP-Strom bleibt offen.
-- veraPDF in die Testkette, mit --flavour ua1.
+- veraPDF in die Testkette, mit --flavour ua1: erledigt 2026-11-21 als
+  dokumentierter Handlauf (scripts/verify-ua.sh), nicht als Test - ein Test, der
+  podman und ein 82-MB-Image voraussetzt, wäre auf jedem anderen Rechner rot.
 - Negativtest bleibt.
 
 Stufe drei, produktreif:

@@ -30,6 +30,12 @@ type Options struct {
 	// Chrome is the running title and the page number. The zero value draws
 	// neither, which is what a caller that wants a bare page passes.
 	Chrome Chrome
+	// PDFUA claims ISO 14289-1 (PDF/UA-1): the XMP metadata stream with the
+	// title and the pdfuaid:part identification. It is a claim, not a proof -
+	// veraPDF has to agree (joshua-05f.4, docs/messungen.md), and the claim
+	// needs Tagged, Title and Lang to be anything but a lie. Without Tagged it
+	// is refused rather than written.
+	PDFUA bool
 }
 
 // Build lays out srcFile at A4 and writes the PDF to outFile. The document is
@@ -81,11 +87,14 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 		Compress: false,
 		// A screen reader picks its voice from /Lang and shows /Title in the
 		// window's title bar; PDF/UA requires both, and DisplayDocTitle asks
-		// viewers to honour the title. PDFUA itself is not claimed: that would
-		// say "conformant", and nothing has checked it (joshua-05f.4).
+		// viewers to honour the title. The claim itself comes from the caller
+		// (Options.PDFUA) and only holds for a tagged document: veraPDF named
+		// the missing metadata stream as the single failure, everything else it
+		// checks was already in place (docs/messungen.md, 2026-11-21).
 		Title:           title,
 		Lang:            lang,
 		DisplayDocTitle: true,
+		PDFUA:           opts.PDFUA && opts.Tagged,
 	})
 	fonts := pdfcanvas.NewFonts()
 
