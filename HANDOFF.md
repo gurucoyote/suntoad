@@ -17,9 +17,12 @@ Repo /root/joshua.
   Programm außerhalb des Repos beweist es, go-pdfkit/forms liest das Feld
   zurück.
 - kpo.2 ist fertig: `textlayer.Field`/`Fields` mit Art, Name, Label, Wert,
-  Rechteck; der Browser nutzt dieselbe Sammlung. Der PDF-Bau nimmt dafür einen
-  Live-Lauf und führt damit auch Seitenskripte aus, wenn die Seite ein
-  Steuerelement oder ein Skript hat (vorher: Skript-Seiten wurden fast leer).
+  Rechteck; der Browser nutzt dieselbe Sammlung. Der Live-Lauf für die Rechtecke
+  sitzt auf einer eigenen Kopie der Seite, der Layout-Pfad des PDF ist
+  unverändert (ein Layout ohne Skripte verlor ein Bild, eines mit Skripten
+  zeichnete es doppelt). Offen und als joshua-0u7 notiert: Seiten, deren Inhalt
+  aus externen Skripten kommt, bleiben leer, weil der PDF-Bau von einer Datei
+  ausgeht.
 - Nächster Schritt: joshua-kpo.4, der AcroForm-Writer, Stufe 1 mit
   /NeedAppearances; Stufe 2 sind eigene /AP-Ströme (joshua-cfa). Vorher ist
   nichts mehr zu klären.

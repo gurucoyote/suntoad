@@ -1117,34 +1117,55 @@ Feld keinen Mark trägt. Der Browser benutzt dieselbe Sammlung
 (`internal/browser/forms.go` ist darauf umgestellt, seine Formular- und
 Absendeteile bleiben dort) - eine Definition, zwei Abnehmer.
 
-Gemessen mit zwei Binaries, vorher aus `HEAD`, nachher aus dem Arbeitsbaum:
+Der Live-Lauf, der die Rechtecke liefert, laeuft auf einer EIGENEN Kopie der
+Seite: eigener `engine.New()`, eigener geparster Baum, nach `Elements()` sofort
+`Close()`. Der Layout-Pfad des PDF bleibt unveraendert (`LayoutHTML`, Skripte an).
+Zwei Varianten davor wurden gemessen und verworfen:
 
-    /tmp/jh2pdf-before -file testdata/probe.html    -out b_probe.pdf
-    /tmp/jh2pdf-after  -file testdata/form.html     -out a_form.pdf
+- Live-Lauf auf demselben Engine und Layout mit `DisableJS=true`: **Bild weg.**
+  Auf vuejs.org kam das grosse Bild (300x1660, 99,6 KB) als leeres Rechteck
+  300x150 mit 255 Byte heraus, weil jenes Bild erst durch Seitenskripte geladen
+  wird. Text und Seiten unveraendert (293 Woerter, 4 Seiten), aber ein
+  Inhaltsverlust - inakzeptabel.
+- Live-Lauf und Layout beide mit Skripten: Bild wieder da, aber **zweimal
+  gezeichnet** (8 Bilder statt 7, dieselbe Objekt-ID zweimal), weil die Seite
+  ihre Knoten in einem zweiten Durchgang erneut einhaengt.
+- `live.Interact(ctx, func(){})` vor dem Schliessen (Settle) aenderte daran
+  nichts - das Bild blieb leer.
 
-- probe, figure, headings, lang: **Bytes identisch** vorher/nachher, also hat
-  eine Seite ohne Steuerelement den alten Weg behalten.
-- form.html: `fields=8`, 60,3 ms vorher, 70,8 ms nachher (der Live-Lauf kostet
-  rund 10 ms). Das PDF ist byte-identisch, weil der Writer noch nichts von den
-  Feldern schreibt - das ist joshua-kpo.4.
-- Feldliste auf der Probe in Lesereihenfolge: q/Suchbegriff (text,
-  "Terminalemulator"), Suchen (submit), benutzer/Benutzer (text, "martin"),
-  passwort/Passwort (password), merken/Angemeldet bleiben (checkbox, an),
-  sprache/Sprache (select, "Deutsch"), notiz/Notiz (textarea, zwei Zeilen),
-  Anmelden (submit). Der hidden input fehlt, wie er soll.
+Gemessen mit zwei Binaries, vorher aus dem Stand vor der Arbeit, nachher aus dem
+Arbeitsbaum:
 
-Der Live-Lauf wird nur genommen, wenn die Seite ein Steuerelement ODER ein
-Skript hat (`needsLiveRun`). Das Skript gehört dazu, weil eine Seite ihre Felder
-erst per Skript baut - gemessen an einer lokalen Probe, die per
-createElement ein E-Mail-Feld und eine Checkbox anhängt:
+    /tmp/h2p-before -file seite.html -out b.pdf
+    /tmp/h2p-new    -file seite.html -out n.pdf
 
-    ohne Live-Lauf (nur Steuerelemente als Auslöser): fields=0, Text ohne "E-Mail"
-    mit Skript als Auslöser:                         fields=2, Text mit "E-Mail"
+- Wikipedia Terminalemulator: 1041 / 1041 Woerter, Bytes gleich, 10 Bilder.
+- DuckDuckGo lite: 43 / 43 Woerter, Bytes gleich, 11 Bilder.
+- todomvc (Vue-SPA): 19 / 19 Woerter, Bytes gleich, 0 Bilder.
+- vuejs.org: 293 / 293 Woerter, Bytes gleich (238.709), 7 Bilder, das grosse
+  Bild mit 300x1660 dabei.
 
-Das ist eine Verhaltensänderung für Skript-Seiten: bis heute hat html2pdf deren
-Skripte nicht ausgeführt und eine fast leere Seite geschrieben (15 Glyphen,
-nur Titel und Überschrift). Nebenbefund, nicht repariert: mit `DisableJS=true`
-läuft beim Layout kein zweiter Skriptdurchgang, wie es sein soll.
+Also: **kein Inhaltsverlust und keine Byte-Aenderung an normalen Seiten**, die
+Feldmessung kostet nur Zeit (form.html 21 ms statt 14 ms Vorlauf, ohne
+Live-Lauf im Layout).
+
+Feldliste auf testdata/form.html in Lesereihenfolge: q/Suchbegriff (text,
+"Terminalemulator"), Suchen (submit), benutzer/Benutzer (text, "martin"),
+passwort/Passwort (password), merken/Angemeldet bleiben (checkbox, an),
+sprache/Sprache (select, "Deutsch"), notiz/Notiz (textarea, zwei Zeilen),
+Anmelden (submit). Der hidden input fehlt, wie er soll.
+
+Eine Seite, die ihre Felder per Skript baut, wird mitgemessen: eine lokale Probe,
+die per createElement ein E-Mail-Feld und eine Checkbox anhaengt, ergibt
+`fields=2`, das PDF bleibt dabei byte-gleich (17.409 Bytes vorher wie nachher).
+
+Korrektur einer frueheren Notiz: die Behauptung, html2pdf fuehre Seitenskripte
+nicht aus und schreibe Skript-Seiten fast leer, war falsch - sie stammte aus
+einem Schluss ueber die Glyphzahl, nicht aus einem Textvergleich. Nachgemessen:
+das PDF derselben Skript-Probe enthaelt "E-Mail" auch mit dem alten Stand. Was
+wirklich fehlt, sind Seiten, deren Inhalt aus EXTERNEN Skripten kommt (todomvc:
+19 Woerter, 0 Bilder in beiden Staenden), weil die Engine ihre Ziele nur ueber
+http(s) holt und der PDF-Bau von einer Datei ausgeht.
 
 ## Drei pdfkit-Pakete und kein Formular im Schreiber, 2026-11-21
 

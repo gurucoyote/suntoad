@@ -7,6 +7,7 @@ package pdfdoc
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -40,5 +41,30 @@ func TestPlainPageRunsNoLiveDocument(t *testing.T) {
 	}
 	if stats.Fields != 0 {
 		t.Errorf("Stats.Fields = %d on a page without controls", stats.Fields)
+	}
+}
+
+// A page that builds its fields with a script is measured too: the live pass
+// runs the script, so the widgets exist even though the printed page keeps
+// whatever the layout pass drew from the same source.
+func TestScriptBuiltFieldsAreMeasured(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "js.html")
+	const page = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Skript</title></head>
+<body><div id="platz"></div><script>
+var d = document.getElementById("platz");
+var i = document.createElement("input"); i.id = "mail"; i.name = "mail"; i.type = "email";
+var k = document.createElement("input"); k.id = "ja"; k.name = "ja"; k.type = "checkbox";
+d.appendChild(i); d.appendChild(k);
+</script></body></html>`
+	if err := os.WriteFile(src, []byte(page), 0o644); err != nil {
+		t.Fatalf("write page: %v", err)
+	}
+	stats, _, err := BuildWith(src, filepath.Join(dir, "js.pdf"), Options{Tagged: true})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if stats.Fields != 2 {
+		t.Errorf("Stats.Fields = %d, want the two fields the script built", stats.Fields)
 	}
 }

@@ -16,7 +16,6 @@ import (
 	"github.com/go-pdfkit/pdfkit"
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
-	"github.com/go-webengine/engine/layout"
 	"github.com/go-webengine/engine/pdfcanvas"
 
 	"joshua/textlayer"
@@ -90,41 +89,26 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 		src = []byte(normalizeLangTags(string(src)))
 	}
 
+	base := "file://" + dir + "/"
+
+	// Fields first, on a page of their own: their rectangles come from the
+	// live document's element index, and there is no other public way from the
+	// engine to a control's box (the paint stream marks controls as artifacts,
+	// docs/messungen.md). That pass is kept apart from the layout pass on
+	// purpose - its DOM is the settled one, the layout's is the plain one, and
+	// mixing them cost content: a second layout on a live tree either drops
+	// images the page loads lazily or draws them twice (measured 2026-11-21 on
+	// vuejs.org, docs/messungen.md). For a form on a plain page both geometries
+	// are the same. Where they differ, the widget rectangle may sit off - that
+	// is joshua-kpo.4's problem to solve, not a reason to lose text.
+	fields := fieldRects(ctx, string(src), base, dir, viewport)
+
 	start := time.Now()
 	e := engine.New()
 	e.FileRoot = dir
-	base := "file://" + dir + "/"
-	root, err := dom.Parse(string(src))
+	lay, err := e.LayoutHTML(ctx, string(src), base, viewport)
 	if err != nil {
-		return stats, 0, fmt.Errorf("parse: %w", err)
-	}
-	docE := &engine.Document{URL: base, Title: dom.Title(root), Root: root, HTML: string(src)}
-
-	// A page with controls needs their rectangles, and the only public way from
-	// the engine to a rectangle is the live document's element index: the paint
-	// stream carries no mark on a control (docs/messungen.md, 2026-11-19). So
-	// one live run for the index, then the layout on the same tree with the
-	// scripts off - two separate trees would measure one geometry and draw
-	// another (the browser learned this the hard way, internal/browser/page.go).
-	// A page without controls keeps the plain path, which runs no script.
-	var els map[*dom.Node]layout.Rect
-	noScript := false
-	if needsLiveRun(root) {
-		live, lerr := e.OpenDocument(ctx, docE, viewport)
-		if lerr != nil {
-			return stats, 0, fmt.Errorf("open: %w", lerr)
-		}
-		els = live.Elements()
-		live.Close()
-		// The scripts have had their run; the layout must not add a second
-		// one. A page without controls keeps the old path untouched, scripts
-		// and all - that is what :savePdf always did.
-		e.DisableJS = true
-		noScript = true
-	}
-	lay := e.LayoutDocument(ctx, docE, viewport)
-	if noScript {
-		e.DisableJS = false
+		return stats, 0, fmt.Errorf("layout: %w", err)
 	}
 
 	// The engine's own layout does not hand out the title or the document
@@ -150,7 +134,7 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	// The text layer says where the pages break: its cuts fall between lines,
 	// never inside one. One page is always painted, even an empty one.
 	text := textlayer.Record(lay)
-	text.Fields = textlayer.Fields(root, els)
+	text.Fields = fields
 	stats.Fields = len(text.Fields)
 	usable := float64(viewport.Dy())
 	var chrome *opentype.Font
@@ -217,6 +201,29 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 		return stats, elapsed, fmt.Errorf("write: %w", err)
 	}
 	return stats, elapsed, nil
+}
+
+// fieldRects measures the page's controls on a live document: one run for the
+// index, then the document closed. Nil when the page has no control and no
+// script, because then there is nothing to measure and no script to run.
+func fieldRects(ctx context.Context, htmlSrc, base, dir string, viewport image.Rectangle) []textlayer.Field {
+	root, err := dom.Parse(htmlSrc)
+	if err != nil {
+		return nil
+	}
+	if !needsLiveRun(root) {
+		return nil
+	}
+	e := engine.New()
+	e.FileRoot = dir
+	doc := &engine.Document{URL: base, Title: dom.Title(root), Root: root, HTML: htmlSrc}
+	live, err := e.OpenDocument(ctx, doc, viewport)
+	if err != nil {
+		return nil
+	}
+	els := live.Elements()
+	live.Close()
+	return textlayer.Fields(root, els)
 }
 
 // needsLiveRun reports whether the page needs the live document at all: a

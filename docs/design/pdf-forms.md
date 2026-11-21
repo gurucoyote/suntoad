@@ -71,8 +71,12 @@ ist: Annotation plus OBJR am Element.
 2. Feldbeschreibung in textlayer (joshua-kpo.2), hängt an .1. **Erledigt
    2026-11-21**: `textlayer.Field`/`Fields` mit Art, Name, Label, Wert,
    Optionen, Zustand und Rechteck; der Browser nutzt dieselbe Sammlung. Der
-   Live-Lauf im PDF-Bau ist neu und nur für Seiten mit Steuerelement oder
-   Skript - er war für Skript-Seiten bisher gar nicht da (docs/messungen.md).
+   Live-Lauf für die Rechtecke sitzt auf einer eigenen Kopie der Seite, der
+   Layout-Pfad des PDF bleibt unangetastet: ein Layout mit abgeschalteten
+   Skripten verlor ein Bild, eines mit Skripten zeichnete es doppelt
+   (docs/messungen.md). Grenze daraus: weicht die Geometrie der Skript-Fassung
+   von der gedruckten ab, kann ein Widget-Rechteck daneben sitzen - das ist beim
+   Writer zu lösen.
 3. Entscheidung über den Writer (joshua-kpo.3), parallel möglich.
 4. Writer (joshua-kpo.4), hängt an .2 und .3.
 
