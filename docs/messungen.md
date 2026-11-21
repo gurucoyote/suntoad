@@ -1075,6 +1075,39 @@ per Skript setzt, wird vor dem Skriptlauf umnummeriert - dann greift nichts. Und
 der Anspruch bleibt eine Option: ohne -normalize-headings ist das PDF ehrlich und faellt bei
 echten Seiten durch 7.4.2-1.
 
+## Sprachangaben normalisieren (--normalize-lang), 2026-11-21
+
+Regel PDF/UA-1, 7.2-29: jeder /Lang muss ein Language-Tag nach RFC 3066 sein,
+der Pruefausdruck ist `^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$`. Ein Unterstrich
+genuegt, und das ganze Dokument faellt durch.
+
+Gemessen an testdata/lang.html (html lang="de_DE", ein Absatz lang="de_AT"):
+
+    html2pdf -file testdata/lang.html -out /tmp/lang_bad.pdf -ua
+      -> FAIL, genau eine Regel: clause 7.2 testNumber 29, zwei Meldungen:
+         "Value de_DE of the Lang entry is not a Language-Tag"
+         "Value de_AT of the Lang entry is not a Language-Tag"
+    html2pdf -file testdata/lang.html -out /tmp/lang_ok.pdf -ua --normalize-lang
+      -> PASS
+
+Und an der echten Seite, mit beiden Optionen zusammen (Wikipedia-Artikel,
+/tmp/wiki_rw.html, 975.991 Bytes Quelltext):
+
+    html2pdf -file /tmp/wiki_rw.html -out /tmp/wiki_lang.pdf -ua --normalize-lang --normalize-headings
+      -> PASS (vorher FAIL mit 7.4.2-1, dann FAIL mit 7.2-29)
+
+Damit besteht die erste echte Seite die Pruefung. scripts/verify-ua.sh prueft
+jetzt vier Dokumente: probe, figure, headings, lang - alle PASS.
+
+Wie normalisiert wird (internal/pdfdoc/lang.go): nur Attributwerte von lang und
+xml:lang, Unterstrich zu Bindestrich, Weissraum weg; ein Wert, der auch danach
+kein Tag ist, bleibt wie er war (lieber ein abgelehntes Dokument als eine
+falsche Sprache). Nicht angefasst: data-lang, language, und dieselbe Zeichenfolge
+im Text oder in einem Skript - dafuer sorgt die Pruefung, ob die Stelle zwischen
+< und > liegt (TestLangLeavesWhatItCannotRepair, Mutation ohne die Pruefung rot).
+Option wie bei den Ueberschriften: ohne --normalize-lang bleibt das PDF bei den
+Werten der Seite.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

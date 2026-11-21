@@ -42,6 +42,11 @@ type Options struct {
 	// what the author wrote. On, it is the outline a reader can follow. Only
 	// the structure changes; the visible page does not.
 	NormalizeHeadings bool
+	// NormalizeLang rewrites lang and xml:lang values into RFC 3066 tags
+	// ("de_DE" becomes "de-DE"), which PDF/UA-1 requires of every /Lang in the
+	// structure (rule 7.2-29). Off by default, for the same reason as
+	// NormalizeHeadings: the PDF follows the page.
+	NormalizeLang bool
 }
 
 // Build lays out srcFile at A4 and writes the PDF to outFile. The document is
@@ -78,6 +83,9 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 
 	if opts.NormalizeHeadings {
 		src = []byte(normalizeHeadingLevels(string(src)))
+	}
+	if opts.NormalizeLang {
+		src = []byte(normalizeLangTags(string(src)))
 	}
 
 	start := time.Now()

@@ -36,7 +36,10 @@ if [ "$#" -eq 0 ]; then
 	# A page that starts at h2 fails PDF/UA-1 (rule 7.4.2-1) unless the
 	# headings are renumbered; that is what the option is for.
 	"$BIN" -file "$ROOT/testdata/headings.html" -out "$WORK/headings.pdf" -ua -normalize-headings >&2
-	set -- "$WORK/probe.pdf" "$WORK/figure.pdf" "$WORK/headings.pdf"
+	# A page whose lang attribute says de_DE fails rule 7.2-29 unless the tag is
+	# written the way RFC 3066 wants it.
+	"$BIN" -file "$ROOT/testdata/lang.html" -out "$WORK/lang.pdf" -ua -normalize-lang >&2
+	set -- "$WORK/probe.pdf" "$WORK/figure.pdf" "$WORK/headings.pdf" "$WORK/lang.pdf"
 fi
 
 # The container sees one directory at /data: the directory of the first file.

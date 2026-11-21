@@ -26,6 +26,7 @@ func run(args []string, stderr *os.File) int {
 	out := fs.String("out", "probe.pdf", "output PDF")
 	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
 	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs -tag (veraPDF has to agree)")
+	langs := fs.Bool("normalize-lang", false, "rewrite lang values into RFC 3066 tags (de_DE becomes de-DE), as PDF/UA 7.2-29 requires; off keeps the page's own values")
 	headings := fs.Bool("normalize-headings", false, "renumber headings so the structure starts at H1 and skips none (PDF/UA 7.4.2-1); off keeps the page's own levels")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -34,6 +35,7 @@ func run(args []string, stderr *os.File) int {
 		Tagged:            *tagged,
 		PDFUA:             *ua,
 		NormalizeHeadings: *headings,
+		NormalizeLang:     *langs,
 		Chrome:            pdfdoc.Chrome{Header: !*bare, Footer: !*bare},
 	})
 	if err != nil {
@@ -44,6 +46,9 @@ func run(args []string, stderr *os.File) int {
 		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, *tagged)
 	if *ua {
 		fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
+	}
+	if *langs && *tagged {
+		fmt.Fprintln(stderr, "normalized the language tags: de_DE reads de-DE in the structure")
 	}
 	if *headings && *tagged {
 		fmt.Fprintln(stderr, "renumbered the headings: the structure starts at H1, the page keeps its text and its size")

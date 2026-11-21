@@ -122,7 +122,13 @@ umbenennt - dafür gibt es `--normalize-headings`:
     html2pdf -file seite.html -out seite.pdf -ua --normalize-headings
 
 Ohne `--normalize-headings` bleibt das PDF bei der Gliederung der Seite, so wie sie
-geschrieben ist. PDF/UA ist eine Option und nicht der Standard.
+geschrieben ist. Sprachangaben wie `lang="de_DE"` sind ebenfalls kein gültiges
+Language-Tag (Regel 7.2-29); `--normalize-lang` schreibt sie als `de-DE`.
+Beides zusammen lässt eine echte Wikipedia-Seite durch die Prüfung kommen:
+
+    html2pdf -file seite.html -out seite.pdf -ua --normalize-lang --normalize-headings
+
+PDF/UA ist eine Option und nicht der Standard.
 
 Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 
