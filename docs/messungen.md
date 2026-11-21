@@ -898,6 +898,50 @@ Geprueft mit Mutation: Chrome.Enabled() fest auf false -> zwei Tests rot;
 pad=0 (Koerper unter der Kopfzeile) -> "body starts at y=11.9, the title ends at
 y=18.3: they overlap".
 
+## docx, Figure und Bildzeile: drei Punkte nachgemessen, 2026-11-21
+
+Anlass: die Tickets joshua-ihr.19 und joshua-ihr.16 waren am 19.11. geschrieben
+worden, danach ist die docx-Ausgabe weitergelaufen. Nachgemessen statt angenommen.
+
+Probe: eine Seite mit h1, Absatz mit Link auf https://example.org und einem 20x20
+PNG mit alt="Ein rotes Rechteck" (data-URL, damit kein Netz im Spiel ist).
+
+docx ueber den Weg, den der Browser selbst nimmt (`FromHTMLFonts`, so ruft
+`:saveDocx` in cmd/joshua/commands.go:237):
+
+    docx bytes: 301974
+    Teile: [Content_Types].xml, _rels/.rels, word/_rels/document.xml.rels,
+      word/document.xml, word/_rels/fontTable.xml.rels, word/fontTable.xml,
+      word/styles.xml, word/numbering.xml, word/fonts/LICENSES.txt,
+      word/fonts/font1..font4.odttf, word/media/bild1.png
+    w:hyperlink true | w:drawing true | descr= true | media 1 | fontTable true | odttf 4
+
+Damit sind alle drei offenen Punkte des Tickets belegt: Bilder liegen als
+media-Teil mit eigener Beziehung bei (w:drawing, Alt als descr), Schriften als
+odttf samt LIZENZEN, und ein Link ist w:hyperlink mit Ziel, nicht Text.
+
+PDF (cmd/html2pdf auf derselben Seite):
+
+    wrote /tmp/bildprobe.pdf in 13.7ms: glyphs=30 vectors=0 images=1 links=0 tagged=true
+    bytes: 18597, /Figure vorhanden, /Alt (Ein rotes Rechteck), 5 StructElem
+
+Das Bild ist also schon eine Figur mit Alt-Text im Strukturbaum - kein
+Nachtrag noetig. Der Punkt stand im Ticket als offen, war aber erledigt.
+
+Textansicht (`joshua -plain -cols 60 /tmp/bildprobe.html`):
+
+    # Kapitel
+    Vor dem Bild.
+    [Bild: Ein rotes Rechteck]
+    Nach dem Bild.
+
+Die Bildzeile steht an der richtigen Stelle zwischen den beiden Absaetzen.
+
+Grenze der Messung: eine Seite, ein Bild, ein Link, ein Schriftfamilienfehlschlag
+(nil als Font-Liste, es fielen die gebuendelten Lora/Go-Mono-Schnitte ein). Kein
+Netz, kein Word, kein veraPDF - die docx-Pruefung ist ein Blick in das Paket, nicht
+ein Oeffnen in Word.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
