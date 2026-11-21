@@ -7,6 +7,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -113,4 +115,59 @@ func TestLocalPageLoadsItsOwnImage(t *testing.T) {
 	if !strings.Contains(strings.Join(texts(p), "\n"), "[Bild: Blaues Feld]") {
 		t.Errorf("the local image did not arrive:\n%s", strings.Join(texts(p), "\n"))
 	}
+}
+
+// TestImageLineKeepsTheAddress is what :saveImage needs (joshua-lnv.2): the
+// image line carries the picture's absolute address, so the command can fetch
+// it without asking the engine and without knowing the page. A relative src is
+// resolved against the page's base, a data URL stays what it is.
+func TestImageLineKeepsTheAddress(t *testing.T) {
+	page := `<!doctype html><html lang="de"><body><h1>Bild</h1>
+<img src="bilder/sonne.png" alt="Sonne" width="40" height="20">
+</body></html>`
+	p := loadPageFromServer(t, page)
+	found := false
+	for _, l := range p.Lines {
+		if l.Image == "" {
+			continue
+		}
+		found = true
+		if !strings.HasSuffix(l.Image, "/artikel/bilder/sonne.png") || !strings.HasPrefix(l.Image, "http://") {
+			t.Errorf("Line.Image = %q, want the absolute address ending in /artikel/bilder/sonne.png", l.Image)
+		}
+	}
+	if !found {
+		t.Fatal("no line carries an image address")
+	}
+
+	data := "data:image/png;base64," + string(pngBytes(t))
+	p = loadPage(t, `<!doctype html><html lang="de"><body><img src="`+data+`" alt="Rechteck"></body></html>`)
+	for _, l := range p.Lines {
+		if l.Image != "" && !strings.HasPrefix(l.Image, "data:image/png;base64,") {
+			t.Errorf("a data URL was rewritten to %q", l.Image)
+		}
+	}
+}
+
+// loadPageFromServer serves the page from a real HTTP address, so a relative
+// src has a base to resolve against.
+func loadPageFromServer(t *testing.T, html string) *Page {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/bilder/sonne.png") {
+			w.Header().Set("Content-Type", "image/png")
+			w.Write([]byte{0x89, 0x50, 0x4E, 0x47})
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(html))
+	}))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	p, err := Load(ctx, fetch.New(), srv.URL+"/artikel/seite.html", 70)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	return p
 }

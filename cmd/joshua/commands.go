@@ -55,6 +55,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.saveDocx(rest)
 	case "saveepub", "se":
 		return false, a.saveEpub(rest)
+	case "saveimage", "si":
+		return false, a.saveImage(rest)
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -365,10 +367,12 @@ func helpPage() *browser.Page {
 		":savePdf <datei>   ein getaggtes PDF der Seite sichern",
 		":saveDocx <datei>  ein Word-Dokument der Seite sichern",
 		":saveEpub <datei>  ein EPUB-Buch der Seite sichern",
+		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
 		":help             diese Liste (auch: h)",
 		":quit             beenden (auch: q)",
 		"",
-		"Ohne Dateinamen nehmen saveHtml, savePdf und saveDocx den Titel der Seite.",
+		"Ohne Dateinamen nehmen saveHtml, savePdf und saveDocx den Titel der Seite,",
+		"saveImage nimmt den Dateinamen aus der Bildadresse.",
 		"Links stehen im Word-Dokument als anklickbare Verweise.",
 		"Tasten: v Verlauf, / und ? suchen, dd löscht eine Verlaufszeile, B und F blättern zurück und vor.",
 	}
@@ -377,6 +381,70 @@ func helpPage() *browser.Page {
 		items = append(items, browser.ListItem{Text: r})
 	}
 	return browser.ListPage("Befehle", items)
+}
+
+// saveImage writes the picture the cursor stands on. It needs no engine help:
+// the page's "[Bild: ...]" line carries the absolute address (Line.Image), and
+// the bytes come from the same loader the PDF and docx exports use, so cookies
+// and User-Agent are the page's own.
+func (a *app) saveImage(name string) error {
+	row := a.view.CursorRow
+	if row < 0 || row >= len(a.page.Lines) {
+		a.msg = "hier ist kein Bild"
+		return nil
+	}
+	src := a.page.Lines[row].Image
+	if src == "" {
+		a.msg = "hier ist kein Bild - erst auf eine Zeile \"[Bild: ...]\" stellen"
+		return nil
+	}
+	data, err := loadImage(a.sess.Client(), a.sess.UserAgent(), src)
+	if err != nil {
+		a.msg = "nicht gespeichert: " + err.Error()
+		return nil
+	}
+	// A directory as the argument means "into this directory, under the
+	// picture's own name": saveName would otherwise glue the suffix onto the
+	// path itself and write /tmp/bilddir/.png.
+	if dir := strings.TrimSpace(name); dir != "" {
+		if st, err := os.Stat(dir); (err == nil && st.IsDir()) || strings.HasSuffix(dir, "/") {
+			name = filepath.Join(dir, imageSuggest(src))
+		}
+	}
+	ext := imageExt(src)
+	file, err := saveName(name, imageSuggest(src), ext)
+	if err != nil {
+		a.msg = err.Error()
+		return nil
+	}
+	if err := os.WriteFile(file, data, 0o644); err != nil {
+		a.msg = "nicht gespeichert: " + err.Error()
+		return nil
+	}
+	a.msg = fmt.Sprintf("Bild gespeichert: %s (%d Bytes)", file, len(data))
+	return nil
+}
+
+// imageExt is the suffix a picture keeps: taken from its address, and png when
+// the address says nothing, which is the common case for generated images.
+func imageExt(src string) string {
+	if u, err := url.Parse(src); err == nil {
+		if e := strings.ToLower(filepath.Ext(u.Path)); e != "" && len(e) <= 5 {
+			return e
+		}
+	}
+	return ".png"
+}
+
+// imageSuggest is the file name the picture is saved under when none was typed.
+func imageSuggest(src string) string {
+	base := "bild"
+	if u, err := url.Parse(src); err == nil {
+		if b := filepath.Base(u.Path); b != "" && b != "/" && b != "." {
+			base = strings.TrimSuffix(b, filepath.Ext(b))
+		}
+	}
+	return base
 }
 
 // loadImage reads the bytes behind an image address: a data: URL carries them,

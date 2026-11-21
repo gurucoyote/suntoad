@@ -29,10 +29,11 @@ func main() {
 	plain := flag.Bool("plain", false, "print the text instead of the full screen")
 	timeout := flag.Duration("timeout", 60*time.Second, "time limit for fetch and layout")
 	profName := flag.String("profile", "default", "profile: keeps cookies, history and page storage")
+	ua := flag.String("ua", "", "User-Agent for every request (empty = the engine's default)")
 	flag.Parse()
 
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: joshua [-cols N] [-plain] [-timeout 60s] [-profile NAME] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: joshua [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] URL|FILE")
 		os.Exit(2)
 	}
 	target := flag.Arg(0)
@@ -46,6 +47,7 @@ func main() {
 		os.Exit(1)
 	}
 	sess := fetch.New()
+	sess.SetUserAgent(*ua)
 	sess.Client().Jar = prof.Jar()
 	sess.SetStore(prof)
 	defer func() {

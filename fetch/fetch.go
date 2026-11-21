@@ -70,6 +70,19 @@ func (s *Session) Engine() *engine.Engine { return s.eng }
 // the transport. The cookie jar must stay.
 func (s *Session) Client() *http.Client { return s.eng.Client }
 
+// SetUserAgent sets the User-Agent every request carries. Without a call the
+// engine's own default stays in place. Two places keep their own value and are
+// not affected, by design: the retry after a bot refusal sends a fallback
+// agent, and scripts that read navigator.userAgent see the set value.
+func (s *Session) SetUserAgent(ua string) {
+	if ua != "" {
+		s.eng.UserAgent = ua
+	}
+}
+
+// UserAgent is what the next request will carry.
+func (s *Session) UserAgent() string { return s.eng.UserAgent }
+
 // SetFileRoot tells the engine where a local document lives, so that relative
 // references in it - an image, a stylesheet - resolve against that directory
 // instead of being dropped. Measured 2026-11-19: without it an <img src="bild.png">

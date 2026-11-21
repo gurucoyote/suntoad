@@ -18,7 +18,7 @@ import (
 //
 // It returns the lines and the fields with Line pointing at the line that
 // shows them, which is what the keys act on.
-func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect) ([]Line, []Field) {
+func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect, base string) ([]Line, []Field) {
 	out := make([]Line, 0, len(t.Lines))
 	// src maps each display line back to its line in the text layer; the
 	// blank lines between blocks have none.
@@ -67,7 +67,7 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect)
 	// nothing where a picture stands: the engine paints it and the text layer
 	// has no text for it. The alt text is the page's own description; an
 	// image without one is skipped rather than announced as "Bild".
-	if marks := imageMarks(els); len(marks) > 0 {
+	if marks := imageMarks(els, base); len(marks) > 0 {
 		out, src = insertImages(out, src, t, marks)
 	}
 
@@ -240,16 +240,19 @@ func nearestItem(n *dom.Node) *dom.Node {
 	return n
 }
 
-// imageMark is an image on the page: its description and where it stands.
+// imageMark is an image on the page: its description, where its bytes come from
+// and where it stands. src is absolute, so :saveImage can fetch it without
+// knowing the page it came from.
 type imageMark struct {
 	alt string
+	src string
 	y   float64
 }
 
 // imageMarks collects the images with an alt text, in reading order: the
 // element rectangles come from the layout, so their place is measured and not
 // guessed from the DOM order.
-func imageMarks(els map[*dom.Node]layout.Rect) []imageMark {
+func imageMarks(els map[*dom.Node]layout.Rect, base string) []imageMark {
 	var out []imageMark
 	for n, r := range els {
 		if n.Type != dom.Element || n.Tag != "img" {
@@ -259,7 +262,11 @@ func imageMarks(els map[*dom.Node]layout.Rect) []imageMark {
 		if alt == "" {
 			continue
 		}
-		out = append(out, imageMark{alt: alt, y: r.Y})
+		src := strings.TrimSpace(n.Attr["src"])
+		if src != "" {
+			src = resolve(base, src)
+		}
+		out = append(out, imageMark{alt: alt, src: src, y: r.Y})
 	}
 	sort.SliceStable(out, func(a, b int) bool { return out[a].y < out[b].y })
 	return out
@@ -281,7 +288,7 @@ func insertImages(out []Line, src []int, t *textlayer.Doc, marks []imageMark) ([
 				break
 			}
 		}
-		lines := []Line{{Field: -1}, {Text: "[Bild: " + m.alt + "]", Field: -1}}
+		lines := []Line{{Field: -1}, {Text: "[Bild: " + m.alt + "]", Field: -1, Image: m.src}}
 		idx := make([]int, 0, len(out)+2)
 		idx = append(idx, src[:at]...)
 		idx = append(idx, -1, -1)

@@ -65,7 +65,7 @@ func (p *Page) withLive(ctx context.Context, s *fetch.Session, fn func(live *eng
 	tl := textlayer.Record(lay)
 
 	fields, forms := fields(root, els, p.baseURL)
-	placed, fields := buildLines(tl, fields, els)
+	placed, fields := buildLines(tl, fields, els, p.baseURL)
 	sortFieldsByLine(fields)
 
 	return &Page{

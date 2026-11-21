@@ -85,8 +85,9 @@ type Line struct {
 	Text      string
 	Heading   int // 1..6 for a heading, 0 otherwise
 	Links     []LinkRef
-	Field     int  // index into Page.Fields when this line shows a field, else -1
-	ListStart bool // the first line of a list
+	Field     int    // index into Page.Fields when this line shows a field, else -1
+	ListStart bool   // the first line of a list
+	Image     string // absolute address of the picture when this line is an image
 }
 
 // Page is a loaded document: its lines, and the source they came from, so a
@@ -217,7 +218,7 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 
 	// Fields, labels and forms come from the same tree the index describes.
 	fields, forms := fields(root, els, p.baseURL)
-	placed, fields := buildLines(tl, fields, els)
+	placed, fields := buildLines(tl, fields, els, p.baseURL)
 	sortFieldsByLine(fields)
 
 	p.root = root

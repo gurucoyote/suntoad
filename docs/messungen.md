@@ -990,6 +990,46 @@ Nebenbei beim Container-Lauf gelernt: das Image laeuft als Benutzer, der /root
 Container unsichtbar, veraPDF meldete "File /data/x.pdf doesn't exist" - obwohl
 die Datei da war. `--user 0:0` im Skript behebt das.
 
+## User-Agent als Flag und :saveImage, 2026-11-21
+
+Zwei kleine Faecher, beide an einem lokalen Server gemessen (kein Netz, keine
+fremde Seite).
+
+User-Agent: `fetch.Session.SetUserAgent(ua)`, `UserAgent()` und das Flag `-ua` in
+cmd/joshua. Drei Faelle, drei Tests in fetch/useragent_test.go:
+
+- gesetzt: der Server liest genau den gesetzten Wert ("Probe-Agent/1.0"),
+- nicht gesetzt: der Standard der Engine geht hinaus und ist nicht leer,
+- leerer Wert (der Nullwert von flag.String): der Standard bleibt.
+
+Zwei Stellen behalten ihren eigenen Wert, wie im Ticket notiert: der
+Wiederholungsversuch nach einer Bot-Ablehnung sendet fallbackUserAgent, und
+Skripte, die navigator.userAgent lesen, sehen den gesetzten Wert - gewollt.
+
+Bild sichern: `:saveImage DATEI` (auch `:si`) auf einer Zeile "[Bild: ...]".
+Drei Teile: die Bildzeile traegt die absolute Adresse (Line.Image, aufgeloest
+gegen die Basis der Seite), die Bytes kommen ueber denselben Lader wie beim
+PDF-/docx-Export (loadImage, also mit Cookies und User-Agent der Sitzung), und
+der Dateiname kommt aus der Adresse, wenn keiner getippt wurde.
+
+Gemessen gegen http://127.0.0.1:8899 (eigene Seite, 20x20-PNG, 87 Bytes):
+
+    :saveImage /tmp/gesichert.png   -> "Bild gespeichert: /tmp/gesichert.png (87 Bytes)"
+    cmp mit der ausgelieferten Datei -> identisch
+    :si /tmp/bilddir/               -> "/tmp/bilddir/bild.png" (Name aus der Adresse)
+    :si auf einer Textzeile          -> "hier ist kein Bild - erst auf eine Zeile
+                                        \"[Bild: ...]\" stellen"
+
+Ein Fehler kam erst in der Messung heraus: ein Verzeichnis als Ziel ergab
+"/tmp/bilddir/.png", weil saveName den Zusatz an den Pfad klebt. Jetzt wird ein
+Verzeichnis erkannt (os.Stat oder abschliessender Schraegstrich) und der
+vorgeschlagene Name darin verwendet.
+
+Grenze: die Bildadresse entsteht beim Bau der Zeilen; aendert die Seite ihr Bild
+per Skript nach dem Layout, steht in der Zeile die Adresse des geladenen Bildes.
+Ein Bild ohne alt-Text bekommt keine Zeile (bewusst) und ist damit auch nicht
+ueber den Cursor zu sichern.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

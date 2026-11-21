@@ -103,6 +103,11 @@ Getaggtes PDF aus einer Datei:
 
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
+Der Browser selbst: `joshua [-ua AGENT] URL` - der User-Agent ist der einzige
+Schalter, den die Seite zu sehen bekommt. Im Betrieb sichert `:saveImage DATEI`
+(auch `:si`) das Bild unter dem Cursor; ohne Dateinamen nimmt es den Namen aus
+der Bildadresse, ein Verzeichnis als Ziel legt es dort ab.
+
 `-ua` behauptet PDF/UA-1 (XMP-Strom mit pdfuaid:part 1) und wird ohne `-tag`
 verweigert. Ob die Behauptung stimmt, sagt nicht das Programm, sondern veraPDF -
 ohne Java, als Container:
