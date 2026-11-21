@@ -1108,6 +1108,37 @@ im Text oder in einem Skript - dafuer sorgt die Pruefung, ob die Stelle zwischen
 Option wie bei den Ueberschriften: ohne --normalize-lang bleibt das PDF bei den
 Werten der Seite.
 
+## Drei pdfkit-Pakete und kein Formular im Schreiber, 2026-11-21
+
+Grundlage der Entscheidung zu joshua-kpo.3. Nicht das README gelesen, sondern
+den Quelltext.
+
+    pdfkit  (Schreiber)  v0.21.0 bei uns, v0.24.0 ist die neueste   -> kein AcroForm
+    reader  (Lesen/Schreiben bestehender Dateien)  v0.9.0 bei uns
+    forms   (Formulare)  v0.6.0, 22.10.2026, 1803 Zeilen ohne Tests
+
+Gemessen:
+
+- forms kann lesen, fuellen, Darstellungen zeichnen und Feldwoerterbuecher
+  bauen (FieldType, Flags, Dict, Check), aber es gibt keine Funktion, die ein
+  Feld in ein pdfkit-Dokument legt. Die Schreibhaelfte zielt auf den Writer von
+  go-pdfkit/reader.
+- pdfkit v0.24.0 kennt kein AcroForm. Die Treffer auf "Form" sind eine
+  Widget-Bridge fuer eine UI-Bibliothek und Form XObjects zum Zeichnen.
+- pdfkit v0.21.0 bietet keinen Haken: im Schreibpfad (document.go ab 333) wird
+  der Katalog fest zusammengesetzt, ohne Erweiterungspunkt; builder, pdfDict,
+  pdfValue und reserve/put/add sind nicht exportiert; die /Annots einer Seite
+  entstehen nur aus Links und Notizen (document.go:300); die Rollenliste in
+  structure.go kennt Annot und Formula, aber kein Form.
+- forms verlangt reader v0.9.0, also genau die Version, die hier im Baum liegt -
+  ein Zwei-Pass waere versionsvertraeglich, serialisiert aber die ganze Datei neu.
+
+Folge: Weg A (eigener Writer) braucht einen kleinen pdfkit-Patch (joshua-54q,
+grob 150 bis 200 Zeilen: Rohobjekte, Katalog-Haken, Annotations-Haken, Rolle
+Form). Weg B (forms als Abhaengigkeit) wuerde den Strukturbaum und den gerade
+gruenen PDF/UA-Stand aufs Spiel setzen und bringt das fehlende Stueck gar nicht
+mit.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden
