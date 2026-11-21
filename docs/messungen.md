@@ -1040,7 +1040,7 @@ Gemessen an testdata/headings.html (beginnt bei h2, springt dann auf h4):
 
     html2pdf -file testdata/headings.html -out /tmp/h2probe.pdf -ua
       -> FAIL, genau eine Regel: clause 7.4.2 testNumber 1
-    html2pdf -file testdata/headings.html -out /tmp/h2fixed.pdf -ua -headings
+    html2pdf -file testdata/headings.html -out /tmp/h2fixed.pdf -ua --normalize-headings
       -> PASS
 
 Dieselbe Datei, ein Schalter Unterschied. Ebenso in scripts/verify-ua.sh: die
@@ -1052,6 +1052,8 @@ h2, steht H2 als erste Ueberschrift im Baum. Die Engine wird dafuer nicht
 angefasst; die Umnummerierung geschieht an der HTML-Quelle vor dem Layout
 (internal/pdfdoc/headings.go).
 
+Das Flag heisst seit dem 21.11.2026 `--normalize-headings` (vorher `-headings`); das flag-Paket von Go nimmt beide Schreibweisen, die Dokumentation nennt die lange.
+
 Wie umnummeriert wird: eine Kette offener Stufen. Eine Ueberschrift, die nicht
 tiefer steht als die vorige, beginnt eine neue Kette und wird h1; sonst ist sie
 eine Stufe tiefer als die naechste kleinere, hoechstens h6. Aus h2,h4 wird
@@ -1060,7 +1062,7 @@ Unberuehrt bleiben Attribute, Gross-/Kleinschreibung, Text und alles in script,
 style, textarea, title und Kommentaren - dafuer gibt es
 TestHeadingsLeaveRawTextAndCommentsAlone.
 
-Echte Seite (Wikipedia-Artikel, /tmp/wiki_rw.html) mit -ua -headings:
+Echte Seite (Wikipedia-Artikel, /tmp/wiki_rw.html) mit -ua --normalize-headings:
 
     7.4.2-1 ist weg.
     Neu und unerwartet: FAIL 7.2-29 - "Value de_DE of the Lang entry is not a
@@ -1070,7 +1072,7 @@ Echte Seite (Wikipedia-Artikel, /tmp/wiki_rw.html) mit -ua -headings:
 
 Grenze: die Datei gliedert nach dem Quelltext; eine Seite, die ihre Ueberschriften
 per Skript setzt, wird vor dem Skriptlauf umnummeriert - dann greift nichts. Und
-der Anspruch bleibt eine Option: ohne -headings ist das PDF ehrlich und faellt bei
+der Anspruch bleibt eine Option: ohne -normalize-headings ist das PDF ehrlich und faellt bei
 echten Seiten durch 7.4.2-1.
 
 ## Prüfwerkzeuge auf diesem Rechner

@@ -35,7 +35,7 @@ if [ "$#" -eq 0 ]; then
 	done
 	# A page that starts at h2 fails PDF/UA-1 (rule 7.4.2-1) unless the
 	# headings are renumbered; that is what the option is for.
-	"$BIN" -file "$ROOT/testdata/headings.html" -out "$WORK/headings.pdf" -ua -headings >&2
+	"$BIN" -file "$ROOT/testdata/headings.html" -out "$WORK/headings.pdf" -ua -normalize-headings >&2
 	set -- "$WORK/probe.pdf" "$WORK/figure.pdf" "$WORK/headings.pdf"
 fi
 

@@ -26,7 +26,7 @@ func run(args []string, stderr *os.File) int {
 	out := fs.String("out", "probe.pdf", "output PDF")
 	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
 	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs -tag (veraPDF has to agree)")
-	headings := fs.Bool("headings", false, "renumber headings so the structure starts at H1 and skips none (PDF/UA 7.4.2-1); off keeps the page's own levels")
+	headings := fs.Bool("normalize-headings", false, "renumber headings so the structure starts at H1 and skips none (PDF/UA 7.4.2-1); off keeps the page's own levels")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

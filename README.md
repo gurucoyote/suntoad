@@ -117,11 +117,11 @@ ohne Java, als Container:
 
 Probe, Figur und testdata/headings.html bestehen. Auf echten Seiten fällt der
 Anspruch an der Überschriftenfolge (Regel 7.4.2-1), solange man sie nicht
-umbenennt - dafür gibt es `-headings`:
+umbenennt - dafür gibt es `--normalize-headings`:
 
-    html2pdf -file seite.html -out seite.pdf -ua -headings
+    html2pdf -file seite.html -out seite.pdf -ua --normalize-headings
 
-Ohne `-headings` bleibt das PDF bei der Gliederung der Seite, so wie sie
+Ohne `--normalize-headings` bleibt das PDF bei der Gliederung der Seite, so wie sie
 geschrieben ist. PDF/UA ist eine Option und nicht der Standard.
 
 Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
