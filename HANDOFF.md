@@ -29,9 +29,14 @@ Repo /root/joshua.
   Namen, Arten und Werte zurück; veraPDF bemängelt nur noch die Schriften im
   /DR (7.21.4.1-1, 7.21.7-1) - das ist Stufe 2, joshua-cfa. Epic joshua-kpo
   geschlossen.
-- Nächster Schritt: joshua-0u7 (PDF aus einer Adresse, damit Seiten mit externen
-  Skripten vollständig ankommen), danach joshua-cfa oder das Renderer-Epic
-  joshua-6ao.
+- 0u7 ist fertig: `-url <adresse>` baut aus einer Adresse, das Layout läuft
+  gegen die echte Adresse, damit Skripte und Bilder über http kommen. Von einer
+  Datei bleibt es, wie es war: dort erreicht die Engine nichts, was sie nachladen
+  müsste. Offen bleibt, dass die hydratisierte App-Seite bei uns dünner ist als
+  der Serverstand (vuejs.org 139 gegen 293 Wörter) - eine Frage an die
+  Engine-Treue, in docs/messungen.md notiert.
+- Nächster Schritt: joshua-cfa (eigene Darstellungen und eingebettete Schriften
+  im /DR, damit Formulare PDF/UA bestehen) oder das Renderer-Epic joshua-6ao.
 
 ## Woher
 
