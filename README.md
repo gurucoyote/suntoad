@@ -115,9 +115,14 @@ ohne Java, als Container:
     podman pull ghcr.io/verapdf/cli:latest
     scripts/verify-ua.sh          # baut Probe und Figur, prüft beide mit ua1
 
-Probe und Figur bestehen; auf echten Seiten bleibt die Überschriftenfolge ein
-offener Punkt (Ticket joshua-aqw), deshalb ist PDF/UA eine Option und nicht
-der Standard.
+Probe, Figur und testdata/headings.html bestehen. Auf echten Seiten fällt der
+Anspruch an der Überschriftenfolge (Regel 7.4.2-1), solange man sie nicht
+umbenennt - dafür gibt es `-headings`:
+
+    html2pdf -file seite.html -out seite.pdf -ua -headings
+
+Ohne `-headings` bleibt das PDF bei der Gliederung der Seite, so wie sie
+geschrieben ist. PDF/UA ist eine Option und nicht der Standard.
 
 Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 

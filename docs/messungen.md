@@ -1030,6 +1030,49 @@ per Skript nach dem Layout, steht in der Zeile die Adresse des geladenen Bildes.
 Ein Bild ohne alt-Text bekommt keine Zeile (bewusst) und ist damit auch nicht
 ueber den Cursor zu sichern.
 
+## Ueberschriftenfolge: Weg b als Option, 2026-11-21
+
+Entscheidung von Martin: umnummerieren ja, aber als Option; ohne sie bleibt das
+PDF bei der Gliederung der Seite. Regel: PDF/UA-1, 7.4.2-1 - "If any heading tags
+are used, H1 shall be the first", keine Stufe darf fehlen.
+
+Gemessen an testdata/headings.html (beginnt bei h2, springt dann auf h4):
+
+    html2pdf -file testdata/headings.html -out /tmp/h2probe.pdf -ua
+      -> FAIL, genau eine Regel: clause 7.4.2 testNumber 1
+    html2pdf -file testdata/headings.html -out /tmp/h2fixed.pdf -ua -headings
+      -> PASS
+
+Dieselbe Datei, ein Schalter Unterschied. Ebenso in scripts/verify-ua.sh: die
+Probe prueft jetzt drei Dokumente (probe, figure, headings), alle PASS.
+
+Wo die Stufe herkommt: /root/3rd/engine/pdfcanvas/tags.go:270 setzt den
+Strukturtyp aus dem Tag selbst - `typ = "H" + n.Tag[1:]`. Beginnt die Seite bei
+h2, steht H2 als erste Ueberschrift im Baum. Die Engine wird dafuer nicht
+angefasst; die Umnummerierung geschieht an der HTML-Quelle vor dem Layout
+(internal/pdfdoc/headings.go).
+
+Wie umnummeriert wird: eine Kette offener Stufen. Eine Ueberschrift, die nicht
+tiefer steht als die vorige, beginnt eine neue Kette und wird h1; sonst ist sie
+eine Stufe tiefer als die naechste kleinere, hoechstens h6. Aus h2,h4 wird
+h1,h2; aus h1,h4,h2 wird h1,h2,h2; Schluss-Tags folgen ihrem oeffnenden Tag.
+Unberuehrt bleiben Attribute, Gross-/Kleinschreibung, Text und alles in script,
+style, textarea, title und Kommentaren - dafuer gibt es
+TestHeadingsLeaveRawTextAndCommentsAlone.
+
+Echte Seite (Wikipedia-Artikel, /tmp/wiki_rw.html) mit -ua -headings:
+
+    7.4.2-1 ist weg.
+    Neu und unerwartet: FAIL 7.2-29 - "Value de_DE of the Lang entry is not a
+    Language-Tag", am /Lang eines Sect. Die Seite selbst traegt genau ein
+    lang="de_DE" (Unterstrich); die Engine reicht es in den Strukturbaum weiter,
+    und RFC 3066 kennt nur den Bindestrich. Ticket joshua-ni8.
+
+Grenze: die Datei gliedert nach dem Quelltext; eine Seite, die ihre Ueberschriften
+per Skript setzt, wird vor dem Skriptlauf umnummeriert - dann greift nichts. Und
+der Anspruch bleibt eine Option: ohne -headings ist das PDF ehrlich und faellt bei
+echten Seiten durch 7.4.2-1.
+
 ## Prüfwerkzeuge auf diesem Rechner
 
 - pdftotext, pdffonts, qpdf: vorhanden

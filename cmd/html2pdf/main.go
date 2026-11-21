@@ -26,13 +26,15 @@ func run(args []string, stderr *os.File) int {
 	out := fs.String("out", "probe.pdf", "output PDF")
 	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
 	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs -tag (veraPDF has to agree)")
+	headings := fs.Bool("headings", false, "renumber headings so the structure starts at H1 and skips none (PDF/UA 7.4.2-1); off keeps the page's own levels")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	p, elapsed, err := pdfdoc.BuildWith(*file, *out, pdfdoc.Options{
-		Tagged: *tagged,
-		PDFUA:  *ua,
-		Chrome: pdfdoc.Chrome{Header: !*bare, Footer: !*bare},
+		Tagged:            *tagged,
+		PDFUA:             *ua,
+		NormalizeHeadings: *headings,
+		Chrome:            pdfdoc.Chrome{Header: !*bare, Footer: !*bare},
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "html2pdf:", err)
@@ -42,6 +44,9 @@ func run(args []string, stderr *os.File) int {
 		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, *tagged)
 	if *ua {
 		fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
+	}
+	if *headings && *tagged {
+		fmt.Fprintln(stderr, "renumbered the headings: the structure starts at H1, the page keeps its text and its size")
 	}
 	return 0
 }

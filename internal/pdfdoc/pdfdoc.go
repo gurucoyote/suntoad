@@ -36,6 +36,12 @@ type Options struct {
 	// needs Tagged, Title and Lang to be anything but a lie. Without Tagged it
 	// is refused rather than written.
 	PDFUA bool
+	// NormalizeHeadings renumbers the page's headings so the structure starts
+	// at H1 and never skips a level, which PDF/UA-1 requires (rule 7.4.2-1).
+	// Off by default: the PDF follows the page, and the page's own outline is
+	// what the author wrote. On, it is the outline a reader can follow. Only
+	// the structure changes; the visible page does not.
+	NormalizeHeadings bool
 }
 
 // Build lays out srcFile at A4 and writes the PDF to outFile. The document is
@@ -69,6 +75,10 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+
+	if opts.NormalizeHeadings {
+		src = []byte(normalizeHeadingLevels(string(src)))
+	}
 
 	start := time.Now()
 	e := engine.New()
