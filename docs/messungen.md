@@ -1108,6 +1108,46 @@ im Text oder in einem Skript - dafuer sorgt die Pruefung, ob die Stelle zwischen
 Option wie bei den Ueberschriften: ohne --normalize-lang bleibt das PDF bei den
 Werten der Seite.
 
+## AcroForm, Stufe 1 (joshua-kpo.4), 2026-11-21
+
+Ein HTML-Formular wird zu einem ausfuellbaren PDF: /AcroForm im Katalog mit
+/Fields (Verweise, keine Kopien), /DA, /DR (Helvetica, ZapfDingbats) und
+/NeedAppearances true; je Feld ein Objekt, das Feld UND Widget ist, mit /T, /FT,
+/Ff, /V, /TU (das Label) und /Rect; ein Kaestchen bringt seine beiden
+Darstellungen (/Off, /Yes) selbst mit, weil ein Kaestchen ohne Darstellung nicht
+zu sehen ist. Submit-, Reset- und Dateifelder werden nicht geschrieben: ein
+Ausdruck schickt kein Formular ab.
+
+Gemessen an testdata/form.html:
+
+    /tmp/h2pdf -file testdata/form.html -out /tmp/pd/form_acro.pdf
+    # controls=8 fields=6 (die zwei Submit-Knoepfe sind Steuerelemente, keine Felder)
+
+- `qpdf --check`: keine Syntax- oder Stromfehler.
+- Text unveraendert: 28 Woerter mit und ohne Formularfelder.
+- Rueckgelesen mit go-pdfkit/forms (Pruefwerkzeug ausserhalb des Repos):
+  q/text/"Terminalemulator", benutzer/text/"martin", passwort/text/"",
+  merken/checkbox/"Yes", sprache/combo/"Deutsch", notiz/text/"Zeile eins
+  Zeile zwei".
+- veraPDF, ua1: **zwei** Regeln offen, beide Schrift: 7.21.4.1-1 (Schriften
+  muessen eingebettet sein) und 7.21.7-1 (ToUnicode fehlt), weil /DR die
+  Standardschriften Helvetica und ZapfDingbats nennt. Ohne `-ua` kommt 7.1-8
+  (Metadaten) dazu - das ist die bekannte Optionsregel. Struktur, Tagging und
+  Feldbeschreibung bestehen: 7.18.1-3 (/TU oder /Alt) und 7.18.4-1 (Widget im
+  Form-Tag) waren vorher rot und sind es nicht mehr.
+
+Drei Dinge am pdfkit-Patch waren dafuer noetig (Patch jetzt 384 Zeilen):
+
+- `TagRawAnnotation(elem, obj)`: haengt eine selbstgebaute Annotation als
+  /OBJR-Kind an ein Strukturelement.
+- /StructParent und ParentTree: veraPDF findet das Form-Element eines Widgets
+  ueber den Parent-Tree-Schluessel, nicht durch Suchen im Baum. Die Schluessel
+  der Rohannotationen kommen in dieselbe Liste wie die der Links; ohne das
+  bleibt 7.18.4-1 rot, obwohl der Baum stimmt ("nested within null tag").
+- `AddRawAnnotation` gibt jetzt einen Verweis zurueck: /Fields muss auf dieselben
+  Objekte zeigen wie /Annots. Vorher standen die Feldwoerterbuecher inline in
+  /Fields (doppelt geschrieben, 12 statt 6 /StructParent im PDF).
+
 ## Felder im Layout (joshua-kpo.2), 2026-11-21
 
 Die Textschicht kennt Formularfelder jetzt selbst: `textlayer.Field` (Art, Name,

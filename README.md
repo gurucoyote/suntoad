@@ -103,6 +103,12 @@ Getaggtes PDF aus einer Datei:
 
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
+Formulare: eine Seite mit Eingabefeldern ergibt ein ausfüllbares PDF - die
+Felder stehen als /AcroForm im Dokument, mit Namen, Label, Wert und der
+Darstellung, die der Betrachter selbst zeichnet (`/NeedAppearances`). Die CLI
+meldet `controls=` (Felder auf der Seite) und `fields=` (davon im PDF
+geschrieben; Submit-Knöpfe zählen nicht mit).
+
 Bauen: `go build ./...` setzt voraus, dass der pdfkit-Patch sitzt (joshua-54q,
 docs/design/pdf-forms.md). Nach einem frischen Modul-Cache einmal laufen lassen:
 

@@ -8,6 +8,7 @@ package pdfdoc
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -20,16 +21,47 @@ func TestFormProbeCountsItsFields(t *testing.T) {
 		t.Fatalf("build: %v", err)
 	}
 	// Eight controls: two text fields, a password, a checkbox, a select, a
-	// textarea and two submit buttons. The hidden input is not a field.
-	if stats.Fields != 8 {
-		t.Errorf("Stats.Fields = %d, want 8", stats.Fields)
+	// textarea and two submit buttons. The hidden input is not a control, and
+	// the two submit buttons are controls but no fields - printing a page does
+	// not post a form.
+	if stats.Controls != 8 {
+		t.Errorf("Stats.Controls = %d, want 8", stats.Controls)
+	}
+	if stats.Fields != 6 {
+		t.Errorf("Stats.Fields = %d, want 6", stats.Fields)
 	}
 	pdf, err := os.ReadFile(out)
 	if err != nil {
 		t.Fatalf("read pdf: %v", err)
 	}
-	if strings.Contains(string(pdf), "/AcroForm") {
-		t.Error("the document carries an /AcroForm; the writer is joshua-kpo.4")
+	text := string(pdf)
+	for _, want := range []string{
+		"/AcroForm",
+		"/NeedAppearances true",
+		"/DA (/Helv 0 Tf 0 g)", // the viewer draws the value in Helvetica
+		"/TU (Suchbegriff)",    // the label a reader announces (7.18.1-3)
+		"/Subtype /Widget",
+		"/FT /Tx", // two text fields and a password
+		"/FT /Btn",
+		"/FT /Ch",
+		"/AS /Yes", // the checked box says which state it is in
+		"/ZapfDingbats",
+		"/ParentTree", // the widget's /StructParent has to resolve
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the PDF carries no %q", want)
+		}
+	}
+	// One widget per field, and each of them a kid of a Form element with an
+	// object reference (PDF/UA 7.18.4-1) that the parent tree can resolve.
+	for _, want := range []string{"/S /Form", "/Type /OBJR"} {
+		if got := strings.Count(text, want); got != 6 {
+			t.Errorf("%d x %q, want 6 (one per field)", got, want)
+		}
+	}
+	// "/StructParents" is the page's key and must not be counted in.
+	if got := len(regexp.MustCompile(`/StructParent \d`).FindAllString(text, -1)); got != 6 {
+		t.Errorf("%d widgets carry a /StructParent, want 6", got)
 	}
 }
 

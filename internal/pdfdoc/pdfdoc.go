@@ -22,7 +22,13 @@ import (
 )
 
 // Stats counts what PaintVector drew.
-type Stats struct{ Glyphs, Vectors, Images, Rasterized, Links, Fields int }
+type Stats struct {
+	Glyphs, Vectors, Images, Rasterized, Links int
+	// Controls are the form controls the page carries, Fields the ones that
+	// reached the PDF as an /AcroForm field (a submit button is a control but
+	// no field).
+	Controls, Fields int
+}
 
 // Options are what a caller decides about the document.
 type Options struct {
@@ -135,7 +141,7 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	// never inside one. One page is always painted, even an empty one.
 	text := textlayer.Record(lay)
 	text.Fields = fields
-	stats.Fields = len(text.Fields)
+	stats.Controls = len(fields)
 	usable := float64(viewport.Dy())
 	var chrome *opentype.Font
 	pad := 0.0
@@ -190,6 +196,7 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	// Links after the pages: an annotation belongs to a page, and the Link
 	// element it hangs under is the one that page's canvas made.
 	stats.Links = addLinkAnnotations(pages, text.Links, pageH, scale)
+	stats.Fields = addAcroForm(doc, pages, fields, pageH, scale, opts.Tagged)
 	elapsed := time.Since(start)
 
 	f, err := os.Create(outFile)

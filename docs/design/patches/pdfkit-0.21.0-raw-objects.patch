@@ -1,6 +1,6 @@
---- pkclean/document.go
-+++ pkfix/document.go
-@@ -90,6 +90,13 @@
+--- pkclean2/document.go
++++ pkfix2/document.go
+@@ -90,6 +90,16 @@
  	forms   []*Form            // creation order; index drives the /Fm<i> name
  	outline []outlineItem      // document outline (bookmarks), in document order
  
@@ -10,11 +10,14 @@
 +	// rawObjs are objects a caller registered to reference from elsewhere -
 +	// a stream must be one (raw.go: AddRawObject).
 +	rawObjs []*RawObject
++	// rawAnnotTags remembers which element tags which raw annotation, for the
++	// parent tree (raw.go: TagRawAnnotation).
++	rawAnnotTags map[*RawObject]*StructElem
 +
  	// imgCache maps an image's content address (see imageKey) to the XObject
  	// already registered for it, so a bitmap drawn many times is embedded
  	// once. It is consulted, never iterated: the emitted order and the /Im<i>
-@@ -248,6 +255,13 @@
+@@ -248,6 +258,13 @@
  	for i := range d.pages {
  		pageRefs[i] = bd.reserve()
  	}
@@ -28,25 +31,56 @@
  
  	// All drawing has already happened, so glyph and image usage is final:
  	// embed the fonts and images first, then reference them from the pages.
-@@ -299,6 +313,17 @@
+@@ -287,10 +304,16 @@
+ 		var keys []int
+ 		key := func(int) int { return -1 }
+ 		if sw != nil {
+-			keys = make([]int, len(p.links)+len(p.notes))
++			// Links, notes and the raw annotations: every annotation that is a
++			// kid of a structure element needs a parent-tree key, and the key
++			// has to be its position in /Annots (raw.go: TagRawAnnotation).
++			keys = make([]int, len(p.links)+len(p.notes)+len(p.rawAnnots))
+ 			for j := range keys {
+ 				keys[j] = -1
+-				if j >= len(p.links) || p.links[j].elem != nil {
++				if j >= len(p.links) && j < len(p.links)+len(p.notes) {
++					continue // a note's key is asked for by buildTextAnnots
++				}
++				if j >= len(p.links)+len(p.notes) || p.links[j].elem != nil {
+ 					keys[j] = nextKey
+ 					nextKey++
+ 				}
+@@ -299,6 +322,29 @@
  		}
  		annots := append(d.buildLinkAnnots(bd, p.links, key),
  			d.buildTextAnnots(bd, p.notes, func(j int) int { return key(len(p.links) + j) })...)
 +		// Annotations a caller built itself: a widget, a stamp. /P is filled
 +		// in here rather than asked for, because only the writer knows the
 +		// page's object number.
-+		for _, raw := range p.rawAnnots {
++		rawAnnotRefs := p.rawAnnotRefs
++		for j, raw := range p.rawAnnots {
 +			if dict, ok := raw.v.(*pdfDict); ok {
 +				if !dict.has("P") {
 +					dict.set("P", pageRefs[i])
 +				}
++				// The widget's parent-tree key: a reader finds the Form
++				// element of an annotation through it, not by searching the
++				// tree (PDF/UA 7.18.4-1).
++				if sw != nil && len(keys) > len(p.links)+len(p.notes)+j && keys[len(p.links)+len(p.notes)+j] >= 0 && !dict.has("StructParent") {
++					dict.set("StructParent", pdfInt(keys[len(p.links)+len(p.notes)+j]))
++				}
 +			}
-+			annots = append(annots, bd.add(rebuild(raw.v, rawRefs)))
++			// The object is written with the other registered raw objects; here
++			// it is only referenced, so an /AcroForm can name the same field.
++			ref := rawAnnotRefs[j]
++			if ref.ix >= 0 && ref.ix < len(rawRefs) {
++				annots = append(annots, rawRefs[ref.ix])
++			}
 +		}
  		if len(annots) > 0 {
  			node.set("Annots", annots)
  			if sw != nil {
-@@ -362,6 +387,13 @@
+@@ -362,6 +408,13 @@
  		// left uncompressed, as XMP readers that scan files for packets
  		// expect
  		catDict.set("Metadata", bd.add(&pdfStream{dict: md, data: d.xmpMetadata()}))
@@ -60,8 +94,8 @@
  	}
  	bd.put(catalog, catDict)
  
---- pkclean/objects.go
-+++ pkfix/objects.go
+--- pkclean2/objects.go
++++ pkfix2/objects.go
 @@ -185,6 +185,16 @@
  	vals []pdfValue
  }
@@ -79,7 +113,7 @@
  // newDict returns an empty dictionary ready for set.
  func newDict() *pdfDict { return &pdfDict{} }
  
-@@ -237,4 +247,187 @@
+@@ -237,4 +247,222 @@
  func (r objRef) encodePDF(b *bytes.Buffer) {
  	b.WriteString(strconv.Itoa(int(r)))
  	b.WriteString(" 0 R")
@@ -259,17 +293,52 @@
 +	d.catalogExtra = append(d.catalogExtra, catalogEntry{name: key, obj: obj})
 +}
 +
++// TagRawAnnotation ties an annotation a caller built itself to a structure
++// element: the element gets an /OBJR kid pointing at it, which is how PDF/UA
++// (7.18.4-1) asks a form field's widget to sit inside a Form element. obj is
++// the same object the page was given.
++func (p *Page) TagRawAnnotation(e *StructElem, obj *RawObject) bool {
++	if e == nil || obj == nil || e.doc != p.doc || p.form != nil {
++		return false
++	}
++	for j, raw := range p.rawAnnots {
++		if raw != obj {
++			continue
++		}
++		// The page's /Annots is links, then notes, then the raw ones: the index
++		// must be the position in that array, because the structure writer
++		// numbers annotations by it.
++		e.kids = append(e.kids, structKid{page: p.index, annot: len(p.links) + len(p.notes) + j})
++		// The structure writer needs the element back when it builds the parent
++		// tree, and a kid only carries page and index.
++		if p.doc.rawAnnotTags == nil {
++			p.doc.rawAnnotTags = map[*RawObject]*StructElem{}
++		}
++		p.doc.rawAnnotTags[obj] = e
++		return true
++	}
++	return false
++}
++
 +// AddRawAnnotation adds an annotation the caller built itself - a form's
 +// widget, a stamp - to the page's /Annots, written as an indirect object. The
 +// writer fills in /P (the page), which only it can know.
-+func (p *Page) AddRawAnnotation(obj *RawObject) {
-+	if obj != nil {
-+		p.rawAnnots = append(p.rawAnnots, obj)
++//
++// The reference it answers is how the same object is named from elsewhere, an
++// /AcroForm's /Fields above all: the field and the widget are one object, and
++// writing it twice would make /Fields and /Annots talk about different things.
++func (p *Page) AddRawAnnotation(obj *RawObject) RawRef {
++	if obj == nil {
++		return RawRef{ix: -1}
 +	}
++	p.rawAnnots = append(p.rawAnnots, obj)
++	ref := p.doc.AddRawObject(obj)
++	p.rawAnnotRefs = append(p.rawAnnotRefs, ref)
++	return ref
  }
---- pkclean/page.go
-+++ pkfix/page.go
-@@ -14,10 +14,13 @@
+--- pkclean2/page.go
++++ pkfix2/page.go
+@@ -14,10 +14,15 @@
  // methods are called; the operators mirror PDF's imaging model. The default
  // user space has its origin at the lower-left corner with y increasing upward.
  type Page struct {
@@ -281,14 +350,16 @@
 +	// rawAnnots are annotations a caller built itself (raw.go:
 +	// AddRawAnnotation), written after the writer's own.
 +	rawAnnots []*RawObject
++	// rawAnnotRefs are the object numbers for them, in the same order.
++	rawAnnotRefs []RawRef
 +	width     float64
 +	height    float64
 +	buf       bytes.Buffer
  	// marked counts the marked-content spans open (markedcontent.go); the
  	// page closes them when it is finished.
  	marked int
---- pkclean/structure.go
-+++ pkfix/structure.go
+--- pkclean2/structure.go
++++ pkfix2/structure.go
 @@ -53,6 +53,7 @@
  	StructSpan       = "Span"
  	StructLink       = "Link"
@@ -297,3 +368,17 @@
  	StructFigure     = "Figure"
  	StructFormula    = "Formula"
  	StructCode       = "Code"
+@@ -383,7 +384,12 @@
+ 	d.structRoot.kids = append([]structKid(nil), saved...)
+ 	elemOf := make([][]*StructElem, len(d.pages))
+ 	for pi, p := range d.pages {
+-		elemOf[pi] = make([]*StructElem, len(p.links)+len(p.notes))
++		elemOf[pi] = make([]*StructElem, len(p.links)+len(p.notes)+len(p.rawAnnots))
++		for j, raw := range p.rawAnnots {
++			if e, ok := d.rawAnnotTags[raw]; ok {
++				elemOf[pi][len(p.links)+len(p.notes)+j] = e
++			}
++		}
+ 		for i, l := range p.links {
+ 			elemOf[pi][i] = l.elem
+ 		}

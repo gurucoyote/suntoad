@@ -78,7 +78,12 @@ ist: Annotation plus OBJR am Element.
    von der gedruckten ab, kann ein Widget-Rechteck daneben sitzen - das ist beim
    Writer zu lösen.
 3. Entscheidung über den Writer (joshua-kpo.3), parallel möglich.
-4. Writer (joshua-kpo.4), hängt an .2 und .3.
+4. Writer (joshua-kpo.4), hängt an .2 und .3. **Stufe 1 erledigt 2026-11-21**:
+   /AcroForm, Feld und Widget in einem Objekt, /TU, Form-Tag mit /OBJR,
+   /StructParent und ParentTree, /NeedAppearances. Kästchen bringen ihre beiden
+   Darstellungen mit. Submit- und Dateifelder werden nicht geschrieben. Offen
+   und in joshua-cfa: eigene Darstellungen für Textfelder und eingebettete
+   Schriften im /DR (veraPDF 7.21.4.1-1, 7.21.7-1).
 
 ## Grenzen, die jetzt schon klar sind
 
