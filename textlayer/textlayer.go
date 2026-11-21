@@ -69,6 +69,11 @@ type Doc struct {
 	Lines  []Line
 	Blocks []Block
 	Links  []Link
+	// Fields are the form controls on the page, in document order. Record
+	// cannot fill them - it sees paint marks, and the engine paints controls
+	// as artifacts - so whoever holds the live element index sets them
+	// (fields.go: Fields).
+	Fields []Field
 	// Height is the content height the engine reports, device px.
 	Height float64
 }

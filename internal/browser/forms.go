@@ -20,6 +20,8 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 	"github.com/go-webengine/engine/layout"
+
+	"joshua/textlayer"
 )
 
 // Field is one control the visitor can reach.
@@ -72,73 +74,24 @@ func fields(root *dom.Node, els map[*dom.Node]layout.Rect, base string) ([]Field
 		forms = append(forms, Form{Action: action, Method: method, Values: formValues(n)})
 	})
 
-	labels := labelTexts(root)
-
-	// Controls, in document order, so the display keeps the page's order.
 	var fields []Field
-	walk(root, func(n *dom.Node) {
-		if _, ok := els[n]; !ok {
-			return // not laid out: not reachable
+	for _, tf := range textlayer.Fields(root, els) {
+		f := Field{
+			Name:  tf.Name,
+			Type:  tf.Kind,
+			Label: tf.Label,
+			Value: tf.Value,
+			Form:  -1,
+			node:  tf.Node,
+			send:  sendOf(tf.Node),
 		}
-		typ := ""
-		switch n.Tag {
-		case "input":
-			typ = strings.ToLower(n.Attr["type"])
-			if typ == "" {
-				typ = "text"
-			}
-			if typ == "hidden" {
-				return
-			}
-		case "select":
-			typ = "select"
-		case "textarea":
-			typ = "textarea"
-		case "button":
-			typ = strings.ToLower(n.Attr["type"])
-			if typ == "" || typ == "submit" {
-				typ = "submit"
-			} else {
-				typ = "button"
-			}
-		default:
-			return
-		}
-		f := Field{Name: n.Attr["name"], Type: typ, Value: valueOf(n), Form: -1, node: n, send: sendOf(n)}
-		if f.Name == "" {
-			f.Name = n.Attr["id"]
-		}
-		if id := n.Attr["id"]; id != "" {
-			f.Label = labels[id]
-		}
-		if f.Label == "" {
-			// A control inside its label, or a button with its own text.
-			f.Label = ownLabel(n)
-		}
-		if f.Label == "" {
-			// A control still has to be nameable even when it carries no
-			// label element: aria-label, then the placeholder the visitor
-			// reads on screen, then what kind of control it is.
-			if a := n.Attr["aria-label"]; a != "" {
-				f.Label = a
-			}
-		}
-		if f.Label == "" {
-			f.Label = n.Attr["placeholder"]
-		}
-		if f.Label == "" {
-			f.Label = f.Name
-		}
-		if f.Label == "" {
-			f.Label = typeName(f.Type)
-		}
-		if fm := enclosingForm(n); fm != nil {
+		if fm := enclosingForm(tf.Node); fm != nil {
 			if i, ok := formIndex[fm]; ok {
 				f.Form = i
 			}
 		}
 		fields = append(fields, f)
-	})
+	}
 	return fields, forms
 }
 
@@ -181,48 +134,6 @@ func formValues(form *dom.Node) url.Values {
 		}
 	})
 	return vals
-}
-
-// valueOf is what the visitor sees in the control: a select shows its chosen
-// option, a textarea its text, a checkbox its state.
-func valueOf(n *dom.Node) string {
-	switch n.Tag {
-	case "select":
-		return selectedOption(n)
-	case "textarea":
-		return textOf(n)
-	case "input":
-		if n.Attr["type"] == "checkbox" || n.Attr["type"] == "radio" {
-			if _, ok := n.Attr["checked"]; ok {
-				return "an"
-			}
-			return "aus"
-		}
-		if n.Attr["type"] == "password" {
-			return strings.Repeat("*", len([]rune(n.Attr["value"])))
-		}
-		return n.Attr["value"]
-	case "button":
-		return textOf(n)
-	}
-	return ""
-}
-
-// selectedOption is the text of the chosen option: what the visitor reads.
-func selectedOption(sel *dom.Node) string {
-	first := ""
-	for _, c := range sel.Children {
-		if c.Tag != "option" {
-			continue
-		}
-		if first == "" {
-			first = textOf(c)
-		}
-		if _, ok := c.Attr["selected"]; ok {
-			return textOf(c)
-		}
-	}
-	return first
 }
 
 // sendOf is the value the form would send for this control: an option's
@@ -275,75 +186,26 @@ func textOf(n *dom.Node) string {
 	return strings.TrimSpace(b.String())
 }
 
-// labelTexts maps a control's id to the text of its label.
-func labelTexts(root *dom.Node) map[string]string {
-	out := map[string]string{}
-	walk(root, func(n *dom.Node) {
-		if n.Tag != "label" {
-			return
-		}
-		if id := n.Attr["for"]; id != "" {
-			if t := textOf(n); t != "" {
-				out[id] = t
-			}
-		}
-	})
-	return out
+// sortFieldsByLine keeps the fields in reading order for the tab key.
+func sortFieldsByLine(fields []Field) {
+	sort.SliceStable(fields, func(i, j int) bool { return fields[i].Line < fields[j].Line })
 }
 
-// typeName is what a control is called when the page gives it no name at
-// all: a bare input on a Vue app has neither label nor name, and "Textfeld"
-// is more use to a screen reader than an empty bracket.
-func typeName(typ string) string {
-	switch typ {
-	case "text", "search", "email", "tel", "url", "number", "date":
-		return "Textfeld"
-	case "password":
-		return "Passwort"
-	case "checkbox":
-		return "Kästchen"
-	case "radio":
-		return "Auswahlknopf"
-	case "select":
-		return "Auswahl"
-	case "textarea":
-		return "Mehrzeiliges Textfeld"
-	case "submit", "button":
-		return "Knopf"
-	case "file":
-		return "Dateiauswahl"
-	}
-	return "Feld"
-}
-
-// ownLabel is the label a control carries itself: a button's own text, or the
-// text around it inside its label element.
-func ownLabel(n *dom.Node) string {
-	if n.Tag == "button" {
-		if t := textOf(n); t != "" {
-			return t
+// selectedOption is the text of the chosen option: what the visitor reads.
+func selectedOption(sel *dom.Node) string {
+	first := ""
+	for _, c := range sel.Children {
+		if c.Tag != "option" {
+			continue
 		}
-		return n.Attr["aria-label"]
-	}
-	if n.Tag == "input" {
-		if t := n.Attr["value"]; t != "" {
-			return t
+		if first == "" {
+			first = textOf(c)
 		}
-		return n.Attr["aria-label"]
-	}
-	for p := n.Parent; p != nil; p = p.Parent {
-		if p.Tag == "label" {
-			t := textOf(p)
-			if v := textOf(n); v != "" && t != "" {
-				t = strings.Replace(t, v, "", 1)
-			}
-			return strings.TrimSpace(t)
-		}
-		if p.Tag == "body" {
-			break
+		if _, ok := c.Attr["selected"]; ok {
+			return textOf(c)
 		}
 	}
-	return ""
+	return first
 }
 
 func enclosingForm(n *dom.Node) *dom.Node {
@@ -378,9 +240,4 @@ func resolve(base, ref string) string {
 		return ref
 	}
 	return u.ResolveReference(r).String()
-}
-
-// sortFieldsByLine keeps the fields in reading order for the tab key.
-func sortFieldsByLine(fields []Field) {
-	sort.SliceStable(fields, func(i, j int) bool { return fields[i].Line < fields[j].Line })
 }

@@ -42,8 +42,8 @@ func run(args []string, stderr *os.File) int {
 		fmt.Fprintln(stderr, "html2pdf:", err)
 		return 1
 	}
-	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d links=%d tagged=%v\n",
-		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, *tagged)
+	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d links=%d fields=%d tagged=%v\n",
+		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, p.Fields, *tagged)
 	if *ua {
 		fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
 	}

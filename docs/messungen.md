@@ -1108,6 +1108,44 @@ im Text oder in einem Skript - dafuer sorgt die Pruefung, ob die Stelle zwischen
 Option wie bei den Ueberschriften: ohne --normalize-lang bleibt das PDF bei den
 Werten der Seite.
 
+## Felder im Layout (joshua-kpo.2), 2026-11-21
+
+Die Textschicht kennt Formularfelder jetzt selbst: `textlayer.Field` (Art, Name,
+Label, Wert, Optionen, Zustand, Rechteck) und `textlayer.Fields(root, els)`. Die
+Rechtecke kommen aus dem Index des Live-Dokuments, weil der Paint-Strom auf einem
+Feld keinen Mark trägt. Der Browser benutzt dieselbe Sammlung
+(`internal/browser/forms.go` ist darauf umgestellt, seine Formular- und
+Absendeteile bleiben dort) - eine Definition, zwei Abnehmer.
+
+Gemessen mit zwei Binaries, vorher aus `HEAD`, nachher aus dem Arbeitsbaum:
+
+    /tmp/jh2pdf-before -file testdata/probe.html    -out b_probe.pdf
+    /tmp/jh2pdf-after  -file testdata/form.html     -out a_form.pdf
+
+- probe, figure, headings, lang: **Bytes identisch** vorher/nachher, also hat
+  eine Seite ohne Steuerelement den alten Weg behalten.
+- form.html: `fields=8`, 60,3 ms vorher, 70,8 ms nachher (der Live-Lauf kostet
+  rund 10 ms). Das PDF ist byte-identisch, weil der Writer noch nichts von den
+  Feldern schreibt - das ist joshua-kpo.4.
+- Feldliste auf der Probe in Lesereihenfolge: q/Suchbegriff (text,
+  "Terminalemulator"), Suchen (submit), benutzer/Benutzer (text, "martin"),
+  passwort/Passwort (password), merken/Angemeldet bleiben (checkbox, an),
+  sprache/Sprache (select, "Deutsch"), notiz/Notiz (textarea, zwei Zeilen),
+  Anmelden (submit). Der hidden input fehlt, wie er soll.
+
+Der Live-Lauf wird nur genommen, wenn die Seite ein Steuerelement ODER ein
+Skript hat (`needsLiveRun`). Das Skript gehört dazu, weil eine Seite ihre Felder
+erst per Skript baut - gemessen an einer lokalen Probe, die per
+createElement ein E-Mail-Feld und eine Checkbox anhängt:
+
+    ohne Live-Lauf (nur Steuerelemente als Auslöser): fields=0, Text ohne "E-Mail"
+    mit Skript als Auslöser:                         fields=2, Text mit "E-Mail"
+
+Das ist eine Verhaltensänderung für Skript-Seiten: bis heute hat html2pdf deren
+Skripte nicht ausgeführt und eine fast leere Seite geschrieben (15 Glyphen,
+nur Titel und Überschrift). Nebenbefund, nicht repariert: mit `DisableJS=true`
+läuft beim Layout kein zweiter Skriptdurchgang, wie es sein soll.
+
 ## Drei pdfkit-Pakete und kein Formular im Schreiber, 2026-11-21
 
 Grundlage der Entscheidung zu joshua-kpo.3. Nicht das README gelesen, sondern

@@ -15,13 +15,15 @@ import (
 	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 	"github.com/go-webengine/engine"
+	"github.com/go-webengine/engine/dom"
+	"github.com/go-webengine/engine/layout"
 	"github.com/go-webengine/engine/pdfcanvas"
 
 	"joshua/textlayer"
 )
 
 // Stats counts what PaintVector drew.
-type Stats struct{ Glyphs, Vectors, Images, Rasterized, Links int }
+type Stats struct{ Glyphs, Vectors, Images, Rasterized, Links, Fields int }
 
 // Options are what a caller decides about the document.
 type Options struct {
@@ -91,9 +93,38 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	start := time.Now()
 	e := engine.New()
 	e.FileRoot = dir
-	lay, err := e.LayoutHTML(ctx, string(src), "file://"+dir+"/", viewport)
+	base := "file://" + dir + "/"
+	root, err := dom.Parse(string(src))
 	if err != nil {
-		return stats, 0, fmt.Errorf("layout: %w", err)
+		return stats, 0, fmt.Errorf("parse: %w", err)
+	}
+	docE := &engine.Document{URL: base, Title: dom.Title(root), Root: root, HTML: string(src)}
+
+	// A page with controls needs their rectangles, and the only public way from
+	// the engine to a rectangle is the live document's element index: the paint
+	// stream carries no mark on a control (docs/messungen.md, 2026-11-19). So
+	// one live run for the index, then the layout on the same tree with the
+	// scripts off - two separate trees would measure one geometry and draw
+	// another (the browser learned this the hard way, internal/browser/page.go).
+	// A page without controls keeps the plain path, which runs no script.
+	var els map[*dom.Node]layout.Rect
+	noScript := false
+	if needsLiveRun(root) {
+		live, lerr := e.OpenDocument(ctx, docE, viewport)
+		if lerr != nil {
+			return stats, 0, fmt.Errorf("open: %w", lerr)
+		}
+		els = live.Elements()
+		live.Close()
+		// The scripts have had their run; the layout must not add a second
+		// one. A page without controls keeps the old path untouched, scripts
+		// and all - that is what :savePdf always did.
+		e.DisableJS = true
+		noScript = true
+	}
+	lay := e.LayoutDocument(ctx, docE, viewport)
+	if noScript {
+		e.DisableJS = false
 	}
 
 	// The engine's own layout does not hand out the title or the document
@@ -119,6 +150,8 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	// The text layer says where the pages break: its cuts fall between lines,
 	// never inside one. One page is always painted, even an empty one.
 	text := textlayer.Record(lay)
+	text.Fields = textlayer.Fields(root, els)
+	stats.Fields = len(text.Fields)
 	usable := float64(viewport.Dy())
 	var chrome *opentype.Font
 	pad := 0.0
@@ -184,4 +217,26 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 		return stats, elapsed, fmt.Errorf("write: %w", err)
 	}
 	return stats, elapsed, nil
+}
+
+// needsLiveRun reports whether the page needs the live document at all: a
+// control to measure, or a script that may itself create one.
+func needsLiveRun(root *dom.Node) bool {
+	found := false
+	var walk func(*dom.Node)
+	walk = func(n *dom.Node) {
+		if found || n == nil {
+			return
+		}
+		switch n.Tag {
+		case "input", "select", "textarea", "button", "script":
+			found = true
+			return
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
 }

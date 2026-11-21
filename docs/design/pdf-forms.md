@@ -68,7 +68,11 @@ ist: Annotation plus OBJR am Element.
 ## Reihenfolge
 
 1. Messung (joshua-kpo.1): was der Paint-Strom an Feldinformationen hergibt.
-2. Feldbeschreibung in textlayer (joshua-kpo.2), hängt an .1.
+2. Feldbeschreibung in textlayer (joshua-kpo.2), hängt an .1. **Erledigt
+   2026-11-21**: `textlayer.Field`/`Fields` mit Art, Name, Label, Wert,
+   Optionen, Zustand und Rechteck; der Browser nutzt dieselbe Sammlung. Der
+   Live-Lauf im PDF-Bau ist neu und nur für Seiten mit Steuerelement oder
+   Skript - er war für Skript-Seiten bisher gar nicht da (docs/messungen.md).
 3. Entscheidung über den Writer (joshua-kpo.3), parallel möglich.
 4. Writer (joshua-kpo.4), hängt an .2 und .3.
 
