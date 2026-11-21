@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"joshua/internal/pdfdoc"
 )
@@ -23,6 +24,7 @@ func run(args []string, stderr *os.File) int {
 	bare := fs.Bool("bare", false, "no running title, no page number")
 	fs.SetOutput(stderr)
 	file := fs.String("file", "testdata/probe.html", "local HTML file")
+	addr := fs.String("url", "", "address to fetch and build instead of -file: the layout then resolves scripts and images over http, which a file cannot")
 	out := fs.String("out", "probe.pdf", "output PDF")
 	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
 	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs -tag (veraPDF has to agree)")
@@ -31,13 +33,23 @@ func run(args []string, stderr *os.File) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	p, elapsed, err := pdfdoc.BuildWith(*file, *out, pdfdoc.Options{
+	opts := pdfdoc.Options{
 		Tagged:            *tagged,
 		PDFUA:             *ua,
 		NormalizeHeadings: *headings,
 		NormalizeLang:     *langs,
 		Chrome:            pdfdoc.Chrome{Header: !*bare, Footer: !*bare},
-	})
+	}
+	var (
+		p       pdfdoc.Stats
+		elapsed time.Duration
+		err     error
+	)
+	if *addr != "" {
+		p, elapsed, err = pdfdoc.BuildURL(*addr, *out, opts)
+	} else {
+		p, elapsed, err = pdfdoc.BuildWith(*file, *out, opts)
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, "html2pdf:", err)
 		return 1

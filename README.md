@@ -101,6 +101,10 @@ Getaggtes PDF aus einer Datei:
     go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/probe.pdf
     go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/leer.pdf -tag=false
 
+Eine Seite aus dem Netz baut `-url <adresse>`; dann holt die Engine Skripte und
+Bilder selbst über http, was von einer Datei aus nicht geht (siehe
+`docs/messungen.md`, joshua-0u7).
+
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
 Formulare: eine Seite mit Eingabefeldern ergibt ein ausfüllbares PDF - die

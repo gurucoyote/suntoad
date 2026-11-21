@@ -1108,6 +1108,35 @@ im Text oder in einem Skript - dafuer sorgt die Pruefung, ob die Stelle zwischen
 Option wie bei den Ueberschriften: ohne --normalize-lang bleibt das PDF bei den
 Werten der Seite.
 
+## PDF aus einer Adresse (joshua-0u7), 2026-11-21
+
+`pdfdoc.BuildURL` holt die Seite ueber `fetch.Session` und laesst das Layout
+gegen die echte Adresse laufen - die Engine holt Skripte und Bilder selbst ueber
+http. `cmd/html2pdf -url <adresse> -out x.pdf`. Der Layout-Durchlauf bekommt
+einen frischen Engine mit dem Client der Sitzung (gleicher Cookie-Jar, gleicher
+User-Agent); die Sitzung selbst hat ihren Zustand schon im Abruf verbraucht.
+
+Gemessen an einem lokalen Server (Seite mit externem Skript und Bild):
+
+- von der Adresse: Text mit den drei Eintraegen aus /app.js, 1 Bild, 46 Glyphen;
+- dieselbe Seite als Datei: kein Eintrag, kein Bild - die Engine holt ueber
+  file:// nichts. Genau die Luecke, die dieses Ticket schliesst.
+
+Grenzen, ehrlich gemessen:
+
+- todomvc.com/examples/vue/dist/ von der Adresse: 20 Woerter, 1 Steuerelement,
+  1 Feld - die Vue-App haengt sich ein (das Eingabefeld erscheint), die Liste
+  ist aber leer, weil eine frische todomvc-Instanz keine Eintraege hat. Die
+  Abnahme im Ticket ("PDF mit den Eintraegen") laesst sich so nicht erfuellen;
+  belegt ist der Mechanismus am lokalen Server.
+- vuejs.org: von der Adresse 139 Woerter, 11 Bilder, 99 Links, 9,7 s; als Datei
+  (derselbe HTML-Text, 83.785 Bytes) 293 Woerter, 7 Bilder, 74 Links, 4,8 s.
+  Ursache ist die Basis, nicht der Abruf: mit file://-Basis laufen die
+  relativen /assets/*.js nicht, die Seite bleibt server-gerendert; mit
+  https-Basis hydratisiert die App und ersetzt den Inhalt - 176 Anfragen statt
+  134, und was die App baut, ist bei uns duenner als der Serverstand. Kein
+  Fehler dieses Tickets, aber eine offene Frage an die Engine-Treue.
+
 ## AcroForm, Stufe 1 (joshua-kpo.4), 2026-11-21
 
 Ein HTML-Formular wird zu einem ausfuellbaren PDF: /AcroForm im Katalog mit

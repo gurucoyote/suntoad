@@ -8,8 +8,10 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-opentype/opentype"
@@ -18,6 +20,7 @@ import (
 	"github.com/go-webengine/engine/dom"
 	"github.com/go-webengine/engine/pdfcanvas"
 
+	"joshua/fetch"
 	"joshua/textlayer"
 )
 
@@ -65,16 +68,63 @@ func Build(srcFile, outFile string, tagged bool) (Stats, time.Duration, error) {
 
 // BuildWith is Build with the page furniture a caller asks for.
 func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, error) {
-	var stats Stats
 	src, err := os.ReadFile(srcFile)
 	if err != nil {
-		return stats, 0, err
+		return Stats{}, 0, err
 	}
 	abs, err := filepath.Abs(srcFile)
 	if err != nil {
-		return stats, 0, err
+		return Stats{}, 0, err
 	}
 	dir := filepath.Dir(abs)
+	return build(src, "file://"+dir+"/", dir, filepath.Base(srcFile), engine.New(), outFile, opts)
+}
+
+// BuildURL fetches rawurl and builds the PDF from the answer.
+//
+// The difference to BuildWith is not the fetch, it is the base address: the
+// layout runs against the page's own URL, so the engine resolves what the page
+// links to - its scripts above all - over http, exactly as the browser does. A
+// file:// base cannot do that: the engine only fetches http(s), so a page whose
+// text is written by an external script came out almost empty
+// (docs/messungen.md, measured on todomvc: 19 words).
+func BuildURL(rawurl, outFile string, opts Options) (Stats, time.Duration, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	sess := fetch.New()
+	doc, err := sess.Get(ctx, rawurl)
+	if err != nil {
+		return Stats{}, 0, err
+	}
+	// A fresh engine for the layout, but with the session's client: the page
+	// was fetched once, and the scripts and images it points at must come from
+	// the same cookie jar and user agent. Reusing the session's own engine was
+	// measured to render less - its settle state is already spent on the fetch
+	// (vuejs.org: 139 words against 293, docs/messungen.md).
+	e := engine.New()
+	e.Client = sess.Client()
+	return build([]byte(doc.HTML), doc.URL, "", pageName(doc.URL), e, outFile, opts)
+}
+
+// pageName is the title a page falls back to when it has none: its last path
+// segment, else the host.
+func pageName(rawurl string) string {
+	u, err := url.Parse(rawurl)
+	if err != nil {
+		return "Seite"
+	}
+	if i := strings.LastIndex(u.Path, "/"); i >= 0 && i+1 < len(u.Path) {
+		if name := u.Path[i+1:]; name != "" {
+			return name
+		}
+	}
+	return u.Host
+}
+
+// build is the one path both entries take: the page's source, the address it
+// came from, and the engine that resolves what the page points at.
+func build(src []byte, base, fileRoot, fallbackTitle string, e *engine.Engine, outFile string, opts Options) (Stats, time.Duration, error) {
+	var stats Stats
 
 	// A4 in points; the layout works in CSS pixels, so the viewport is the
 	// page in pixels at 96 dpi and scale brings it back to points.
@@ -95,8 +145,6 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 		src = []byte(normalizeLangTags(string(src)))
 	}
 
-	base := "file://" + dir + "/"
-
 	// Fields first, on a page of their own: their rectangles come from the
 	// live document's element index, and there is no other public way from the
 	// engine to a control's box (the paint stream marks controls as artifacts,
@@ -107,11 +155,12 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	// vuejs.org, docs/messungen.md). For a form on a plain page both geometries
 	// are the same. Where they differ, the widget rectangle may sit off - that
 	// is joshua-kpo.4's problem to solve, not a reason to lose text.
-	fields := fieldRects(ctx, string(src), base, dir, viewport)
+	fields := fieldRects(ctx, string(src), base, fileRoot, viewport)
 
 	start := time.Now()
-	e := engine.New()
-	e.FileRoot = dir
+	if fileRoot != "" {
+		e.FileRoot = fileRoot
+	}
 	lay, err := e.LayoutHTML(ctx, string(src), base, viewport)
 	if err != nil {
 		return stats, 0, fmt.Errorf("layout: %w", err)
@@ -120,7 +169,7 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	// The engine's own layout does not hand out the title or the document
 	// language, so they are read from the source a second time. Parsing is
 	// cheap next to layout.
-	title, lang := documentMeta(src, filepath.Base(srcFile))
+	title, lang := documentMeta(src, fallbackTitle)
 
 	doc := pdfkit.New(pdfkit.Options{
 		Compress: false,
@@ -213,7 +262,7 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 // fieldRects measures the page's controls on a live document: one run for the
 // index, then the document closed. Nil when the page has no control and no
 // script, because then there is nothing to measure and no script to run.
-func fieldRects(ctx context.Context, htmlSrc, base, dir string, viewport image.Rectangle) []textlayer.Field {
+func fieldRects(ctx context.Context, htmlSrc, base, fileRoot string, viewport image.Rectangle) []textlayer.Field {
 	root, err := dom.Parse(htmlSrc)
 	if err != nil {
 		return nil
@@ -222,7 +271,9 @@ func fieldRects(ctx context.Context, htmlSrc, base, dir string, viewport image.R
 		return nil
 	}
 	e := engine.New()
-	e.FileRoot = dir
+	if fileRoot != "" {
+		e.FileRoot = fileRoot
+	}
 	doc := &engine.Document{URL: base, Title: dom.Title(root), Root: root, HTML: htmlSrc}
 	live, err := e.OpenDocument(ctx, doc, viewport)
 	if err != nil {
