@@ -3,6 +3,27 @@
 Stand 2026-11-19, 15:35. Wer hier weitermacht, braucht diesen Text und das
 Repo /root/joshua.
 
+## Stand 2026-11-21 (später)
+
+- PDF/UA-1 ist eine Option (`-ua`) und besteht veraPDF für Probe, Figur,
+  Überschriften- und Sprachprobe sowie eine echte Wikipedia-Seite, wenn
+  `--normalize-headings` und `--normalize-lang` mitlaufen. Zeuge ist der
+  veraPDF-Container, Aufruf in `scripts/verify-ua.sh` (`--user 0:0`, das Image
+  kann /root nicht durchqueren).
+- Formulare (Epic joshua-kpo): entschieden ist Weg A, ein eigener Writer.
+  pdfkit v0.21.0 ist dafür gepatcht (`docs/design/patches/`, anwenden mit
+  `scripts/apply-pdfkit-patch.sh`, sonst fehlt `pdfkit.NewRawDict`): Rohobjekte,
+  Katalog-Haken, Seiten-Annotation mit /P, Referenzauflösung, Rolle Form. Ein
+  Programm außerhalb des Repos beweist es, go-pdfkit/forms liest das Feld
+  zurück.
+- kpo.2 ist fertig: `textlayer.Field`/`Fields` mit Art, Name, Label, Wert,
+  Rechteck; der Browser nutzt dieselbe Sammlung. Der PDF-Bau nimmt dafür einen
+  Live-Lauf und führt damit auch Seitenskripte aus, wenn die Seite ein
+  Steuerelement oder ein Skript hat (vorher: Skript-Seiten wurden fast leer).
+- Nächster Schritt: joshua-kpo.4, der AcroForm-Writer, Stufe 1 mit
+  /NeedAppearances; Stufe 2 sind eigene /AP-Ströme (joshua-cfa). Vorher ist
+  nichts mehr zu klären.
+
 ## Woher
 
 Aus dem Startpad gezogen am 2026-11-19, aus dem Prototyp
