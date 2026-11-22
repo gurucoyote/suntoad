@@ -12,9 +12,10 @@ Martin hat das Projekt umbenannt. Was jetzt gilt:
   Entscheidung), nicht `suntoad`.
 - Profil: `profile.AppName` ist `suntoad`, die Umgebungsvariable heißt
   `SUNTOAD_STATE_HOME`. Das Profil liegt damit unter
-  `~/.local/state/suntoad/<name>/` - ein vorhandenes Profil in
-  `~/.local/state/joshua/` wird NICHT automatisch übernommen; Cookies und
-  Verlauf bleiben dort liegen, bis jemand das Verzeichnis von Hand umbenennt.
+  `~/.local/state/suntoad/<name>/`. Der alte Stand aus
+  `~/.local/state/joshua/` (Verlauf, leere Cookies, imgsave) wurde von Hand
+  übernommen und das alte Verzeichnis in `joshua.bak` umbenannt; `st` liest und
+  schreibt seitdem dort (nachgeprüft: fünf Einträge im Verlauf nach einem Lauf).
 - Tickets: Präfix `suntoad`, alle 58 offenen/geschlossenen IDs umbenannt
   (`bd rename-prefix suntoad-`), auch in den Beschreibungen.
 - Doku, Skripte und Kommentare tragen den neuen Namen; Messungen von vor der
