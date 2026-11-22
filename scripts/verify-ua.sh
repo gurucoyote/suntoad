@@ -39,7 +39,11 @@ if [ "$#" -eq 0 ]; then
 	# A page whose lang attribute says de_DE fails rule 7.2-29 unless the tag is
 	# written the way RFC 3066 wants it.
 	"$BIN" -file "$ROOT/testdata/lang.html" -out "$WORK/lang.pdf" -ua -normalize-lang >&2
-	set -- "$WORK/probe.pdf" "$WORK/figure.pdf" "$WORK/headings.pdf" "$WORK/lang.pdf"
+	# A page with form fields: since joshua-cfa every field carries its own
+	# appearance and the file embeds the face it is drawn in, so nothing is left
+	# for the reader to invent (that is what rules 7.21.4.1-1 and 7.21.7-1 ask).
+	"$BIN" -file "$ROOT/testdata/form.html" -out "$WORK/form.pdf" -ua >&2
+	set -- "$WORK/probe.pdf" "$WORK/figure.pdf" "$WORK/headings.pdf" "$WORK/lang.pdf" "$WORK/form.pdf"
 fi
 
 # The container sees one directory at /data: the directory of the first file.

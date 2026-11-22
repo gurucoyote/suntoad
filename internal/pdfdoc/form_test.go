@@ -37,15 +37,14 @@ func TestFormProbeCountsItsFields(t *testing.T) {
 	text := string(pdf)
 	for _, want := range []string{
 		"/AcroForm",
-		"/NeedAppearances true",
-		"/DA (/Helv 0 Tf 0 g)", // the viewer draws the value in Helvetica
-		"/TU (Suchbegriff)",    // the label a reader announces (7.18.1-3)
+		"/NeedAppearances false", // the appearance is the writer's (joshua-cfa)
+		"/DA (/F1 10.0 Tf 0 g)",  // the appearance is drawn in the embedded face
+		"/TU (Suchbegriff)",      // the label a reader announces (7.18.1-3)
 		"/Subtype /Widget",
 		"/FT /Tx", // two text fields and a password
 		"/FT /Btn",
 		"/FT /Ch",
-		"/AS /Yes", // the checked box says which state it is in
-		"/ZapfDingbats",
+		"/AS /Yes",    // the checked box says which state it is in
 		"/ParentTree", // the widget's /StructParent has to resolve
 	} {
 		if !strings.Contains(text, want) {

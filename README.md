@@ -108,8 +108,10 @@ Bilder selbst über http, was von einer Datei aus nicht geht (siehe
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
 Formulare: eine Seite mit Eingabefeldern ergibt ein ausfüllbares PDF - die
-Felder stehen als /AcroForm im Dokument, mit Namen, Label, Wert und der
-Darstellung, die der Betrachter selbst zeichnet (`/NeedAppearances`). Die CLI
+Felder stehen als /AcroForm im Dokument, mit Namen, Label und Wert, und jedes
+Feld zeichnet sich selbst (`/AP`): der Wert als Text in einer eingebetteten
+Schrift, ein Kästchen mit Häkchen in beiden Zuständen. Damit besteht die
+Formularseite PDF/UA-1 (`scripts/verify-ua.sh`). Die CLI
 meldet `controls=` (Felder auf der Seite) und `fields=` (davon im PDF
 geschrieben; Submit-Knöpfe zählen nicht mit).
 

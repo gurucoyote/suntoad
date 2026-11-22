@@ -44,23 +44,15 @@ func addAcroForm(doc *pdfkit.Document, pages []pageTarget, fields []textlayer.Fi
 		return 0
 	}
 
-	// The two standard fonts: Helvetica for what the viewer draws, ZapfDingbats
-	// for a tick. Both are part of every reader, so nothing is embedded.
-	helv := pdfkit.NewRawDict()
-	helv.Set("Type", pdfkit.RawName("Font"))
-	helv.Set("Subtype", pdfkit.RawName("Type1"))
-	helv.Set("BaseFont", pdfkit.RawName("Helvetica"))
-	helvRef := doc.AddRawObject(helv)
-
-	zadb := pdfkit.NewRawDict()
-	zadb.Set("Type", pdfkit.RawName("Font"))
-	zadb.Set("Subtype", pdfkit.RawName("Type1"))
-	zadb.Set("BaseFont", pdfkit.RawName("ZapfDingbats"))
-	zadbRef := doc.AddRawObject(zadb)
-
+	// One embedded face for every field, the body's own (joshua-cfa): the
+	// standard-14 fonts would have left the file outside PDF/UA, because they
+	// cannot be embedded and carry no ToUnicode map.
+	face, err := newFormFont(doc)
+	if err != nil {
+		return 0
+	}
 	fonts := pdfkit.NewRawDict()
-	fonts.Set("Helv", helvRef)
-	fonts.Set("ZaDb", zadbRef)
+	fonts.Set(face.name, face.ref)
 	dr := pdfkit.NewRawDict()
 	dr.Set("Font", fonts)
 
@@ -85,12 +77,27 @@ func addAcroForm(doc *pdfkit.Document, pages []pageTarget, fields []textlayer.Fi
 		}
 		name := uniqueName(f, used)
 
-		// A box needs its two appearances: without them a viewer has nothing
-		// to draw when the state changes. Text fields get theirs from
-		// /NeedAppearances (stage 2 draws them instead).
+		// Every field carries its own appearance now, so no reader has to
+		// invent one. A box needs both of its states, or toggling would show
+		// nothing.
 		var ap *pdfkit.RawObject
 		if ft == "Btn" {
-			ap = checkboxAppearance(doc, rect, zadbRef, f.Checked)
+			off := fieldAppearance(doc, face, withChecked(f, false), rect.Width, rect.Height)
+			on := fieldAppearance(doc, face, withChecked(f, true), rect.Width, rect.Height)
+			offRef := doc.AddRawObject(off)
+			onRef := doc.AddRawObject(on)
+			states := pdfkit.NewRawDict()
+			states.Set("Off", offRef)
+			states.Set("Yes", onRef)
+			ap = pdfkit.NewRawDict()
+			ap.Set("N", states)
+			ap.Set("D", states)
+		} else {
+			// A stream is never written inline: it is its own object and the
+			// widget only refers to it (docs/messungen.md, the pdfkit patch).
+			apRef := doc.AddRawObject(fieldAppearance(doc, face, f, rect.Width, rect.Height))
+			ap = pdfkit.NewRawDict()
+			ap.Set("N", apRef)
 		}
 
 		// Field and widget are one object: a field with a single widget is
@@ -116,7 +123,11 @@ func addAcroForm(doc *pdfkit.Document, pages []pageTarget, fields []textlayer.Fi
 		}
 		if ap != nil {
 			field.Set("AP", ap)
-			field.Set("AS", pdfkit.RawName(fieldValue(f)))
+			// /AS names the state of a BUTTON; on a text field it means
+			// nothing and a reader may take it as damage.
+			if ft == "Btn" {
+				field.Set("AS", pdfkit.RawName(fieldValue(f)))
+			}
 		}
 
 		fieldRef := pg.page.AddRawAnnotation(field)
@@ -138,8 +149,11 @@ func addAcroForm(doc *pdfkit.Document, pages []pageTarget, fields []textlayer.Fi
 		list.Append(f)
 	}
 	acro.Set("Fields", list)
-	acro.Set("NeedAppearances", true)
-	acro.Set("DA", pdfkit.RawText("/Helv 0 Tf 0 g"))
+	// false, not true: the appearances are ours. PDF/UA asks for exactly that,
+	// and a reader that redraws the value itself would ignore the font we
+	// embedded.
+	acro.Set("NeedAppearances", false)
+	acro.Set("DA", pdfkit.RawText(fmt.Sprintf("/%s %.1f Tf 0 g", face.name, fieldFontSize)))
 	acro.Set("DR", dr)
 	doc.SetCatalogEntry("AcroForm", acro)
 	return len(fieldObjs)
@@ -218,41 +232,9 @@ func fieldPlacement(pages []pageTarget, f textlayer.Field, pageH, scale float64)
 	return pageTarget{}, pdfkit.Rect{}, false
 }
 
-// checkboxAppearance draws a box with a tick in it: two states, /Off (the empty
-// box) and /Yes (the box with a ZapfDingbats tick), which is what /V names.
-func checkboxAppearance(doc *pdfkit.Document, r pdfkit.Rect, zadb pdfkit.RawRef, checked bool) *pdfkit.RawObject {
-	box := fmt.Sprintf("q 0.5 w 0 0 %.2f %.2f re S Q\n", r.Width, r.Height)
-	tick := fmt.Sprintf("BT /ZaDb %.2f Tf 0 g %.2f %.2f Td (4) Tj ET\n",
-		r.Height*0.8, r.Width*0.18, r.Height*0.15)
-
-	res := pdfkit.NewRawDict()
-	font := pdfkit.NewRawDict()
-	font.Set("ZaDb", zadb)
-	res.Set("Font", font)
-
-	off := pdfkit.NewRawStream([]byte(box))
-	off.SetDict("Type", pdfkit.RawName("XObject"))
-	off.SetDict("Subtype", pdfkit.RawName("Form"))
-	off.SetDict("BBox", []any{0.0, 0.0, r.Width, r.Height})
-	off.SetDict("Resources", res)
-	offRef := doc.AddRawObject(off)
-
-	on := pdfkit.NewRawStream([]byte(box + tick))
-	on.SetDict("Type", pdfkit.RawName("XObject"))
-	on.SetDict("Subtype", pdfkit.RawName("Form"))
-	on.SetDict("BBox", []any{0.0, 0.0, r.Width, r.Height})
-	on.SetDict("Resources", res)
-	onRef := doc.AddRawObject(on)
-
-	states := pdfkit.NewRawDict()
-	states.Set("Off", offRef)
-	states.Set("Yes", onRef)
-
-	// /AP << /N << /Off ... /Yes ... >> /D << ... >> >>: the normal appearance
-	// is the dictionary of states, the down appearance the same, and /AS says
-	// which one is current.
-	out := pdfkit.NewRawDict()
-	out.Set("N", states)
-	out.Set("D", states)
-	return out
+// withChecked is the field as it looks in that state: the appearance of a box
+// is drawn twice, once per state.
+func withChecked(f textlayer.Field, checked bool) textlayer.Field {
+	f.Checked = checked
+	return f
 }

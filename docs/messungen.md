@@ -1137,6 +1137,48 @@ Grenzen, ehrlich gemessen:
   134, und was die App baut, ist bei uns duenner als der Serverstand. Kein
   Fehler dieses Tickets, aber eine offene Frage an die Engine-Treue.
 
+## Felder zeichnen sich selbst (joshua-cfa), 2026-11-22
+
+Stufe 2 des Formularschreibers: statt `/NeedAppearances` bringt jedes Feld seine
+Darstellung mit, gezeichnet mit einer eingebetteten Schrift.
+
+- Schrift: Lora Regular aus `webfonts.Book()`, als vollstaendiges
+  TrueType-Programm (`/FontFile2`, von uns mit zlib gepackt, 212.196 Bytes roh),
+  mit `/FontDescriptor`, `/Widths` fuer WinAnsi 32..255 und einer eigenen
+  `/ToUnicode`-Abbildung. Die Abbildung bleibt ungepackt, damit man sie lesen
+  kann.
+- Je Feld ein `/AP`-Strom: weisse Flaeche, grauer Rahmen, Wert als Text,
+  umbrochen auf die Kastenbreite, mehrzeilig fuer Textareas, Maskierung fuer
+  Passwoerter. Kaestchen und Radio bringen BEIDE Zustaende mit (`/Off` und
+  `/Yes`), das Haekchen sind zwei Striche - kein ZapfDingbats mehr, das war die
+  zweite nicht-eingebettete Schrift.
+- `/NeedAppearances false`, `/DA (/F1 10.0 Tf 0 g)`.
+
+Gemessen an `testdata/form.html`:
+
+- `-ua`: **PASS** (veraPDF, ua1). Vorher waren es zwei Schriftregeln.
+  `scripts/verify-ua.sh` prueft jetzt fuenf Dokumente (probe, figure, headings,
+  lang, form), alle PASS.
+- Datei 148.470 Bytes (vorher 100.317), also +48 KB fuer die Schrift.
+- `forms.Read` liest unveraendert: q/text/"Terminalemulator", benutzer/text/
+  "martin", passwort/leer, merken/checkbox/"Yes", sprache/combo/"Deutsch",
+  notiz/text/zweizeilig.
+- `qpdf --check`: keine Syntax- oder Stromfehler.
+- Mutationen rot: `/NeedAppearances true`, Umbruch ohne Breitenpruefung, und
+  ohne eigene ToUnicode-Abbildung. Die dritte brauchte eine Marke im CMap -
+  pdfkit schreibt fuer den Fliesstext eigene ToUnicode-Stroeme, ein Test auf
+  "/ToUnicode" allein war gruen, ohne etwas zu pruefen.
+
+Falle beim Bauen: Go's `compress/flate` liefert rohes Deflate, `/FlateDecode`
+will die zlib-Huelle (RFC 1950). Mit flate sagte veraPDF "Can't parse font
+program", mit `compress/zlib` war es gut.
+
+Noch offen, an einer echten Seite gemessen (lite.duckduckgo.com, 10 Felder):
+FAIL ua1 mit 7.2-22/24/25/33/34 (Sprache nicht bestimmt - die Seite hat kein
+`lang`) und 7.2-43 (Tabellenzeilen mit ungleicher Spaltenzahl). Beides ist
+Seiteneigenschaft, nicht Formulararbeit; 7.2-25 trifft das `/TU` nur, weil das
+Dokument keine Sprache nennt.
+
 ## AcroForm, Stufe 1 (joshua-kpo.4), 2026-11-21
 
 Ein HTML-Formular wird zu einem ausfuellbaren PDF: /AcroForm im Katalog mit

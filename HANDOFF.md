@@ -35,8 +35,14 @@ Repo /root/joshua.
   müsste. Offen bleibt, dass die hydratisierte App-Seite bei uns dünner ist als
   der Serverstand (vuejs.org 139 gegen 293 Wörter) - eine Frage an die
   Engine-Treue, in docs/messungen.md notiert.
-- Nächster Schritt: joshua-cfa (eigene Darstellungen und eingebettete Schriften
-  im /DR, damit Formulare PDF/UA bestehen) oder das Renderer-Epic joshua-6ao.
+- cfa ist fertig: jedes Feld zeichnet sich selbst (/AP), die Schrift ist
+  eingebettet (Lora, /FontFile2, /Widths, eigene /ToUnicode-Abbildung),
+  Kästchen kommen mit beiden Zuständen, das Häkchen sind zwei Striche.
+  Formularseite besteht PDF/UA-1, verify-ua.sh prüft fünf Dokumente. Damit ist
+  die Formulararbeit abgeschlossen; offen bleibt nur, was die Seite mitbringt
+  (kein lang -> Sprache unbestimmt, an lite.duckduckgo.com gemessen).
+- Nächster Schritt: joshua-cp4 (Text zerfällt in Ein-Wort-Zeilen, Messzahlen im
+  Ticket), danach das Renderer-Epic joshua-6ao.
 
 ## Woher
 
