@@ -9,7 +9,7 @@ import (
 	"github.com/go-webengine/engine/css"
 	"github.com/go-webengine/engine/paint"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 )
 
 // Chrome is what a page carries besides its content: a running title at the

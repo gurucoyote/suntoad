@@ -153,7 +153,7 @@ RoleMap" war ungenau: verlangt wird sie nur für nicht standardisierte Rollen.
 Was weiter fehlt, um PDF/UA zu behaupten: der XMP-Metadatenstrom mit
 pdfuaid:part 1 (pdfkit kann ihn mit Options.PDFUA schreiben, dann behauptet
 das Dokument aber Konformität, und geprüft hat das niemand) und ein fremder
-Zeuge (joshua-05f.4).
+Zeuge (suntoad-05f.4).
 
 Sperre per Mutation geprüft: eine erfundene Sprache ("de" für jedes Dokument)
 macht TestMissingMetadataIsNotInvented und TestTitleIsEscaped rot.
@@ -218,13 +218,13 @@ dekodiert fremde Zeichensätze über die Engine, der POST-Weg nicht); ob
 LayoutDocument auf diesem Weg JavaScript ausführt, ist NICHT gemessen;
 Cookies leben nur im Speicher, nicht auf der Platte.
 
-## Anzeige (cmd/joshua), 2026-11-19
+## Anzeige (cmd/st), 2026-11-19
 
-    go build -o /tmp/joshua ./cmd/joshua
-    /tmp/joshua -plain -cols 80 testdata/probe.html
-    /tmp/joshua -plain -cols 80 https://de.wikipedia.org/wiki/Terminalemulator | wc -l
-    tmux new-session -d -s josh -x 80 -y 24 -c /root/joshua
-    tmux send-keys -t josh '/tmp/joshua testdata/probe.html' Enter
+    go build -o /tmp/st ./cmd/st
+    /tmp/st -plain -cols 80 testdata/probe.html
+    /tmp/st -plain -cols 80 https://de.wikipedia.org/wiki/Terminalemulator | wc -l
+    tmux new-session -d -s josh -x 80 -y 24 -c /root/suntoad
+    tmux send-keys -t josh '/tmp/st testdata/probe.html' Enter
     tmux capture-pane -t josh -p
 
 Gemessen: die Probe als 23 Zeilen bei 80 Spalten, mit "# Kapitel eins" für
@@ -250,8 +250,8 @@ Text (Bild) gar nicht.
 ## Formularfelder (Wegwerf-Probe), 2026-11-19
 
     go run ./cmd/_probe     # eine Seite mit 8 Feldern, Paint-Marks und Live-Elements gezaehlt
-    tmux new-session -d -s josh -x 80 -y 24 -c /root/joshua
-    tmux send-keys -t josh '/tmp/joshua http://127.0.0.1:8099/suche.html' Enter
+    tmux new-session -d -s josh -x 80 -y 24 -c /root/suntoad
+    tmux send-keys -t josh '/tmp/st http://127.0.0.1:8099/suche.html' Enter
 
 Gemessen an testdata/form.html:
 
@@ -291,9 +291,9 @@ seinen Namen; das Absenden schickt immer nur den gedrueckten Knopf.
 
 ## Abnahme an Suchmaschinen, 2026-11-19
 
-    /tmp/joshua -plain -cols 80 'https://www.google.com/search?q=terminalemulator'
-    /tmp/joshua -plain -cols 80 'https://lite.duckduckgo.com/lite/'
-    tmux new-session -d -s josh -x 100 -y 30 -c /root/joshua
+    /tmp/st -plain -cols 80 'https://www.google.com/search?q=terminalemulator'
+    /tmp/st -plain -cols 80 'https://lite.duckduckgo.com/lite/'
+    tmux new-session -d -s josh -x 100 -y 30 -c /root/suntoad
 
 Google, gemessen ohne Schirm:
 
@@ -333,8 +333,8 @@ Sprung zum Inhalt fehlt; Google bleibt ohne Skript-Treffer unbenutzbar.
 
 ## Lese-Tasten, 2026-11-19
 
-    tmux new-session -d -s josh -x 90 -y 24 -c /root/joshua
-    tmux send-keys -t josh '/tmp/joshua testdata/probe.html' Enter
+    tmux new-session -d -s josh -x 90 -y 24 -c /root/suntoad
+    tmux send-keys -t josh '/tmp/st testdata/probe.html' Enter
     tmux send-keys -t josh h        # usw., Statuszeile mit capture-pane lesen
 
 probe.html (23 Zeilen, h1 auf 1, h2 auf 7, Liste ab 9, Link in Zeile 5):
@@ -368,7 +368,7 @@ die Bedingung `e.Line <= from` springt Seek auf die eigene Zeile (Test rot).
 ## JS-gerenderte Seite ohne React (Vue), 2026-11-19
 
     curl -s https://todomvc.com/examples/vue/dist/ | head      # 766 Bytes, leerer <section class="todoapp">
-    /tmp/joshua -plain -cols 80 'https://todomvc.com/examples/vue/dist/'
+    /tmp/st -plain -cols 80 'https://todomvc.com/examples/vue/dist/'
     tmux send-keys -t josh 'e' Enter 'Brot kaufen' Enter       # Feld suchen, tippen
 
 TodoMVC mit Vue (kein React, kein Server-Rendering):
@@ -402,8 +402,8 @@ zweimal ein (gemessen: zwei h3, zwei header, zwei footer im Elementindex).
 
 ## Wortabstaende bei einem span pro Wort, 2026-11-19
 
-    /tmp/joshua -plain -cols 80 'https://vuejs.org/' | sed -n '5,13p'
-    /tmp/joshua -plain -cols 80 'https://de.wikipedia.org/wiki/Terminalemulation' > /tmp/wiki.after
+    /tmp/st -plain -cols 80 'https://vuejs.org/' | sed -n '5,13p'
+    /tmp/st -plain -cols 80 'https://de.wikipedia.org/wiki/Terminalemulation' > /tmp/wiki.after
 
 Vorher:  "# TheProgressive", "andversatileframeworkforbuildingwebuserinterfaces."
 Nachher: "# The Progressive", "and versatile framework for building web user interfaces."
@@ -435,7 +435,7 @@ Messung oben. Die Verdrahtung in Glyphs traegt keinen eigenen Test.
 
 ## Felder ohne Formular, 2026-11-19
 
-    /tmp/joshua https://todomvc.com/examples/vue/dist/
+    /tmp/st https://todomvc.com/examples/vue/dist/
     tmux send-keys -t josh 'e' Enter 'Brot kaufen' Enter
 
 TodoMVC/Vue: das Feld haengt an keyup.enter, es gibt kein <form>. Vorher kam
@@ -533,17 +533,17 @@ Frage Martins beim Profil-Ticket. In der Engine nachgesehen (nicht geraten):
 
 Folge fuer das Profil: Cookies und Verlauf lassen sich speichern, localStorage
 nicht - jedenfalls nicht ohne Aenderung an der Engine. Ein Klick auf eine
-Kastenzeile schaltet jetzt um und feuert click und change (joshua-ihr.7).
+Kastenzeile schaltet jetzt um und feuert click und change (suntoad-ihr.7).
 
 ## Profil: was auf der Platte landet, 2026-11-19
 
-    XDG_STATE_HOME=/tmp/jprof /tmp/joshua -profile test 'https://lite.duckduckgo.com/lite/?q=terminalemulator'
+    XDG_STATE_HOME=/tmp/jprof /tmp/st -profile test 'https://lite.duckduckgo.com/lite/?q=terminalemulator'
 
 Nach zwei Aufrufen (Wikipedia, DuckDuckGo lite):
 
-    /tmp/jprof/joshua/test/cookies.json ... 10 Cookies
-    /tmp/jprof/joshua/test/history.json ... 3 Eintraege mit Zeit, URL, Titel
-    /tmp/jprof/joshua/test/storage.json ... localStorage je Origin
+    /tmp/jprof/suntoad/test/cookies.json ... 10 Cookies
+    /tmp/jprof/suntoad/test/history.json ... 3 Eintraege mit Zeit, URL, Titel
+    /tmp/jprof/suntoad/test/storage.json ... localStorage je Origin
 
 Messungen, auf denen das ruht (fetch/storage_prelude_test.go):
 
@@ -582,13 +582,13 @@ v sah wie "nichts passiert" aus, der zweite Abgriff zeigte die fertige Liste.
 
 Gerechnet auf diesem Rechner (cmd/_dirprobe, danach entfernt):
 
-    profile.Dir("default") -> /root/.local/state/joshua/default
-    profile.Dir("arbeit")  -> /root/.local/state/joshua/arbeit
+    profile.Dir("default") -> /root/.local/state/suntoad/default
+    profile.Dir("arbeit")  -> /root/.local/state/suntoad/arbeit
 
 Die Ortswahl selbst ist als Funktion pruefbar, ohne die anderen Systeme zu
 starten (profile/paths_test.go, TestStateHomeForSystem): Linux XDG_STATE_HOME
 bzw. ~/.local/state, macOS ~/Library/Application Support, Windows
-%LOCALAPPDATA% bzw. %USERPROFILE%\AppData\Local; JOSHUA_STATE_HOME schlaegt
+%LOCALAPPDATA% bzw. %USERPROFILE%\AppData\Local; SUNTOAD_STATE_HOME schlaegt
 alles. Mutation geprueft: "Application Support" durch "Preferences" ersetzt,
 Test rot.
 
@@ -622,7 +622,7 @@ nur noch die Befehlszeile drumherum, und vannevar kann das Paket mitnehmen.
 
 In tmux, /tmp/mdprobe2 mit eins.md (Verweis auf zwei.md) und zwei.md:
 
-    joshua README.md ................ 119 Zeilen, Titel "joshua", Absaetze umbrochen
+    st README.md ................ 119 Zeilen, Titel "suntoad", Absaetze umbrochen
     h ............................... springt zur naechsten Ueberschrift (Zeile 10)
     :o docs/messungen.md ............ 544 Zeilen, Titel "Messungen"
     Tab ............................. "[Verweis auf Kapitel zwei] file:///tmp/mdprobe2/zwei.md"
@@ -900,14 +900,14 @@ y=18.3: they overlap".
 
 ## docx, Figure und Bildzeile: drei Punkte nachgemessen, 2026-11-21
 
-Anlass: die Tickets joshua-ihr.19 und joshua-ihr.16 waren am 19.11. geschrieben
+Anlass: die Tickets suntoad-ihr.19 und suntoad-ihr.16 waren am 19.11. geschrieben
 worden, danach ist die docx-Ausgabe weitergelaufen. Nachgemessen statt angenommen.
 
 Probe: eine Seite mit h1, Absatz mit Link auf https://example.org und einem 20x20
 PNG mit alt="Ein rotes Rechteck" (data-URL, damit kein Netz im Spiel ist).
 
 docx ueber den Weg, den der Browser selbst nimmt (`FromHTMLFonts`, so ruft
-`:saveDocx` in cmd/joshua/commands.go:237):
+`:saveDocx` in cmd/st/commands.go:237):
 
     docx bytes: 301974
     Teile: [Content_Types].xml, _rels/.rels, word/_rels/document.xml.rels,
@@ -928,7 +928,7 @@ PDF (cmd/html2pdf auf derselben Seite):
 Das Bild ist also schon eine Figur mit Alt-Text im Strukturbaum - kein
 Nachtrag noetig. Der Punkt stand im Ticket als offen, war aber erledigt.
 
-Textansicht (`joshua -plain -cols 60 /tmp/bildprobe.html`):
+Textansicht (`st -plain -cols 60 /tmp/bildprobe.html`):
 
     # Kapitel
     Vor dem Bild.
@@ -983,7 +983,7 @@ Die Ueberschriftenfolge kommt aus dem Quelltext: beginnt die Seite bei h2 oder
 springt sie, folgt der Strukturbaum ihr. Das ist eine Entscheidung im
 pdfcanvas-Tagschreiber (Engine, wird nicht gepatcht) - deshalb bleibt der
 PDF/UA-Anspruch eine Option (-ua), kein Standard, und die Frage steht als
-Ticket joshua-aqw.
+Ticket suntoad-aqw.
 
 Nebenbei beim Container-Lauf gelernt: das Image laeuft als Benutzer, der /root
 (drwx-----x) nicht durchqueren kann. Ein PDF unter dem Heimatverzeichnis war im
@@ -996,7 +996,7 @@ Zwei kleine Faecher, beide an einem lokalen Server gemessen (kein Netz, keine
 fremde Seite).
 
 User-Agent: `fetch.Session.SetUserAgent(ua)`, `UserAgent()` und das Flag `-ua` in
-cmd/joshua. Drei Faelle, drei Tests in fetch/useragent_test.go:
+cmd/st. Drei Faelle, drei Tests in fetch/useragent_test.go:
 
 - gesetzt: der Server liest genau den gesetzten Wert ("Probe-Agent/1.0"),
 - nicht gesetzt: der Standard der Engine geht hinaus und ist nicht leer,
@@ -1068,7 +1068,7 @@ Echte Seite (Wikipedia-Artikel, /tmp/wiki_rw.html) mit -ua --normalize-headings:
     Neu und unerwartet: FAIL 7.2-29 - "Value de_DE of the Lang entry is not a
     Language-Tag", am /Lang eines Sect. Die Seite selbst traegt genau ein
     lang="de_DE" (Unterstrich); die Engine reicht es in den Strukturbaum weiter,
-    und RFC 3066 kennt nur den Bindestrich. Ticket joshua-ni8.
+    und RFC 3066 kennt nur den Bindestrich. Ticket suntoad-ni8.
 
 Grenze: die Datei gliedert nach dem Quelltext; eine Seite, die ihre Ueberschriften
 per Skript setzt, wird vor dem Skriptlauf umnummeriert - dann greift nichts. Und
@@ -1108,7 +1108,7 @@ im Text oder in einem Skript - dafuer sorgt die Pruefung, ob die Stelle zwischen
 Option wie bei den Ueberschriften: ohne --normalize-lang bleibt das PDF bei den
 Werten der Seite.
 
-## PDF aus einer Adresse (joshua-0u7), 2026-11-21
+## PDF aus einer Adresse (suntoad-0u7), 2026-11-21
 
 `pdfdoc.BuildURL` holt die Seite ueber `fetch.Session` und laesst das Layout
 gegen die echte Adresse laufen - die Engine holt Skripte und Bilder selbst ueber
@@ -1137,7 +1137,7 @@ Grenzen, ehrlich gemessen:
   134, und was die App baut, ist bei uns duenner als der Serverstand. Kein
   Fehler dieses Tickets, aber eine offene Frage an die Engine-Treue.
 
-## Sprache ableiten und ehrlich behaupten (joshua-auo), 2026-11-22
+## Sprache ableiten und ehrlich behaupten (suntoad-auo), 2026-11-22
 
 Die Leiter, in dieser Reihenfolge:
 
@@ -1175,7 +1175,7 @@ Tests und Mutationen:
   Behauptung mit Rueckfall, Seite schlaegt Rueckfall. Mutationen (meta weg,
   Behauptung trotzdem) rot.
 
-## Felder zeichnen sich selbst (joshua-cfa), 2026-11-22
+## Felder zeichnen sich selbst (suntoad-cfa), 2026-11-22
 
 Stufe 2 des Formularschreibers: statt `/NeedAppearances` bringt jedes Feld seine
 Darstellung mit, gezeichnet mit einer eingebetteten Schrift.
@@ -1217,7 +1217,7 @@ FAIL ua1 mit 7.2-22/24/25/33/34 (Sprache nicht bestimmt - die Seite hat kein
 Seiteneigenschaft, nicht Formulararbeit; 7.2-25 trifft das `/TU` nur, weil das
 Dokument keine Sprache nennt.
 
-## AcroForm, Stufe 1 (joshua-kpo.4), 2026-11-21
+## AcroForm, Stufe 1 (suntoad-kpo.4), 2026-11-21
 
 Ein HTML-Formular wird zu einem ausfuellbaren PDF: /AcroForm im Katalog mit
 /Fields (Verweise, keine Kopien), /DA, /DR (Helvetica, ZapfDingbats) und
@@ -1257,7 +1257,7 @@ Drei Dinge am pdfkit-Patch waren dafuer noetig (Patch jetzt 384 Zeilen):
   Objekte zeigen wie /Annots. Vorher standen die Feldwoerterbuecher inline in
   /Fields (doppelt geschrieben, 12 statt 6 /StructParent im PDF).
 
-## Felder im Layout (joshua-kpo.2), 2026-11-21
+## Felder im Layout (suntoad-kpo.2), 2026-11-21
 
 Die Textschicht kennt Formularfelder jetzt selbst: `textlayer.Field` (Art, Name,
 Label, Wert, Optionen, Zustand, Rechteck) und `textlayer.Fields(root, els)`. Die
@@ -1318,7 +1318,7 @@ http(s) holt und der PDF-Bau von einer Datei ausgeht.
 
 ## Drei pdfkit-Pakete und kein Formular im Schreiber, 2026-11-21
 
-Grundlage der Entscheidung zu joshua-kpo.3. Nicht das README gelesen, sondern
+Grundlage der Entscheidung zu suntoad-kpo.3. Nicht das README gelesen, sondern
 den Quelltext.
 
     pdfkit  (Schreiber)  v0.21.0 bei uns, v0.24.0 ist die neueste   -> kein AcroForm
@@ -1341,7 +1341,7 @@ Gemessen:
 - forms verlangt reader v0.9.0, also genau die Version, die hier im Baum liegt -
   ein Zwei-Pass waere versionsvertraeglich, serialisiert aber die ganze Datei neu.
 
-Folge: Weg A (eigener Writer) braucht einen kleinen pdfkit-Patch (joshua-54q,
+Folge: Weg A (eigener Writer) braucht einen kleinen pdfkit-Patch (suntoad-54q,
 grob 150 bis 200 Zeilen: Rohobjekte, Katalog-Haken, Annotations-Haken, Rolle
 Form). Weg B (forms als Abhaengigkeit) wuerde den Strukturbaum und den gerade
 gruenen PDF/UA-Stand aufs Spiel setzen und bringt das fehlende Stueck gar nicht

@@ -1,7 +1,40 @@
 # Handoff
 
-Stand 2026-11-19, 15:35. Wer hier weitermacht, braucht diesen Text und das
-Repo /root/joshua.
+Stand 2026-11-22, 17:40. Wer hier weitermacht, braucht diesen Text und das
+Repo /root/suntoad.
+
+## Umbenannt: joshua -> suntoad (2026-11-22)
+
+Martin hat das Projekt umbenannt. Was jetzt gilt:
+
+- Modul `suntoad`, alle Importpfade `suntoad/...`.
+- `cmd/joshua` heißt `cmd/st`; das Binary heißt `st` (verkürzt, Martins
+  Entscheidung), nicht `suntoad`.
+- Profil: `profile.AppName` ist `suntoad`, die Umgebungsvariable heißt
+  `SUNTOAD_STATE_HOME`. Das Profil liegt damit unter
+  `~/.local/state/suntoad/<name>/` - ein vorhandenes Profil in
+  `~/.local/state/joshua/` wird NICHT automatisch übernommen; Cookies und
+  Verlauf bleiben dort liegen, bis jemand das Verzeichnis von Hand umbenennt.
+- Tickets: Präfix `suntoad`, alle 58 offenen/geschlossenen IDs umbenannt
+  (`bd rename-prefix suntoad-`), auch in den Beschreibungen.
+- Doku, Skripte und Kommentare tragen den neuen Namen; Messungen von vor der
+  Umbenennung nennen in `docs/messungen.md` jetzt ebenfalls die neuen Pfade
+  und das Binary `st`.
+
+Zwei Eigenheiten von bd, die dabei Zeit kosteten:
+
+- Ein Import brach mit "sqlite3: database is locked" ab, weil vier
+  Tombstone-Tickets (suntoad-6ao.1 bis .4) als "Umbenennung" erkannt wurden.
+  Lösung: `beads.db` aus dem JSONL neu bauen (`rm .beads/beads.db*`, dann
+  `bd import -i .beads/issues.jsonl --no-daemon`), danach umbenennen. Sicherung
+  des alten Stands lag unter /tmp/bdsave.
+- `bd export` setzt die Datenbank auf "out of sync"; ein
+  `bd sync --import-only --no-daemon` danach räumt das auf. Vor `bd list` also
+  erst synchronisieren.
+
+Der Gate-Lauf nach der Umbenennung war grün: gofmt leer, `go build ./...`,
+`go vet ./...`, `go test ./...` (alle Pakete ok), `st -plain` auf
+testdata/probe.html gibt wie vorher den Text.
 
 ## Stand 2026-11-21 (später)
 
@@ -10,7 +43,7 @@ Repo /root/joshua.
   `--normalize-headings` und `--normalize-lang` mitlaufen. Zeuge ist der
   veraPDF-Container, Aufruf in `scripts/verify-ua.sh` (`--user 0:0`, das Image
   kann /root nicht durchqueren).
-- Formulare (Epic joshua-kpo): entschieden ist Weg A, ein eigener Writer.
+- Formulare (Epic suntoad-kpo): entschieden ist Weg A, ein eigener Writer.
   pdfkit v0.21.0 ist dafür gepatcht (`docs/design/patches/`, anwenden mit
   `scripts/apply-pdfkit-patch.sh`, sonst fehlt `pdfkit.NewRawDict`): Rohobjekte,
   Katalog-Haken, Seiten-Annotation mit /P, Referenzauflösung, Rolle Form. Ein
@@ -20,14 +53,14 @@ Repo /root/joshua.
   Rechteck; der Browser nutzt dieselbe Sammlung. Der Live-Lauf für die Rechtecke
   sitzt auf einer eigenen Kopie der Seite, der Layout-Pfad des PDF ist
   unverändert (ein Layout ohne Skripte verlor ein Bild, eines mit Skripten
-  zeichnete es doppelt). Offen und als joshua-0u7 notiert: Seiten, deren Inhalt
+  zeichnete es doppelt). Offen und als suntoad-0u7 notiert: Seiten, deren Inhalt
   aus externen Skripten kommt, bleiben leer, weil der PDF-Bau von einer Datei
   ausgeht.
 - kpo.4 (Stufe 1) ist fertig: aus einem HTML-Formular wird ein ausfüllbares
   PDF (/AcroForm, Feld und Widget in einem Objekt, /TU mit dem Label, Kästchen
   mit beiden Darstellungen, Form-Tag mit /OBJR und ParentTree). forms.Read liest
   Namen, Arten und Werte zurück; veraPDF bemängelt nur noch die Schriften im
-  /DR (7.21.4.1-1, 7.21.7-1) - das ist Stufe 2, joshua-cfa. Epic joshua-kpo
+  /DR (7.21.4.1-1, 7.21.7-1) - das ist Stufe 2, suntoad-cfa. Epic suntoad-kpo
   geschlossen.
 - 0u7 ist fertig: `-url <adresse>` baut aus einer Adresse, das Layout läuft
   gegen die echte Adresse, damit Skripte und Bilder über http kommen. Von einer
@@ -46,8 +79,8 @@ Repo /root/joshua.
   --lang de bleibt von sechs Regeln eine (Tabellenstruktur), alle fünf
   Sprachregeln sind weg. Eine Heuristik auf dem Text ist bewusst nicht gebaut -
   als Ticket notiert, mit Messplan.
-- Nächster Schritt: joshua-cp4 (Text zerfällt in Ein-Wort-Zeilen, Messzahlen im
-  Ticket), danach die Sprach-Heuristik oder das Renderer-Epic joshua-6ao.
+- Nächster Schritt: suntoad-cp4 (Text zerfällt in Ein-Wort-Zeilen, Messzahlen im
+  Ticket), danach die Sprach-Heuristik oder das Renderer-Epic suntoad-6ao.
 
 ## Woher
 
@@ -69,13 +102,13 @@ docs/design/tagged-pdf.md.
   Überschriftsebene, Links mit Ziel, Text und Knoten, Kandidaten für
   Seitenumbrüche. Vier Tests, per Mutation geprüft.
 - fetch: eine Sitzung mit Cookie-Jar, Weiterleitungen, GET und Formular-POST,
-  dazu die ganze Kette Abruf, Layout, Text. Sechs Tests (joshua-ihr.2),
+  dazu die ganze Kette Abruf, Layout, Text. Sechs Tests (suntoad-ihr.2),
   gemessen auch am echten Netz.
-- cmd/joshua: der Browser. Anzeige aus dem vannevar-Code (internal/viewer,
+- cmd/st: der Browser. Anzeige aus dem vannevar-Code (internal/viewer,
   tcell), Bedienung wie w3m (j k, Leertaste b, g G, Tab, Enter, B F, / n N, q),
   -plain für die Ausgabe ohne Bildschirm. In tmux mit Tasten geprüft; drei
-  Tests in internal/browser (joshua-ihr.3).
-- Formulare (joshua-ihr.4): Felder kommen aus LiveDocument.Elements(), weil
+  Tests in internal/browser (suntoad-ihr.3).
+- Formulare (suntoad-ihr.4): Felder kommen aus LiveDocument.Elements(), weil
   der Paint-Strom sie nicht kennt; jede Feldzeile steht unter ihrem Label,
   Enter öffnet den Editor und schickt ab, S schickt ohne Editor ab, GET und
   POST über fetch. Ende zu Ende in tmux gegen einen lokalen Server geprüft;
@@ -84,7 +117,7 @@ docs/design/tagged-pdf.md.
 
 ## Nächster Schritt
 
-joshua-ihr.5: die Abnahme an einer Suchmaschine - Suche abschicken, Liste lesen, Treffer
+suntoad-ihr.5: die Abnahme an einer Suchmaschine - Suche abschicken, Liste lesen, Treffer
 öffnen, zurück, zweiter Treffer. Alles dafür ist gebaut; ob Google mitspielt
 (JavaScript, Einwilligungsseite, Bot-Prüfung), ist offen und ist genau der
 Punkt dieses Tickets. Wenn Google sperrt: DuckDuckGo-Lite oder Bing als
@@ -95,12 +128,12 @@ pixel je Spalte, gemessen werden muss sie an einem echten Terminal); ein Link
 ueber zwei Zeilen erscheint zweimal; Links ohne Text (Bilder) fehlen; der
 Verlauf lebt nur im Speicher.
 
-Im PDF-Strang liegt als Nächstes joshua-05f.4: veraPDF als fremder Zeuge, per
+Im PDF-Strang liegt als Nächstes suntoad-05f.4: veraPDF als fremder Zeuge, per
 podman (podman ist da, alpine liegt lokal). Ohne ihn bleibt PDF/UA eine
 Behauptung, und bis dahin schreibt das Werkzeug bewusst KEIN pdfuaid:part 1.
 
-Eigenständig: Epic joshua-kpo, ausfüllbare PDF-Formulare (AcroForm). Plan in
-docs/design/pdf-forms.md. joshua-kpo.1 ist eine Messung, joshua-kpo.3 eine
+Eigenständig: Epic suntoad-kpo, ausfüllbare PDF-Formulare (AcroForm). Plan in
+docs/design/pdf-forms.md. suntoad-kpo.1 ist eine Messung, suntoad-kpo.3 eine
 Entscheidung, die Martin treffen muss (eigener Writer oder go-pdfkit/forms als
 Abhängigkeit); der Writer (.4) hängt an beiden.
 

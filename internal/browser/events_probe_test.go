@@ -12,8 +12,8 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"joshua/fetch"
-	"joshua/textlayer"
+	"suntoad/fetch"
+	"suntoad/textlayer"
 )
 
 func findID(n *dom.Node, id string) *dom.Node {

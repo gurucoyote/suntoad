@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-54q: pdfkit kept its object model private, so nothing outside could
+// suntoad-54q: pdfkit kept its object model private, so nothing outside could
 // add an /AcroForm. The patch in docs/design/patches (applied by
 // scripts/apply-pdfkit-patch.sh) opens four doors: raw objects, a catalog
 // entry, a page annotation, and the Form role. This test walks through the

@@ -1,7 +1,7 @@
 package pdfdoc
 
-// joshua-kpo.2: the PDF path knows the page's controls. It is not writing an
-// /AcroForm yet (that is joshua-kpo.4), so what it can be held to is the count
+// suntoad-kpo.2: the PDF path knows the page's controls. It is not writing an
+// /AcroForm yet (that is suntoad-kpo.4), so what it can be held to is the count
 // the build reports and the promise that a page without controls still takes
 // the plain path.
 
@@ -37,7 +37,7 @@ func TestFormProbeCountsItsFields(t *testing.T) {
 	text := string(pdf)
 	for _, want := range []string{
 		"/AcroForm",
-		"/NeedAppearances false", // the appearance is the writer's (joshua-cfa)
+		"/NeedAppearances false", // the appearance is the writer's (suntoad-cfa)
 		"/DA (/F1 10.0 Tf 0 g)",  // the appearance is drawn in the embedded face
 		"/TU (Suchbegriff)",      // the label a reader announces (7.18.1-3)
 		"/Subtype /Widget",

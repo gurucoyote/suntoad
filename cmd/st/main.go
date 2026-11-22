@@ -1,4 +1,4 @@
-// Command joshua is the terminal browser: it fetches a page, lays it out at
+// Command st is the terminal browser: it fetches a page, lays it out at
 // the terminal's width and shows it as text, w3m-style. Text is the whole
 // point - there is no picture, only what a screen reader can read.
 //
@@ -17,11 +17,11 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"joshua/fetch"
-	"joshua/internal/browser"
-	"joshua/internal/viewer"
-	"joshua/nav"
-	"joshua/profile"
+	"suntoad/fetch"
+	"suntoad/internal/browser"
+	"suntoad/internal/viewer"
+	"suntoad/nav"
+	"suntoad/profile"
 )
 
 func main() {
@@ -33,7 +33,7 @@ func main() {
 	flag.Parse()
 
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: joshua [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] URL|FILE")
 		os.Exit(2)
 	}
 	target := flag.Arg(0)
@@ -43,7 +43,7 @@ func main() {
 
 	prof, err := profile.Open(*profName)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "joshua: profile: %v\n", err)
+		fmt.Fprintf(os.Stderr, "st: profile: %v\n", err)
 		os.Exit(1)
 	}
 	sess := fetch.New()
@@ -52,7 +52,7 @@ func main() {
 	sess.SetStore(prof)
 	defer func() {
 		if err := prof.Save(); err != nil {
-			fmt.Fprintf(os.Stderr, "joshua: profile not saved: %v\n", err)
+			fmt.Fprintf(os.Stderr, "st: profile not saved: %v\n", err)
 		}
 	}()
 	w := *cols
@@ -61,7 +61,7 @@ func main() {
 	}
 	page, err := browser.Load(ctx, sess, target, w)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "joshua: %v\n", err)
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -73,7 +73,7 @@ func main() {
 		return
 	}
 	if err := run(ctx, sess, prof, page); err != nil {
-		fmt.Fprintf(os.Stderr, "joshua: %v\n", err)
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
 	}
 }

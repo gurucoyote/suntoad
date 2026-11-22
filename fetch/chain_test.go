@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"joshua/textlayer"
+	"suntoad/textlayer"
 )
 
 // TestFetchedPageBecomesText is the chain the browser stands on, end to end on

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
 // TestScriptsRunInTheLayout settles a question by measurement, because it was

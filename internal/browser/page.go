@@ -4,7 +4,7 @@
 // knows what following it means.
 //
 // This is the part between the network and the screen; drawing and keys live
-// in cmd/joshua.
+// in cmd/st.
 package browser
 
 import (
@@ -21,11 +21,11 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"joshua/fetch"
-	"joshua/internal/mdhtml"
-	"joshua/nav"
-	"joshua/profile"
-	"joshua/textlayer"
+	"suntoad/fetch"
+	"suntoad/internal/mdhtml"
+	"suntoad/nav"
+	"suntoad/profile"
+	"suntoad/textlayer"
 )
 
 // pxPerCol is how wide one terminal column is in device pixels, and

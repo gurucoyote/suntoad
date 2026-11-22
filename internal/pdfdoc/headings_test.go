@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-aqw: the heading order PDF/UA-1 asks for (7.4.2-1), produced on the
+// suntoad-aqw: the heading order PDF/UA-1 asks for (7.4.2-1), produced on the
 // HTML source so the structure tree comes out ordered while the page itself
 // stays as it was written. Off by default.
 

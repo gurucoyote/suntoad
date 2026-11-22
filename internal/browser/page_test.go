@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
 func load(t *testing.T, target string, cols int) *Page {

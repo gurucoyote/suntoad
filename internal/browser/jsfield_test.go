@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
-// TestFieldWithoutFormIsDrivenByItsScript is the acceptance of joshua-kqj:
+// TestFieldWithoutFormIsDrivenByItsScript is the acceptance of suntoad-kqj:
 // a control bound to a keyup handler instead of a form is filled and the
 // page's own handler runs, so its result shows up in the text.
 func TestFieldWithoutFormIsDrivenByItsScript(t *testing.T) {

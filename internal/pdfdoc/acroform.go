@@ -1,10 +1,10 @@
 package pdfdoc
 
-// AcroForm: the page's controls become fields a reader can fill (joshua-kpo.4,
+// AcroForm: the page's controls become fields a reader can fill (suntoad-kpo.4,
 // stage 1). Stage 1 means /NeedAppearances - the viewer draws a text field's
 // value itself -, so the writer only has to get the field tree, the widgets and
 // the values right. The appearances the reader draws for itself are stage 2
-// (joshua-cfa); a checkbox is the exception and carries its two states already,
+// (suntoad-cfa); a checkbox is the exception and carries its two states already,
 // because a box nobody can see ticked is not a box.
 //
 // What is written, per field:
@@ -23,7 +23,7 @@ import (
 
 	"github.com/go-pdfkit/pdfkit"
 
-	"joshua/textlayer"
+	"suntoad/textlayer"
 )
 
 // Field flags (ISO 32000-1, Table 227), the ones this writer sets.
@@ -44,7 +44,7 @@ func addAcroForm(doc *pdfkit.Document, pages []pageTarget, fields []textlayer.Fi
 		return 0
 	}
 
-	// One embedded face for every field, the body's own (joshua-cfa): the
+	// One embedded face for every field, the body's own (suntoad-cfa): the
 	// standard-14 fonts would have left the file outside PDF/UA, because they
 	// cannot be embedded and carry no ToUnicode map.
 	face, err := newFormFont(doc)

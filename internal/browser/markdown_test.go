@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
-	"joshua/nav"
+	"suntoad/fetch"
+	"suntoad/nav"
 )
 
 const sampleMD = `---

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
-// TestClickFieldTogglesCheckbox is the acceptance of joshua-ihr.7: the engine
+// TestClickFieldTogglesCheckbox is the acceptance of suntoad-ihr.7: the engine
 // fires the events but has no default action, so the browser flips the state
 // itself and the page sees it, both through "click" and through "change".
 func TestClickFieldTogglesCheckbox(t *testing.T) {

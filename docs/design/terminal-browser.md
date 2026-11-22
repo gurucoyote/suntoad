@@ -3,7 +3,7 @@
 Ziel, erklärt von Martin am 2026-11-19. Dieses Dokument hält das Ziel und die
 offenen Fragen fest. Es verspricht nichts, was nicht gemessen ist.
 
-Tickets: Epic joshua-ihr, Aufgaben joshua-ihr.1 (Textschicht), .2 (Abruf),
+Tickets: Epic suntoad-ihr, Aufgaben suntoad-ihr.1 (Textschicht), .2 (Abruf),
 .3 (TUI, blockiert von .1), .4 (Formulare, blockiert von .2), .5 (Abnahme an
 Google, blockiert von .3 und .4).
 
@@ -73,7 +73,7 @@ TUI mit tcell, nicht zeilenweise Ausgabe.
 Übernommen aus /root/vannevar nach internal/viewer (viewer.go, document.go,
 tcell.go) und internal/ui/width, mit angepassten Importpfaden: Zeilenpuffer,
 Cursor, Scrollen, Statuszeile, Suche (RE2, wörtlich, fuzzy), Auswahl. Die
-Bedienelemente liegen in cmd/joshua, weil sie hier anders heißen.
+Bedienelemente liegen in cmd/st, weil sie hier anders heißen.
 
 Was der Browser kann (Stand 2026-11-19):
 
@@ -161,7 +161,7 @@ Was fehlt und beim Lesen auffällt: Wikipedia beginnt mit seinem Kopf
 (Spendenaufruf, Anmelden, Menü). Ein Sprung zum Inhalt - erste Überschrift
 oder Hauptbereich - würde blindes Lesen deutlich abkürzen.
 
-## Lese-Tasten (joshua-chm, gebaut 2026-11-19)
+## Lese-Tasten (suntoad-chm, gebaut 2026-11-19)
 
 Die Bedienung folgt einer NVDA-Leseansicht: h/H Überschrift vor und zurück,
 1 bis 6 die nächste Überschrift dieser Stufe, mit Shift (! " § $ % &) die
@@ -201,7 +201,7 @@ Zeile sind ein Ziel, ein Link über zwei Zeilen ist trotzdem eines.
 - Was ist die Abnahme? Ein Vorschlag: eine Google-Suche abschicken, die
   Ergebnisliste lesen, den ersten Treffer öffnen, zurück, zweiter Treffer.
   Erst wenn das geht, ist "praxistauglich" belegt.
-- Wird der Browser ein eigenes Kommando (joshua) oder eine Bibliothek mit
+- Wird der Browser ein eigenes Kommando (suntoad) oder eine Bibliothek mit
   Beispiel-Kommando?
 
 ## Grenzen, die jetzt schon klar sind

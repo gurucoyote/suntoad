@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
 // TestScriptRunsOnce guards the pass that mounts an app: the element index and

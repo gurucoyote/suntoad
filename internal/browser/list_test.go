@@ -3,7 +3,7 @@ package browser
 import (
 	"testing"
 
-	"joshua/nav"
+	"suntoad/nav"
 )
 
 // TestListPageRowsAreLinks checks the shape the history view relies on: every

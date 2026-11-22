@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Scope: entire joshua repository.
+Scope: entire suntoad repository.
 
 ## Project intent
 
-joshua is a terminal-based browser on a Go web engine, built to be usable by
+suntoad is a terminal-based browser on a Go web engine, built to be usable by
 a blind screenreader user. The goal is stated by Martin, 2026-11-19: a fully
 usable browser with w3m-style operation, practical enough for real pages,
 search engines included.
@@ -18,8 +18,9 @@ Two things belong to the project, in this order:
 
 Anything that only serves one of these two belongs elsewhere.
 
-The name is from WarGames (1983): the machine is WOPR, Joshua is the name
-Falken gave it.
+The project was called joshua until 2026-11-22; that name came from WarGames
+(1983) - the machine is WOPR, Joshua is the name Falken gave it. Old commit
+messages still carry it.
 
 ## Where it comes from
 
@@ -44,8 +45,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `internal/viewer/`, `internal/ui/width/`: the screen, copied from
   /root/vannevar (Martin, 2026-11-19): line buffer, cursor, scrolling, status
   line, search. Import paths adapted, nothing else.
-- `cmd/joshua/`: the browser itself, w3m-style keys; `-plain` prints the text
-  instead, which is also what the tests read.
+- `cmd/st/`: the browser itself, w3m-style keys; the binary is `st`; `-plain`
+  prints the text instead, which is also what the tests read.
 - `textlayer/`: the text of a laid-out page as lines, blocks, headings,
   links and page cut candidates. It records the paint stream, because the
   engine gives no public way into the layout; the reason and its limits are
@@ -56,11 +57,11 @@ keeps a one-line trace to this repository. The prose that led there stays in
   with the measured result of stage one.
 - `docs/design/renderer.md`: the plan to make the renderer exchangeable - an
   interface in our words, the engine as one implementation, a CDP client
-  (Obscura/Chrome) as the other. Nothing of it is built (epic `joshua-6ao`).
+  (Obscura/Chrome) as the other. Nothing of it is built (epic `suntoad-6ao`).
 - `docs/design/terminal-browser.md`: the goal of the browser and the open
   questions, deliberately without a promise.
 - `docs/design/pdf-forms.md`: fillable PDF forms (AcroForm) from HTML forms,
-  with what the two libraries do and do not offer. Epic joshua-kpo.
+  with what the two libraries do and do not offer. Epic suntoad-kpo.
 - `docs/messungen.md`: measured numbers with the command that produced them.
 - `HANDOFF.md`: state for the next session.
 
@@ -79,7 +80,7 @@ Zwei Abhängigkeiten, beide bewusst:
 
 Further dependencies only by Martin's decision.
 
-joshua itself is BSD-3-Clause (see `LICENSE`). Taking a dependency in is a
+suntoad itself is BSD-3-Clause (see `LICENSE`). Taking a dependency in is a
 licence decision, not only a technical one: every new module has to be looked
 at before it lands in `go.mod`.
 
@@ -95,7 +96,7 @@ genannt:
 Drei Fragen, in dieser Reihenfolge:
 
 1. Darf ich es benutzen? Alles außer GPL, AGPL und "keine Lizenz" ist in der
-   Regel unproblematisch für dieses Projekt; GPL/AGPL würde joshua als
+   Regel unproblematisch für dieses Projekt; GPL/AGPL würde suntoad als
    Ganzes mitziehen, das ist eine eigene Entscheidung Martins. Ohne Lizenzdatei
    gilt: alle Rechte vorbehalten, also nicht benutzen.
 2. Welche Pflichten entstehen? MIT und BSD verlangen den Copyright-Hinweis,
@@ -103,13 +104,13 @@ Drei Fragen, in dieser Reihenfolge:
    und die Weitergabe des Lizenztextes; bei Apache muss die NOTICE also
    mitgeliefert werden, sonst ist die Lizenz verletzt, nicht nur unsauber.
 3. Passt es zum Rest? Die Lizenz des Fremdmoduls bleibt die des Fremdmoduls;
-   joshua darf BSD-3 bleiben, solange die Pflichten erfüllt sind. Ein
+   suntoad darf BSD-3 bleiben, solange die Pflichten erfüllt sind. Ein
    Copyleft-Modul in einer Bibliothek, die wir weitergeben, ändert dagegen
    die Lizenz des Ganzen.
 
 Der Befund (Modul, Lizenz, Pflichten) gehört in den Commit-Text oder ins
 Ticket. Die Lizenztexte selbst werden nicht kopiert, solange wir kein Binary
-weitergeben; wer joshua später als fertiges Programm verteilt, muss sie
+weitergeben; wer suntoad später als fertiges Programm verteilt, muss sie
 beilegen.
 
 Code and solutions may be copied from `/root/akmesh` into this repository.
@@ -128,7 +129,7 @@ in the commit message where it came from.
 `GOTOOLCHAIN=auto` is required: the engine pins Go 1.27.4, the installed
 toolchain is older and gets fetched on first use.
 
-The build also needs joshua's pdfkit patch, which opens the object model for
+The build also needs suntoad's pdfkit patch, which opens the object model for
 AcroForm (docs/design/pdf-forms.md). After a fresh module cache:
 
     scripts/apply-pdfkit-patch.sh
@@ -143,7 +144,7 @@ mutation.
 
 ## Tickets
 
-Tickets are kept with bd in `.beads/`, prefix `joshua`, config has
+Tickets are kept with bd in `.beads/`, prefix `suntoad`, config has
 `no-daemon: true`:
 
     bd create ... --no-daemon

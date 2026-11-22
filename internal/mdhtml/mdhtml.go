@@ -1,5 +1,5 @@
 // Package mdhtml turns a Markdown file into the HTML the browser already
-// understands. That is the whole trick behind reading Markdown in joshua:
+// understands. That is the whole trick behind reading Markdown in suntoad:
 // after this step the page is an ordinary document, so headings, lists and
 // links work with the same keys as on a web page - no second view, no second
 // set of keys.

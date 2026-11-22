@@ -1,6 +1,6 @@
 #!/bin/sh
-# Applies joshua's pdfkit patch: raw objects, a catalog hook, a page-annotation
-# hook and the Form role (joshua-54q, docs/design/pdf-forms.md).
+# Applies suntoad's pdfkit patch: raw objects, a catalog hook, a page-annotation
+# hook and the Form role (suntoad-54q, docs/design/pdf-forms.md).
 #
 # pdfkit keeps the object model private, so an /AcroForm cannot be added from
 # outside. The patch is small and sits on the pinned version; after a module

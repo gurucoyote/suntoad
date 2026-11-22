@@ -33,7 +33,7 @@ func layoutFile(t *testing.T, path string) *Doc {
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
-	return layout(t, string(b), "file:///root/joshua/testdata/")
+	return layout(t, string(b), "file:///root/suntoad/testdata/")
 }
 
 // TestProbeTextIsCompleteAndInOrder is the promise of the layer, not a

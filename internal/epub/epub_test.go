@@ -12,7 +12,7 @@ import (
 	"io"
 	"strings"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 	"testing"
 )
 

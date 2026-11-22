@@ -1,6 +1,6 @@
 package browser
 
-import "joshua/nav"
+import "suntoad/nav"
 
 // ListItem is one row of a page the browser builds itself, such as the
 // history: the text to show, and where Enter on that row leads.

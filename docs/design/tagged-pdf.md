@@ -3,7 +3,7 @@
 Stand 2026-11-19. Der Plan, der im Startpad entstand, mit dem gemessenen
 Ergebnis von Stufe eins. Herkunft: /root/docs/getaggte-pdfs.md.
 
-Tickets: Epic joshua-05f, Aufgaben joshua-05f.1 (mehrseitig), .2 (Link-
+Tickets: Epic suntoad-05f, Aufgaben suntoad-05f.1 (mehrseitig), .2 (Link-
 Annotationen), .3 (PDF/UA-Metadaten), .4 (veraPDF), .5 (Figur mit Alt-Text).
 
 ## Worum es geht
@@ -81,7 +81,7 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
    genau eine fehlende Sache (7.1-8, der XMP-Strom). Mit Options.PDFUA (Option
    -ua) sagen Probe und Figur PASS über PDF/UA-1. Auf echten Seiten bleibt ein
    Befund: 7.4.2-1, die Überschriftenfolge folgt dem Quelltext und beginnt nicht
-   zwingend bei H1 (Ticket joshua-aqw). Deshalb ist PDF/UA eine Option, kein
+   zwingend bei H1 (Ticket suntoad-aqw). Deshalb ist PDF/UA eine Option, kein
    Standard.
 5. Figuren mit Alt-Text: erledigt 2026-11-21. testdata/figure.html (eigene Probe,
    weil die Zeilenzahlen der Browser-Tests an probe.html hängen), Test prüft

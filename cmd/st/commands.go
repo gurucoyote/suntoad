@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"joshua/internal/browser"
-	"joshua/internal/docx"
-	"joshua/internal/epub"
-	"joshua/internal/pdfdoc"
-	"joshua/internal/webfonts"
+	"suntoad/internal/browser"
+	"suntoad/internal/docx"
+	"suntoad/internal/epub"
+	"suntoad/internal/pdfdoc"
+	"suntoad/internal/webfonts"
 )
 
 // command runs a line typed after ':'. It is deliberately small: open, the
@@ -264,7 +264,7 @@ func (a *app) saveEpub(name string) error {
 	defer out.Close()
 	ua := a.sess.Engine().UserAgent
 	load := func(u string) ([]byte, error) { return loadImage(a.sess.Client(), ua, u) }
-	meta := epub.Meta{Title: a.page.Title, Author: "joshua", Fonts: a.pageFonts()}
+	meta := epub.Meta{Title: a.page.Title, Author: "suntoad", Fonts: a.pageFonts()}
 	stats, err := epub.FromHTML(out, []byte(a.page.Source()), a.page.BaseURL(), meta, load)
 	if err != nil {
 		a.msg = "kein epub: " + err.Error()
@@ -285,7 +285,7 @@ func (a *app) savePDF(name string) error {
 		a.msg = err.Error()
 		return nil
 	}
-	tmp, err := os.CreateTemp("", "joshua-*.html")
+	tmp, err := os.CreateTemp("", "suntoad-*.html")
 	if err != nil {
 		a.msg = "kein Zwischenfile: " + err.Error()
 		return nil

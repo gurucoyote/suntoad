@@ -20,8 +20,8 @@ import (
 	"github.com/go-webengine/engine/dom"
 	"github.com/go-webengine/engine/pdfcanvas"
 
-	"joshua/fetch"
-	"joshua/textlayer"
+	"suntoad/fetch"
+	"suntoad/textlayer"
 )
 
 // Stats counts what PaintVector drew.
@@ -46,7 +46,7 @@ type Options struct {
 	Chrome Chrome
 	// PDFUA claims ISO 14289-1 (PDF/UA-1): the XMP metadata stream with the
 	// title and the pdfuaid:part identification. It is a claim, not a proof -
-	// veraPDF has to agree (joshua-05f.4, docs/messungen.md), and the claim
+	// veraPDF has to agree (suntoad-05f.4, docs/messungen.md), and the claim
 	// needs Tagged, Title and Lang to be anything but a lie. Without Tagged it
 	// is refused rather than written.
 	PDFUA bool
@@ -179,7 +179,7 @@ func build(src []byte, base, fileRoot, fallbackTitle, fallbackLang string, e *en
 	// images the page loads lazily or draws them twice (measured 2026-11-21 on
 	// vuejs.org, docs/messungen.md). For a form on a plain page both geometries
 	// are the same. Where they differ, the widget rectangle may sit off - that
-	// is joshua-kpo.4's problem to solve, not a reason to lose text.
+	// is suntoad-kpo.4's problem to solve, not a reason to lose text.
 	fields := fieldRects(ctx, string(src), base, fileRoot, viewport)
 
 	start := time.Now()

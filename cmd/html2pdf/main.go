@@ -10,9 +10,9 @@ import (
 	"os"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 
-	"joshua/internal/pdfdoc"
+	"suntoad/internal/pdfdoc"
 )
 
 func main() {
@@ -63,7 +63,7 @@ func run(args []string, stderr *os.File) int {
 	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d links=%d controls=%d fields=%d tagged=%v\n",
 		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, p.Controls, p.Fields, *tagged)
 	// The claim is reported from the result, not from the request: a page with
-	// no language is written without it (joshua-auo).
+	// no language is written without it (suntoad-auo).
 	if *ua {
 		if p.PDFUA {
 			fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))

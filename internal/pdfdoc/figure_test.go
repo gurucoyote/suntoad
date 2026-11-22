@@ -1,6 +1,6 @@
 package pdfdoc
 
-// The figure probe: joshua-05f.5. tags.go in pdfcanvas turns an <img> into a
+// The figure probe: suntoad-05f.5. tags.go in pdfcanvas turns an <img> into a
 // Figure with /Alt from its alt text, and the browser announces "[Bild: ...]"
 // in the text view. Neither was proven for this project before: the shared probe
 // testdata/probe.html has no picture, and the line counts of the browser tests
@@ -28,7 +28,7 @@ func buildFigureProbe(t *testing.T, tagged bool) string {
 	return string(b)
 }
 
-// TestFigureCarriesItsAltText is the acceptance of joshua-05f.5: the picture is
+// TestFigureCarriesItsAltText is the acceptance of suntoad-05f.5: the picture is
 // a Figure in the structure tree, its description is the alt text, and both
 // belong to the tagged document only. A screen reader reads "Ein rotes
 // Rechteck" where a sighted reader sees the picture; without /Alt it would read

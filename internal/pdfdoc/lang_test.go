@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-ni8: a /Lang that is not an RFC 3066 tag fails PDF/UA-1 (rule 7.2-29).
+// suntoad-ni8: a /Lang that is not an RFC 3066 tag fails PDF/UA-1 (rule 7.2-29).
 // The page's "de_DE" becomes "de-DE" when the caller asks for it, and nothing
 // else in the source is touched.
 

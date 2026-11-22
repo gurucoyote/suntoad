@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-cfa: the fields draw themselves. These tests read the PDF back as
+// suntoad-cfa: the fields draw themselves. These tests read the PDF back as
 // text - the appearance streams are uncompressed, so a value can be found in
 // them literally - and measure the wrapping on the parsed face.
 
@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-opentype/opentype"
 
-	"joshua/internal/webfonts"
-	"joshua/textlayer"
+	"suntoad/internal/webfonts"
+	"suntoad/textlayer"
 )
 
 func buildFormPDF(t *testing.T) string {
@@ -37,7 +37,7 @@ func TestFieldsDrawThemselves(t *testing.T) {
 		"/FontFile2",             // the face travels with the file (7.21.4.1-1)
 		// Its own ToUnicode map (7.21.7-1). The body fonts have maps too, so the
 		// comment the map starts with is what tells them apart.
-		"joshua: field appearances",
+		"suntoad: field appearances",
 		"/WinAnsiEncoding",
 		"/Lora-Regular",
 		"(Terminalemulator) Tj", // the text field's value, drawn

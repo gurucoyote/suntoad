@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-ni8: PDF/UA-1 rule 7.2-29 wants every /Lang to be a Language-Tag as
+// suntoad-ni8: PDF/UA-1 rule 7.2-29 wants every /Lang to be a Language-Tag as
 // RFC 3066 defines it - "de-DE", never "de_DE". A page that writes its language
 // with an underscore reaches the structure tree unchanged (the engine copies
 // the attribute, pdfcanvas/tags.go), and veraPDF rejects the whole document for

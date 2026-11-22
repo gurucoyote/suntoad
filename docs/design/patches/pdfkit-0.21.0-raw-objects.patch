@@ -120,7 +120,7 @@
 +}
 +
 +// ---------------------------------------------------------------------------
-+// Raw objects (joshua patch): the parts of the format this writer does not
++// Raw objects (suntoad patch): the parts of the format this writer does not
 +// model, built by the caller and written as indirect objects.
 +// ---------------------------------------------------------------------------
 +// Raw objects: the parts of the format this writer does not model, built by the

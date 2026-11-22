@@ -4,7 +4,7 @@ Stand 2026-11-19. Ein eigenes Vorhaben neben Tagged PDF und Browser, von
 Martin an diesem Tag als Epic angelegt. Es verspricht nichts, was nicht
 gemessen ist.
 
-Tickets: Epic joshua-kpo, Aufgaben joshua-kpo.1 (Messung), .2 (Feld-
+Tickets: Epic suntoad-kpo, Aufgaben suntoad-kpo.1 (Messung), .2 (Feld-
 beschreibung), .3 (Entscheidung), .4 (Writer).
 
 ## Das Ziel
@@ -58,7 +58,7 @@ ist: Annotation plus OBJR am Element.
 
 1. Eigener Writer in diesem Repo, oder go-pdfkit/forms als zusätzliche
    Abhängigkeit? AGENTS.md sagt: weitere Abhängigkeiten nur mit Martins
-   Entscheidung. Das ist joshua-kpo.3.
+   Entscheidung. Das ist suntoad-kpo.3.
 2. Umfang: nur Textfeld und Knopf, oder auch Auswahl, Checkbox, Radio,
    Datei-Upload?
 3. Vorbelegung übernehmen: value und checked aus der HTML-Seite als /V?
@@ -67,8 +67,8 @@ ist: Annotation plus OBJR am Element.
 
 ## Reihenfolge
 
-1. Messung (joshua-kpo.1): was der Paint-Strom an Feldinformationen hergibt.
-2. Feldbeschreibung in textlayer (joshua-kpo.2), hängt an .1. **Erledigt
+1. Messung (suntoad-kpo.1): was der Paint-Strom an Feldinformationen hergibt.
+2. Feldbeschreibung in textlayer (suntoad-kpo.2), hängt an .1. **Erledigt
    2026-11-21**: `textlayer.Field`/`Fields` mit Art, Name, Label, Wert,
    Optionen, Zustand und Rechteck; der Browser nutzt dieselbe Sammlung. Der
    Live-Lauf für die Rechtecke sitzt auf einer eigenen Kopie der Seite, der
@@ -77,12 +77,12 @@ ist: Annotation plus OBJR am Element.
    (docs/messungen.md). Grenze daraus: weicht die Geometrie der Skript-Fassung
    von der gedruckten ab, kann ein Widget-Rechteck daneben sitzen - das ist beim
    Writer zu lösen.
-3. Entscheidung über den Writer (joshua-kpo.3), parallel möglich.
-4. Writer (joshua-kpo.4), hängt an .2 und .3. **Stufe 1 erledigt 2026-11-21**:
+3. Entscheidung über den Writer (suntoad-kpo.3), parallel möglich.
+4. Writer (suntoad-kpo.4), hängt an .2 und .3. **Stufe 1 erledigt 2026-11-21**:
    /AcroForm, Feld und Widget in einem Objekt, /TU, Form-Tag mit /OBJR,
    /StructParent und ParentTree, /NeedAppearances. Kästchen bringen ihre beiden
    Darstellungen mit. Submit- und Dateifelder werden nicht geschrieben. Offen
-   und in joshua-cfa: eigene Darstellungen für Textfelder und eingebettete
+   und in suntoad-cfa: eigene Darstellungen für Textfelder und eingebettete
    Schriften im /DR (veraPDF 7.21.4.1-1, 7.21.7-1).
 
 ## Grenzen, die jetzt schon klar sind

@@ -8,7 +8,7 @@ import (
 	"github.com/go-webengine/engine/dom"
 	"github.com/go-webengine/engine/layout"
 
-	"joshua/textlayer"
+	"suntoad/textlayer"
 )
 
 // buildLines turns a recorded paint stream into display lines: a blank line

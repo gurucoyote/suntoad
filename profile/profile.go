@@ -46,11 +46,11 @@ type Profile struct {
 const historyLimit = 500
 
 // AppName is the directory the browser keeps its profiles under.
-const AppName = "joshua"
+const AppName = "suntoad"
 
 // Dir returns the profile's directory, in the place the operating system
 // expects application state: XDG_STATE_HOME under Linux, Application Support
-// under macOS, LocalAppData under Windows. JOSHUA_STATE_HOME overrides the
+// under macOS, LocalAppData under Windows. SUNTOAD_STATE_HOME overrides the
 // base directory on every system, which is what tests and a portable install
 // use.
 func Dir(name string) (string, error) {
@@ -71,7 +71,7 @@ func stateHome() (string, error) {
 // stateHomeFor is the path decision on its own, so it can be checked for all
 // three systems on one machine.
 func stateHomeFor(goos string, getenv func(string) string, home func() (string, error)) (string, error) {
-	if v := getenv("JOSHUA_STATE_HOME"); v != "" {
+	if v := getenv("SUNTOAD_STATE_HOME"); v != "" {
 		return filepath.Join(v, AppName), nil
 	}
 	switch goos {

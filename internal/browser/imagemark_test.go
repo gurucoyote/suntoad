@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
 // pngBytes is a 4x2 red picture, small enough to inline as a data URL.
@@ -117,7 +117,7 @@ func TestLocalPageLoadsItsOwnImage(t *testing.T) {
 	}
 }
 
-// TestImageLineKeepsTheAddress is what :saveImage needs (joshua-lnv.2): the
+// TestImageLineKeepsTheAddress is what :saveImage needs (suntoad-lnv.2): the
 // image line carries the picture's absolute address, so the command can fetch
 // it without asking the engine and without knowing the page. A relative src is
 // resolved against the page's base, a data URL stays what it is.

@@ -20,13 +20,13 @@ func TestStateHomeForSystem(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"linux, XDG gesetzt", "linux", map[string]string{"XDG_STATE_HOME": "/xdg/state"}, "/xdg/state/joshua"},
-		{"linux, ohne XDG", "linux", map[string]string{}, "/home/martin/.local/state/joshua"},
-		{"macos", "darwin", map[string]string{}, "/home/martin/Library/Application Support/joshua"},
-		{"windows, LOCALAPPDATA gesetzt", "windows", map[string]string{"LOCALAPPDATA": `C:\Users\martin\AppData\Local`}, filepath.Join(`C:\Users\martin\AppData\Local`, "joshua")},
-		{"windows, ohne LOCALAPPDATA", "windows", map[string]string{}, filepath.Join("/home/martin", "AppData", "Local", "joshua")},
-		{"Ueberschreiben gilt ueberall", "darwin", map[string]string{"JOSHUA_STATE_HOME": "/daten"}, "/daten/joshua"},
-		{"Ueberschreiben schlaegt XDG", "linux", map[string]string{"XDG_STATE_HOME": "/xdg", "JOSHUA_STATE_HOME": "/daten"}, "/daten/joshua"},
+		{"linux, XDG gesetzt", "linux", map[string]string{"XDG_STATE_HOME": "/xdg/state"}, "/xdg/state/suntoad"},
+		{"linux, ohne XDG", "linux", map[string]string{}, "/home/martin/.local/state/suntoad"},
+		{"macos", "darwin", map[string]string{}, "/home/martin/Library/Application Support/suntoad"},
+		{"windows, LOCALAPPDATA gesetzt", "windows", map[string]string{"LOCALAPPDATA": `C:\Users\martin\AppData\Local`}, filepath.Join(`C:\Users\martin\AppData\Local`, "suntoad")},
+		{"windows, ohne LOCALAPPDATA", "windows", map[string]string{}, filepath.Join("/home/martin", "AppData", "Local", "suntoad")},
+		{"Ueberschreiben gilt ueberall", "darwin", map[string]string{"SUNTOAD_STATE_HOME": "/daten"}, "/daten/suntoad"},
+		{"Ueberschreiben schlaegt XDG", "linux", map[string]string{"XDG_STATE_HOME": "/xdg", "SUNTOAD_STATE_HOME": "/daten"}, "/daten/suntoad"},
 	}
 	for _, c := range cases {
 		got, err := stateHomeFor(c.goos, env(c.env), home)
@@ -53,7 +53,7 @@ func TestStateHomeNeedsAHome(t *testing.T) {
 
 // TestDirEndsInProfileName keeps the layout: <base>/<name>.
 func TestDirEndsInProfileName(t *testing.T) {
-	t.Setenv("JOSHUA_STATE_HOME", t.TempDir())
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir())
 	dir, err := Dir("arbeit")
 	if err != nil {
 		t.Fatalf("Dir: %v", err)

@@ -1,12 +1,13 @@
-# joshua
+# suntoad
 
 Ein terminal-basierter Browser auf einer eigenen, in Go geschriebenen
 Web-Engine. Ziel ist ein Browser, den ein Screenreader-Nutzer wirklich
 bedienen kann: Text zuerst, Tasten wie bei w3m oder lynx, und genug Können
 für echte Seiten, nicht nur für eine Beispielseite.
 
-Der Name kommt aus WarGames (1983): der Rechner heißt WOPR, Joshua ist der
-Name, den Falken ihm gab.
+Bis zum 22.11.2026 hieß das Projekt joshua; der Name kam aus WarGames (1983):
+der Rechner heißt WOPR, Joshua ist der Name, den Falken ihm gab. Alte
+Commit-Texte tragen ihn noch, der Code nicht mehr.
 
 ## Stand
 
@@ -16,21 +17,21 @@ dem 2026-11-19 auch mehrseitig; die Schnitte fallen zwischen Zeilen, nie
 innerhalb einer. Die Textschicht `textlayer` steht ebenfalls: sie liest aus
 dem Paint-Strom eines fertigen Layouts die Zeilen in Lesereihenfolge, die
 Blöcke mit Rolle und Überschriftsebene, die Links mit Ziel und die Kandidaten
-für Seitenumbrüche. Der Browser ist seit dem 2026-11-19 benutzbar: `cmd/joshua`
+für Seitenumbrüche. Der Browser ist seit dem 2026-11-19 benutzbar: `cmd/st`
 holt eine Seite, legt sie auf die Terminalbreite aus und zeigt den Text, mit
 Links zum Folgen und Verlauf zurück.
 
 - Erster Artefakt, gemessen: siehe `docs/messungen.md`.
 - Plan und Stufen für das getaggte PDF: `docs/design/tagged-pdf.md`.
 - Ziel, Aufbau und Grenzen des Browsers: `docs/design/terminal-browser.md`.
-- Wo es weitergeht: `HANDOFF.md`, Tickets im Repo (bd, Prefix `joshua`).
+- Wo es weitergeht: `HANDOFF.md`, Tickets im Repo (bd, Prefix `suntoad`).
 
 ## Der Browser
 
-    go run ./cmd/joshua https://de.wikipedia.org/wiki/Terminalemulator
-    go run ./cmd/joshua -profile arbeit https://beispiel.de/   # eigenes Profil
+    go run ./cmd/st https://de.wikipedia.org/wiki/Terminalemulator
+    go run ./cmd/st -profile arbeit https://beispiel.de/   # eigenes Profil
 
-Markdown-Dateien liest der Browser wie eine Webseite: `joshua README.md`.
+Markdown-Dateien liest der Browser wie eine Webseite: `st README.md`.
 Überschriften, Listen und Links funktionieren mit denselben Tasten, auch ein
 Verweis auf eine andere `.md`-Datei lässt sich mit Enter öffnen. Das
 YAML-Frontmatter fällt weg, `lang: de` wandert ins Dokument, und die
@@ -53,18 +54,18 @@ Ohne Dateinamen nehmen saveHtml, savePdf, saveDocx und saveEpub den Titel der Se
 
 Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
 
-    Linux .... $XDG_STATE_HOME/joshua/<name>/, sonst ~/.local/state/joshua/<name>/
-    macOS .... ~/Library/Application Support/joshua/<name>/
-    Windows .. %LOCALAPPDATA%\joshua\<name>\
+    Linux .... $XDG_STATE_HOME/suntoad/<name>/, sonst ~/.local/state/suntoad/<name>/
+    macOS .... ~/Library/Application Support/suntoad/<name>/
+    Windows .. %LOCALAPPDATA%\suntoad\<name>\
 
-`JOSHUA_STATE_HOME` überschreibt den Ort auf jedem System. Im Profil liegen
+`SUNTOAD_STATE_HOME` überschreibt den Ort auf jedem System. Im Profil liegen
 drei Dateien: `cookies.json`, `history.json` und `storage.json` mit dem
 localStorage je Origin. Cookies
 gehen über den Jar der Sitzung; den Speicher der Seiten liest der Browser nach
 dem Laden aus und schreibt ihn beim nächsten Aufruf als Skript an den Anfang
 der Seite, weil die Engine ihn nur innerhalb eines Dokuments hält.
-    go run ./cmd/joshua testdata/probe.html
-    go run ./cmd/joshua -plain testdata/probe.html   # nur Text, kein Vollbild
+    go run ./cmd/st testdata/probe.html
+    go run ./cmd/st -plain testdata/probe.html   # nur Text, kein Vollbild
 
 Tasten, wie in einer NVDA-Leseansicht:
 
@@ -108,7 +109,7 @@ die CLI sagt warum.
 
 Eine Seite aus dem Netz baut `-url <adresse>`; dann holt die Engine Skripte und
 Bilder selbst über http, was von einer Datei aus nicht geht (siehe
-`docs/messungen.md`, joshua-0u7).
+`docs/messungen.md`, suntoad-0u7).
 
 `-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
@@ -120,14 +121,14 @@ Formularseite PDF/UA-1 (`scripts/verify-ua.sh`). Die CLI
 meldet `controls=` (Felder auf der Seite) und `fields=` (davon im PDF
 geschrieben; Submit-Knöpfe zählen nicht mit).
 
-Bauen: `go build ./...` setzt voraus, dass der pdfkit-Patch sitzt (joshua-54q,
+Bauen: `go build ./...` setzt voraus, dass der pdfkit-Patch sitzt (suntoad-54q,
 docs/design/pdf-forms.md). Nach einem frischen Modul-Cache einmal laufen lassen:
 
     scripts/apply-pdfkit-patch.sh
 
 Ohne ihn fehlt `pdfkit.NewRawDict`, und der Build sagt das beim Übersetzen.
 
-Der Browser selbst: `joshua [-ua AGENT] URL` - der User-Agent ist der einzige
+Der Browser selbst: `st [-ua AGENT] URL` - der User-Agent ist der einzige
 Schalter, den die Seite zu sehen bekommt. Im Betrieb sichert `:saveImage DATEI`
 (auch `:si`) das Bild unter dem Cursor; ohne Dateinamen nimmt es den Namen aus
 der Bildadresse, ein Verzeichnis als Ziel legt es dort ab.

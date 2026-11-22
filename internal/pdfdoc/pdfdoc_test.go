@@ -11,7 +11,7 @@ import (
 
 	"github.com/go-pdfkit/pdfkit"
 
-	"joshua/textlayer"
+	"suntoad/textlayer"
 )
 
 // buildForTest writes the PDF of probe.html and returns it as text. The
@@ -135,7 +135,7 @@ func buildString(t *testing.T, name, html string, tagged bool) string {
 	return string(b)
 }
 
-// TestCatalogCarriesMetadata is the acceptance of joshua-05f.3: the document
+// TestCatalogCarriesMetadata is the acceptance of suntoad-05f.3: the document
 // language comes from <html lang>, the title from <title>, and the viewer is
 // asked to show that title. A screen reader that finds /Lang and /Title can
 // choose its voice and name the document.
@@ -206,7 +206,7 @@ func linkAnnots(pdf string) []string {
 	return out
 }
 
-// TestLinkIsClickable is the acceptance of joshua-05f.2: the link that is a
+// TestLinkIsClickable is the acceptance of suntoad-05f.2: the link that is a
 // role in the tree is also a rectangle a viewer can click, with its address,
 // its text as the alternate description, and tied to the Link element.
 func TestLinkIsClickable(t *testing.T) {
@@ -350,7 +350,7 @@ func buildLongDoc(t *testing.T, tagged bool) string {
 
 var pageRE = regexp.MustCompile(`/Type /Page\b`)
 
-// TestLongDocumentGetsSeveralPages is the acceptance of joshua-05f.1: a
+// TestLongDocumentGetsSeveralPages is the acceptance of suntoad-05f.1: a
 // document that cannot fit on one page comes out as several pages, every page
 // carries structure of its own, and the structure still follows the document.
 func TestLongDocumentGetsSeveralPages(t *testing.T) {

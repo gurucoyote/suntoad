@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 )
 
 // TestFontsAreEmbedded is the acceptance: the font programs travel with the

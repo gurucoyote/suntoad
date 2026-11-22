@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
-	"joshua/profile"
+	"suntoad/fetch"
+	"suntoad/profile"
 )
 
 // TestProfileCarriesLocalStorageBetweenLoads is the acceptance of the profile's

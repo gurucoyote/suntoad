@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
-// TestFormFieldsAreFoundAndPlaced is the acceptance of joshua-ihr.4 for the
+// TestFormFieldsAreFoundAndPlaced is the acceptance of suntoad-ihr.4 for the
 // display half: every control of testdata/form.html is a field, and it shows
 // on its own line right below its label.
 func TestFormFieldsAreFoundAndPlaced(t *testing.T) {

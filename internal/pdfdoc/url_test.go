@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-0u7: a page built from an address resolves what it points at over
+// suntoad-0u7: a page built from an address resolves what it points at over
 // http - its external script above all. From a file the engine cannot fetch a
 // script (it only speaks http(s)), and a page whose text the script writes came
 // out almost empty. A local server makes that difference visible without the
@@ -23,7 +23,7 @@ import (
 	"strings"
 	"testing"
 
-	"joshua/fetch"
+	"suntoad/fetch"
 )
 
 const urlPage = `<!doctype html><html lang="de"><head><meta charset="utf-8">

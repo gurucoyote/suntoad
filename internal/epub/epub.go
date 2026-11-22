@@ -33,7 +33,7 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 )
 
 // ImageLoader returns the bytes behind an image address.
@@ -433,7 +433,7 @@ func (b *book) packageDoc(title, lang, author string) string {
 	m.WriteString(`<?xml version="1.0" encoding="utf-8"?>`)
 	m.WriteString(`<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="` + escape(lang) + `">`)
 	m.WriteString(`<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">`)
-	m.WriteString(`<dc:identifier id="pub-id">urn:joshua:` + slug(title) + `</dc:identifier>`)
+	m.WriteString(`<dc:identifier id="pub-id">urn:suntoad:` + slug(title) + `</dc:identifier>`)
 	m.WriteString(`<dc:title>` + escape(title) + `</dc:title>`)
 	m.WriteString(`<dc:language>` + escape(lang) + `</dc:language>`)
 	if author != "" {

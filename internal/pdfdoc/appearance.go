@@ -2,7 +2,7 @@ package pdfdoc
 
 // The appearance of one field: what a reader draws where the widget sits. The
 // writer generates it, so every reader shows the same thing and PDF/UA has a
-// font to point at (joshua-cfa).
+// font to point at (suntoad-cfa).
 
 import (
 	"fmt"
@@ -11,7 +11,7 @@ import (
 	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 
-	"joshua/textlayer"
+	"suntoad/textlayer"
 )
 
 // fieldPadding is the gap between the box and its text, in points.

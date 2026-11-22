@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The acceptance of joshua-ihr.2, kept on a local test server so no network
+// The acceptance of suntoad-ihr.2, kept on a local test server so no network
 // and no live page is needed.
 
 func TestRedirectIsFollowedAndURLIsFinal(t *testing.T) {

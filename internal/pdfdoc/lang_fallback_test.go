@@ -1,6 +1,6 @@
 package pdfdoc
 
-// The language of a document, and the honest claim (joshua-auo): /Lang comes
+// The language of a document, and the honest claim (suntoad-auo): /Lang comes
 // from the page's lang attribute, else from a <meta>, else from the caller
 // (server header or session language). When nothing is known, PDF/UA is NOT
 // claimed - a PDF/UA file without a language is a claim a reader acts on and

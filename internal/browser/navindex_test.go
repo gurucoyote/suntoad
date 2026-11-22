@@ -3,10 +3,10 @@ package browser
 import (
 	"testing"
 
-	"joshua/nav"
+	"suntoad/nav"
 )
 
-// TestNavIndexFindsWhatTheKeysJumpTo is the acceptance of joshua-chm on the
+// TestNavIndexFindsWhatTheKeysJumpTo is the acceptance of suntoad-chm on the
 // data side: the index the reading keys use names the headings with their
 // level, the first line of a list, the links and the fields - and a button is
 // not an edit field.

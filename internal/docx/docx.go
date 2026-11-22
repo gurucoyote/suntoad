@@ -37,7 +37,7 @@ import (
 	"strconv"
 	"strings"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 )
 
 // Doc collects the body of a document and the parts that go with it.

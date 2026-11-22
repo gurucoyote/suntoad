@@ -1,6 +1,6 @@
 package pdfdoc
 
-// joshua-05f.4: veraPDF is the witness. It named one thing missing for PDF/UA-1
+// suntoad-05f.4: veraPDF is the witness. It named one thing missing for PDF/UA-1
 // on the probe document - the XMP metadata stream (rule 7.1-8) - and everything
 // else was already in place. This is the part of that report a test can hold:
 // the stream exists, names the title, and carries the pdfuaid identification.

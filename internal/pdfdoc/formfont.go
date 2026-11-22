@@ -1,6 +1,6 @@
 package pdfdoc
 
-// The appearances a form field carries (joshua-cfa): the writer draws the
+// The appearances a form field carries (suntoad-cfa): the writer draws the
 // value itself instead of asking the reader to. Stage 1 left that to
 // /NeedAppearances, which costs nothing and works - but PDF/UA does not accept
 // it (veraPDF named the unembedded /DR fonts, rules 7.21.4.1-1 and 7.21.7-1),
@@ -20,7 +20,7 @@ import (
 	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 )
 
 // fieldFontSize is what a field's text is set in, in points.
@@ -161,7 +161,7 @@ func toUnicodeCMap(fontName string) string {
 	// The comment names the map: pdfkit writes its own ToUnicode maps for the
 	// body fonts, so a test needs a mark of its own (a PostScript comment is
 	// legal inside a CMap).
-	b.WriteString("% joshua: field appearances\n")
+	b.WriteString("% suntoad: field appearances\n")
 	b.WriteString("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n")
 	b.WriteString("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n")
 	b.WriteString("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n")

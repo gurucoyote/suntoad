@@ -1,6 +1,6 @@
 # Der Renderer als austauschbarer Teil
 
-Stand: Entwurf, 2026-11-19. Nichts davon ist gebaut. Martins Anstoß: joshua soll
+Stand: Entwurf, 2026-11-19. Nichts davon ist gebaut. Martins Anstoß: suntoad soll
 intern so etwas wie CDP werden, damit ein Obscura- oder Chrome-Renderer
 einspringen kann, wo die eigene Engine nicht weiterkommt. Nachgesehen bei
 `/root/roderik`, weil dort seit Monaten ein CDP-Browser-Automat läuft.
@@ -45,7 +45,7 @@ von JSON-Domänen. Was ein Renderer dahinter tut, ist seine Sache.
 
 Das ist fast wörtlich, was `browser.Page` heute schon kann. Der erste Schritt
 ist deshalb kein Umbau, sondern ein Ausschneiden: `Page` wird die Engine-Fassung
-dieser Schnittstelle, und `cmd/joshua` kennt nur noch die Schnittstelle.
+dieser Schnittstelle, und `cmd/st` kennt nur noch die Schnittstelle.
 
 Neu gegenüber heute ist `Ref`: eine undurchsichtige Kennung je Zeile und je
 bedienbarem Element. Die Engine-Fassung bildet sie aus dem DOM-Knoten, die
@@ -55,7 +55,7 @@ heute übernimmt das noch der Zeilenindex, und der ist nach jedem Skriptlauf weg
 ## Was Roderik schon hat (nachgesehen 2026-11-19)
 
 Roderik ist 67k Zeilen Go mit LLM-Provider, MCP-Server, Daemon und Makro-Engine
-(goja). Das braucht joshua nicht. Interessant sind vier kleine Teile:
+(goja). Das braucht suntoad nicht. Interessant sind vier kleine Teile:
 
 - Transport: `github.com/headlesslab/wand` v0.1.0-rc.4 plus `lib/proto`
   (bare CDP-Aufrufe, `proto.*.Call(page)`). Liegt schon im Modul-Cache, 5,0 MB
@@ -79,11 +79,11 @@ Dazu drei Erkenntnisse, die Arbeit sparen:
 - Ref-Gültigkeit ist ein eigenes Problem. Roderik zählt Generationen hoch und
   erklärt Refs bei sechs DOM-Mutationsereignissen für ungültig
   (DocumentUpdated, ChildNodeInserted, ChildNodeRemoved, CharacterDataModified,
-  AttributeModified, AttributeRemoved). joshua braucht dasselbe, sonst zeigt
+  AttributeModified, AttributeRemoved). suntoad braucht dasselbe, sonst zeigt
   eine Taste nach einem Skriptlauf ins Leere.
 - Roderik hat kein proaktives Settle (steht als offene Lücke in seiner
   Architektur): es wartet auf das Last-Ereignis und schläft sonst. Für einen
-  Browser, der nach dem Laden liest, ist das der schwache Punkt - joshua muss
+  Browser, der nach dem Laden liest, ist das der schwache Punkt - suntoad muss
   vor dem Textaufnehmen auf DOM-Ruhe warten (MutationObserver, kurze Frist).
 - Trusted Events: `Input.insertText` und `Input.dispatchKeyEvent` sind
   `isTrusted = true`, `dispatchEvent` aus JS ist es nicht. Unser
@@ -102,7 +102,7 @@ B. Roderik als Dienst: `roderik_linux agent-daemon` starten und über sein
    Kosten: ein Prozess mit Socket, ein Protokoll, Versionen; Roderiks
    Ref-Generationen und Settle-Verhalten werden unsere Semantik. Nutzen: kein
    eigener CDP-Code, Snapshot ist fertig.
-   Risiko: joshua hängt an einem 67k-Zeilen-Projekt mit eigener Roadmap - genau
+   Risiko: suntoad hängt an einem 67k-Zeilen-Projekt mit eigener Roadmap - genau
    die Kopplung, die AGENTS.md beim Engine verbietet.
 
 C. Roderik-Code herausziehen in ein gemeinsames Modul, wie `/root/3rd/engine`.
@@ -119,7 +119,7 @@ steht: dieselbe Seite durch beide Wege, Text und Zeilenzahl gegenübergestellt.
 
 An Obscura gemessen (Skill obscura-alpine-build): `obscura serve --port 9333`
 spricht CDP, `Target.createTarget`, `Target.attachToTarget`, `Page.navigate`,
-`Page.captureScreenshot`, `Page.printToPDF`. Für joshua zählen die Bilddomänen
+`Page.captureScreenshot`, `Page.printToPDF`. Für suntoad zählen die Bilddomänen
 nicht, sondern diese vier Gruppen:
 
 - `Page.navigate` und `Page.frameNavigated` - holen.
@@ -151,9 +151,9 @@ Messung wert, bevor es jemand entscheidet.
 ## Schritte, in dieser Reihenfolge
 
 1. Schnittstelle und Engine-Fassung: `browser.Page` hinter `Renderer`/`View`
-   schieben, `cmd/joshua` dagegen programmieren, `Ref` einführen (in der
+   schieben, `cmd/st` dagegen programmieren, `Ref` einführen (in der
    Engine-Fassung aus dem DOM-Knoten). Beweis: Verhaltensneutralität -
-   dieselbe Ausgabe von `joshua -plain` auf testdata/probe.html, form.html,
+   dieselbe Ausgabe von `st -plain` auf testdata/probe.html, form.html,
    DuckDuckGo lite, Wikipedia und todomvc.com/examples/vue/dist/.
 2. CDP-Client als eigenes Paket (`renderer/cdp`) auf `wand`/`proto`: Attach an
    `obscura serve` (Port 9333) oder an Chrome mit `--remote-debugging-port`,

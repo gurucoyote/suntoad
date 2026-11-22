@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/term"
 
-	uiwidth "joshua/internal/ui/width"
+	uiwidth "suntoad/internal/ui/width"
 )
 
 type SelMode int

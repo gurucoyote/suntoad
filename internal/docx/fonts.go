@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"joshua/internal/webfonts"
+	"suntoad/internal/webfonts"
 )
 
 // Embedded fonts. A .docx that says font-family "Lora" only looks like the
