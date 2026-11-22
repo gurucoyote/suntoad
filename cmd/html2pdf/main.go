@@ -10,6 +10,8 @@ import (
 	"os"
 	"time"
 
+	"joshua/fetch"
+
 	"joshua/internal/pdfdoc"
 )
 
@@ -24,6 +26,7 @@ func run(args []string, stderr *os.File) int {
 	bare := fs.Bool("bare", false, "no running title, no page number")
 	fs.SetOutput(stderr)
 	file := fs.String("file", "testdata/probe.html", "local HTML file")
+	lang := fs.String("lang", "", "language to fall back to when the page names none: sent as Accept-Language, used for /Lang (empty = whatever the page or the server says)")
 	addr := fs.String("url", "", "address to fetch and build instead of -file: the layout then resolves scripts and images over http, which a file cannot")
 	out := fs.String("out", "probe.pdf", "output PDF")
 	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
@@ -34,6 +37,7 @@ func run(args []string, stderr *os.File) int {
 		return 2
 	}
 	opts := pdfdoc.Options{
+		FallbackLang:      *lang,
 		Tagged:            *tagged,
 		PDFUA:             *ua,
 		NormalizeHeadings: *headings,
@@ -46,7 +50,9 @@ func run(args []string, stderr *os.File) int {
 		err     error
 	)
 	if *addr != "" {
-		p, elapsed, err = pdfdoc.BuildURL(*addr, *out, opts)
+		sess := fetch.New()
+		sess.SetLanguage(*lang)
+		p, elapsed, err = pdfdoc.BuildURLWith(sess, *addr, *out, opts)
 	} else {
 		p, elapsed, err = pdfdoc.BuildWith(*file, *out, opts)
 	}
@@ -56,8 +62,14 @@ func run(args []string, stderr *os.File) int {
 	}
 	fmt.Fprintf(stderr, "wrote %s in %s: glyphs=%d vectors=%d images=%d rasterized=%d links=%d controls=%d fields=%d tagged=%v\n",
 		*out, elapsed, p.Glyphs, p.Vectors, p.Images, p.Rasterized, p.Links, p.Controls, p.Fields, *tagged)
+	// The claim is reported from the result, not from the request: a page with
+	// no language is written without it (joshua-auo).
 	if *ua {
-		fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
+		if p.PDFUA {
+			fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
+		} else if !*tagged {
+			fmt.Fprintln(stderr, "PDF/UA needs -tag: the structure tree is the point")
+		}
 	}
 	if *langs && *tagged {
 		fmt.Fprintln(stderr, "normalized the language tags: de_DE reads de-DE in the structure")

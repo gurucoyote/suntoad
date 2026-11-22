@@ -1137,6 +1137,44 @@ Grenzen, ehrlich gemessen:
   134, und was die App baut, ist bei uns duenner als der Serverstand. Kein
   Fehler dieses Tickets, aber eine offene Frage an die Engine-Treue.
 
+## Sprache ableiten und ehrlich behaupten (joshua-auo), 2026-11-22
+
+Die Leiter, in dieser Reihenfolge:
+
+1. `lang`-Attribut der Seite (wie bisher).
+2. `meta http-equiv="content-language"` oder `meta name="language"` (erste
+   Angabe einer Liste, "de-AT, en" gibt de-AT).
+3. `Content-Language` aus der Antwort des Servers. Das Dokument der Engine
+   traegt den Kopf nicht, deshalb schneidet ihn ein Transport-Wrapper in
+   `fetch` mit (`Session.AnswerLanguage()`); vor jedem Abruf wird er geleert,
+   damit keine Seite die Sprache der vorigen erbt.
+4. Die Sprache der Sitzung (`Session.SetLanguage`, CLI `--lang`), die auch als
+   `Accept-Language` mitgeht - gemessen: vorher schickten wir gar keinen.
+5. Eine Heuristik auf dem Text ist NICHT gebaut (eigenes Ticket).
+
+Ohne bekannte Sprache wird PDF/UA nicht behauptet: das PDF wird geschrieben,
+`Stats.PDFUA` meldet false, und auf stderr steht
+"no language known (page, meta, server, --lang): not claiming PDF/UA".
+Die CLI meldet "claimed PDF/UA-1" seitdem aus dem Ergebnis, nicht aus dem
+Wunsch - vorher log sie bei einer sprachlosen Seite.
+
+Gemessen an lite.duckduckgo.com (kein lang, kein Content-Language im Kopf):
+
+- ohne `--lang`: Warnung, kein `pdfuaid` im PDF, PDF trotzdem geschrieben
+  (2739 Glyphen, 10 Bilder, 4 Felder);
+- mit `--lang de`: `/Lang (de)` steht im PDF, `pdfuaid` auch, und von sechs
+  Regeln bleibt **eine**: 7.2-42 (Tabellenzeilen mit ungleicher Spaltenzahl -
+  die Suchmaschine legt ihre Treffer in eine Layout-Tabelle). Alle fuenf
+  Sprachregeln (7.2-22/24/25/33/34) sind weg. Das ist die Zahl, um die es ging.
+
+Tests und Mutationen:
+
+- `fetch`: Kopf wird aufgenommen und beim naechsten Abruf vergessen; die
+  Sitzungssprache geht als Accept-Language hinaus. Mutation (nicht vergessen) rot.
+- `pdfdoc`: meta-Sprache, Vorrang des Attributs, keine Behauptung ohne Sprache,
+  Behauptung mit Rueckfall, Seite schlaegt Rueckfall. Mutationen (meta weg,
+  Behauptung trotzdem) rot.
+
 ## Felder zeichnen sich selbst (joshua-cfa), 2026-11-22
 
 Stufe 2 des Formularschreibers: statt `/NeedAppearances` bringt jedes Feld seine

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
@@ -29,6 +30,12 @@ const maxBodyBytes = 32 << 20
 type Session struct {
 	eng   *engine.Engine
 	store Store
+
+	// mu guards what the transport records and the language the session asks
+	// for: a page fetched in one goroutine must not be read by another.
+	mu       sync.Mutex
+	lastLang string // Content-Language of the most recent answer
+	wantLang string // what Accept-Language carries, when the host set one
 }
 
 // Store is where a host keeps what a page's own scripts write into
@@ -48,13 +55,92 @@ type Store interface {
 // (TLS fingerprint, cookie jar, at most ten redirects) and the engine's
 // User-Agent.
 func New() *Session {
-	return &Session{eng: engine.New()}
+	s := &Session{eng: engine.New()}
+	s.installTransport()
+	return s
 }
 
 // NewWith wraps an engine a host has configured itself, for its UserAgent,
 // its limits or a client of its own. The session does not copy the engine.
 func NewWith(e *engine.Engine) *Session {
-	return &Session{eng: e}
+	s := &Session{eng: e}
+	s.installTransport()
+	return s
+}
+
+// installTransport puts a wrapper under the engine's client. The engine keeps
+// its headers and its cookie jar; the wrapper does two things the engine does
+// not: it sends the language the host asked for, and it remembers the language
+// the server answered in. Content-Language never reaches the Document (the
+// engine only passes Cross-Origin-Isolation through), and a PDF without a
+// language cannot be read aloud in the right voice.
+func (s *Session) installTransport() {
+	base := http.DefaultTransport
+	if s.eng.Client != nil && s.eng.Client.Transport != nil {
+		base = s.eng.Client.Transport
+	}
+	if s.eng.Client == nil {
+		s.eng.Client = &http.Client{}
+	}
+	s.eng.Client.Transport = &recorder{session: s, base: base}
+}
+
+// recorder is the transport wrapper: one request, two headers.
+type recorder struct {
+	session *Session
+	base    http.RoundTripper
+}
+
+func (r *recorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.session.mu.Lock()
+	lang := r.session.wantLang
+	r.session.mu.Unlock()
+	if lang != "" && req.Header.Get("Accept-Language") == "" {
+		req = req.Clone(req.Context())
+		req.Header.Set("Accept-Language", lang)
+	}
+	res, err := r.base.RoundTrip(req)
+	if err == nil && res != nil {
+		if got := res.Header.Get("Content-Language"); got != "" {
+			r.session.mu.Lock()
+			r.session.lastLang = got
+			r.session.mu.Unlock()
+		}
+	}
+	return res, err
+}
+
+// SetLanguage is the language the session asks pages for: it goes out as
+// Accept-Language on every request, and it is the last answer when a page names
+// no language of its own (empty clears it).
+func (s *Session) SetLanguage(tag string) {
+	s.mu.Lock()
+	s.wantLang = strings.TrimSpace(tag)
+	s.mu.Unlock()
+}
+
+// Language is what SetLanguage set.
+func (s *Session) Language() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.wantLang
+}
+
+// AnswerLanguage is the Content-Language of the most recent answer, empty when
+// the server named none. It is cleared before every Get, so it always belongs
+// to the page that was just fetched.
+func (s *Session) AnswerLanguage() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastLang
+}
+
+// forgetLanguage clears the recorded header, so a page that names no language
+// cannot inherit the previous page's.
+func (s *Session) forgetLanguage() {
+	s.mu.Lock()
+	s.lastLang = ""
+	s.mu.Unlock()
 }
 
 // SetStore hands the session the place to keep page storage.
@@ -95,6 +181,7 @@ func (s *Session) SetFileRoot(dir string) { s.eng.FileRoot = dir }
 // a 500 is NOT an error: the body is parsed as a document, as a browser
 // would. Only a transport failure or an unparsable body is.
 func (s *Session) Get(ctx context.Context, rawurl string) (*engine.Document, error) {
+	s.forgetLanguage()
 	return s.eng.Fetch(ctx, rawurl)
 }
 
@@ -106,6 +193,7 @@ func (s *Session) Get(ctx context.Context, rawurl string) (*engine.Document, err
 // readable after a GET - the engine decodes it - but a POST answer is not
 // decoded here; that is a known gap, not a silent one.
 func (s *Session) Post(ctx context.Context, rawurl string, form url.Values) (*engine.Document, error) {
+	s.forgetLanguage()
 	if form == nil {
 		form = url.Values{}
 	}

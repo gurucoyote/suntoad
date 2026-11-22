@@ -101,6 +101,11 @@ Getaggtes PDF aus einer Datei:
     go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/probe.pdf
     go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/leer.pdf -tag=false
 
+Die Sprache für /Lang kommt aus dem `lang`-Attribut, sonst aus einem `<meta>`,
+sonst aus `Content-Language` der Antwort, sonst aus `--lang <tag>` (das auch als
+Accept-Language mitgeht). Ist keine bekannt, wird PDF/UA nicht behauptet, und
+die CLI sagt warum.
+
 Eine Seite aus dem Netz baut `-url <adresse>`; dann holt die Engine Skripte und
 Bilder selbst über http, was von einer Datei aus nicht geht (siehe
 `docs/messungen.md`, joshua-0u7).

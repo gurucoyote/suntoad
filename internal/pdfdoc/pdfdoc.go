@@ -31,6 +31,10 @@ type Stats struct {
 	// reached the PDF as an /AcroForm field (a submit button is a control but
 	// no field).
 	Controls, Fields int
+	// PDFUA reports whether the file really claims PDF/UA-1. The caller asked
+	// for it; whether it could be honoured depends on the language, so the
+	// answer is a measurement, not a repeat of the request.
+	PDFUA bool
 }
 
 // Options are what a caller decides about the document.
@@ -57,6 +61,10 @@ type Options struct {
 	// structure (rule 7.2-29). Off by default, for the same reason as
 	// NormalizeHeadings: the PDF follows the page.
 	NormalizeLang bool
+	// FallbackLang is the language to use when the page names none: what the
+	// session asked for (--lang) or what the server answered in. Empty means
+	// no fallback, which for PDF/UA means the claim is not made.
+	FallbackLang string
 }
 
 // Build lays out srcFile at A4 and writes the PDF to outFile. The document is
@@ -77,7 +85,7 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 		return Stats{}, 0, err
 	}
 	dir := filepath.Dir(abs)
-	return build(src, "file://"+dir+"/", dir, filepath.Base(srcFile), engine.New(), outFile, opts)
+	return build(src, "file://"+dir+"/", dir, filepath.Base(srcFile), opts.FallbackLang, engine.New(), outFile, opts)
 }
 
 // BuildURL fetches rawurl and builds the PDF from the answer.
@@ -89,9 +97,15 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 // text is written by an external script came out almost empty
 // (docs/messungen.md, measured on todomvc: 19 words).
 func BuildURL(rawurl, outFile string, opts Options) (Stats, time.Duration, error) {
+	return BuildURLWith(fetch.New(), rawurl, outFile, opts)
+}
+
+// BuildURLWith is BuildURL on a session the caller configured - its language
+// above all (Session.SetLanguage), which the page sees as Accept-Language and
+// which is the last answer when the page names no language of its own.
+func BuildURLWith(sess *fetch.Session, rawurl, outFile string, opts Options) (Stats, time.Duration, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	sess := fetch.New()
 	doc, err := sess.Get(ctx, rawurl)
 	if err != nil {
 		return Stats{}, 0, err
@@ -103,7 +117,18 @@ func BuildURL(rawurl, outFile string, opts Options) (Stats, time.Duration, error
 	// (vuejs.org: 139 words against 293, docs/messungen.md).
 	e := engine.New()
 	e.Client = sess.Client()
-	return build([]byte(doc.HTML), doc.URL, "", pageName(doc.URL), e, outFile, opts)
+	// The language, in the order cheapest and most reliable first: the page's
+	// own lang attribute and meta tags are read inside build; what the server
+	// answered in comes from the session's recorded header; the session's own
+	// preference is the last thing known.
+	fallbackLang := sess.AnswerLanguage()
+	if fallbackLang == "" {
+		fallbackLang = sess.Language()
+	}
+	if opts.FallbackLang != "" {
+		fallbackLang = opts.FallbackLang
+	}
+	return build([]byte(doc.HTML), doc.URL, "", pageName(doc.URL), fallbackLang, e, outFile, opts)
 }
 
 // pageName is the title a page falls back to when it has none: its last path
@@ -123,7 +148,7 @@ func pageName(rawurl string) string {
 
 // build is the one path both entries take: the page's source, the address it
 // came from, and the engine that resolves what the page points at.
-func build(src []byte, base, fileRoot, fallbackTitle string, e *engine.Engine, outFile string, opts Options) (Stats, time.Duration, error) {
+func build(src []byte, base, fileRoot, fallbackTitle, fallbackLang string, e *engine.Engine, outFile string, opts Options) (Stats, time.Duration, error) {
 	var stats Stats
 
 	// A4 in points; the layout works in CSS pixels, so the viewport is the
@@ -170,6 +195,22 @@ func build(src []byte, base, fileRoot, fallbackTitle string, e *engine.Engine, o
 	// language, so they are read from the source a second time. Parsing is
 	// cheap next to layout.
 	title, lang := documentMeta(src, fallbackTitle)
+	if lang == "" {
+		// What the page cannot know: the language the server answered in, or
+		// the one the session asks for. A caller passes it in; from a file
+		// there is none.
+		lang = fallbackLang
+	}
+	// PDF/UA is a claim about the document, and a language is part of it: a
+	// reader picks its voice from /Lang. Without one the claim is not made -
+	// the file is still written, and the caller is told why.
+	claimPDFUA := opts.PDFUA && opts.Tagged
+	stats.PDFUA = claimPDFUA
+	if claimPDFUA && lang == "" {
+		fmt.Fprintf(os.Stderr, "pdfdoc: no language known (page, meta, server, --lang): not claiming PDF/UA\n")
+		claimPDFUA = false
+		stats.PDFUA = false
+	}
 
 	doc := pdfkit.New(pdfkit.Options{
 		Compress: false,
@@ -182,7 +223,7 @@ func build(src []byte, base, fileRoot, fallbackTitle string, e *engine.Engine, o
 		Title:           title,
 		Lang:            lang,
 		DisplayDocTitle: true,
-		PDFUA:           opts.PDFUA && opts.Tagged,
+		PDFUA:           claimPDFUA,
 	})
 	fonts := pdfcanvas.NewFonts()
 

@@ -41,8 +41,13 @@ Repo /root/joshua.
   Formularseite besteht PDF/UA-1, verify-ua.sh prüft fünf Dokumente. Damit ist
   die Formulararbeit abgeschlossen; offen bleibt nur, was die Seite mitbringt
   (kein lang -> Sprache unbestimmt, an lite.duckduckgo.com gemessen).
+- Die Sprachleiter ist gebaut (lang, meta, Content-Language, --lang), und ohne
+  bekannte Sprache wird PDF/UA nicht mehr behauptet. An DDG gemessen: mit
+  --lang de bleibt von sechs Regeln eine (Tabellenstruktur), alle fünf
+  Sprachregeln sind weg. Eine Heuristik auf dem Text ist bewusst nicht gebaut -
+  als Ticket notiert, mit Messplan.
 - Nächster Schritt: joshua-cp4 (Text zerfällt in Ein-Wort-Zeilen, Messzahlen im
-  Ticket), danach das Renderer-Epic joshua-6ao.
+  Ticket), danach die Sprach-Heuristik oder das Renderer-Epic joshua-6ao.
 
 ## Woher
 
