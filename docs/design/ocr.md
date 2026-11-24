@@ -105,7 +105,7 @@ gedrehte Textmatrizen.
                    +- pdf:   pdfmd.HTML   - Strukturbaum, sonst Heuristik  (übernommen)
                               ohne Textebene -> OCR -> HTML                (gohkrs Kette)
                    +- epub:  epubmd.HTML  - die XHTML-Kapitel direkt      (übernommen)
-                   +- docx:  docxmd       - HTML-Zweig fehlt noch         (offen, .7)
+                   +- docx:  notker html.go - HTML-Renderer, noch zu holen   (offen, .7)
                    +- rtf:   rtfmd        - HTML-Zweig fehlt noch         (offen, .7)
 
 Entschieden am 2026-11-24 (Martin): kein Umweg über Markdown, wo HTML erreichbar
