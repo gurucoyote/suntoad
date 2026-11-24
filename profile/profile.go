@@ -68,6 +68,11 @@ func stateHome() (string, error) {
 	return stateHomeFor(runtime.GOOS, os.Getenv, os.UserHomeDir)
 }
 
+// StateHome is stateHome for callers outside the package: the OCR models live
+// beside the profiles, in the same root, so a test with its own state home also
+// gets its own models.
+func StateHome() (string, error) { return stateHome() }
+
 // stateHomeFor is the path decision on its own, so it can be checked for all
 // three systems on one machine.
 func stateHomeFor(goos string, getenv func(string) string, home func() (string, error)) (string, error) {

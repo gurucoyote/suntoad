@@ -2,30 +2,30 @@ package engine
 
 import (
 	"math"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"suntoad/internal/ocr/cv"
 	"suntoad/internal/ocr/imgx"
+	ocrmodels "suntoad/internal/ocr/models"
 )
 
 // modelDir returns the folder holding det_small.onnx, rec_small.onnx and
 // dict_small.txt. The weights are not part of the repository, so the tests skip
 // when the folder is absent instead of failing on a machine without models.
-// SUNTOAD_OCR_MODELS names the folder; the profile path is the default once the
-// download step exists (suntoad-2g7.2).
+//
+// The folder is the one SUNTOAD_OCR_MODELS names, else the profile's ocr/
+// folder - exactly where `st -fetch-ocr-models` writes (suntoad-2g7.2). A test
+// that sets its own state home therefore finds its own models.
 func modelDir(t *testing.T) string {
 	t.Helper()
-	dir := os.Getenv("SUNTOAD_OCR_MODELS")
-	if dir == "" {
-		t.Skip("SUNTOAD_OCR_MODELS not set, OCR weights are not part of the repository")
+	dir, err := ocrmodels.Dir()
+	if err != nil {
+		t.Skipf("no model folder: %v", err)
 	}
-	for _, name := range []string{"det_small.onnx", "rec_small.onnx", "dict_small.txt"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			t.Skipf("models not available in %s: %v", dir, err)
-		}
+	if err := ocrmodels.Check(dir); err != nil {
+		t.Skipf("%v", err)
 	}
 	return dir
 }

@@ -1380,3 +1380,28 @@ Gemessen:
 Vorher/nachher in gohkr gemessen (dortige docs/messungen.md, Gerät dasselbe):
 2,2 s je Karte, PDF rein/PDF raus 1,9 s je Seite, 80 Seiten 94,9 ausgeglichen.
 Die Zahl für suntoad entsteht erst mit dem Kommando (suntoad-2g7.5).
+
+## OCR-Modelle holen (2026-11-24, suntoad-2g7.2)
+
+Befehl und Ergebnis, auf diesem Rechner gemessen:
+
+    SUNTOAD_STATE_HOME=/tmp/ocrmodels-test st -fetch-ocr-models
+
+    det_small.onnx: 9880512 Bytes, checksum ok
+    rec_small.onnx: 21159378 Bytes, checksum ok
+    dict_small.txt: 74948 Bytes, checksum ok (aus inference.yml geschnitten)
+    OCR models in /tmp/ocrmodels-test/suntoad/ocr
+
+Zweiter Lauf: alle drei "already there", kein Download. Ohne Modelle:
+`go test ./internal/ocr/engine` 0,006 s (Skip); mit Modellen im Profilordner:
+TestLinesOnCardOne 1,82 s, TestOwnPostProcessMatchesIngot 1,92 s, beide grün.
+
+Prüfsummen (SHA-256): det d73e0058..., rec 5435fd74..., Wörterbuch bfec9a9b...
+(aus inference.yml ab078671...). Ein abweichender Download wird abgelehnt und
+nicht geschrieben (TestWrongChecksumIsRefused).
+
+Nebenbefund: das früher gebaute dict_small.txt war an einer Stelle falsch - ein
+Eintrag war ein Leerzeichen statt des Zeichens U+3000, weil beim Erzeugen eine
+Escapesequenz verloren ging. Das Wörterbuch wird deshalb jetzt aus der
+Konfiguration geschnitten und gegen die Prüfsumme gehalten.
+

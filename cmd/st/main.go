@@ -19,6 +19,7 @@ import (
 
 	"suntoad/fetch"
 	"suntoad/internal/browser"
+	ocrmodels "suntoad/internal/ocr/models"
 	"suntoad/internal/viewer"
 	"suntoad/nav"
 	"suntoad/profile"
@@ -30,7 +31,26 @@ func main() {
 	timeout := flag.Duration("timeout", 60*time.Second, "time limit for fetch and layout")
 	profName := flag.String("profile", "default", "profile: keeps cookies, history and page storage")
 	ua := flag.String("ua", "", "User-Agent for every request (empty = the engine's default)")
+	fetchModels := flag.Bool("fetch-ocr-models", false, "download the OCR models into the profile and check them, then exit")
 	flag.Parse()
+
+	// The model download is its own command: it can take minutes (31 MB), it
+	// needs a folder inside the profile, and it is not part of opening a page.
+	if *fetchModels {
+		dir, err := ocrmodels.Dir()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "st: %v\n", err)
+			os.Exit(1)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		if err := ocrmodels.Fetch(ctx, dir, func(msg string) { fmt.Fprintln(os.Stderr, msg) }); err != nil {
+			fmt.Fprintf(os.Stderr, "st: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "OCR models in %s\n", dir)
+		return
+	}
 
 	if flag.NArg() != 1 {
 		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] URL|FILE")
