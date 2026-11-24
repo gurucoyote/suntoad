@@ -203,9 +203,59 @@ Tag für PNG/JPEG plus die Ablage, Stufe 7 eine Stunde. Reihenfolge wie oben;
 nach Stufe 3 ist der Leser für echte Dokumente brauchbar, Stufe 4 macht ihn für
 einen Browser erst nützlich.
 
-## Verhältnis zu akmesh
+## Rückfluss nach akmesh
 
 `rtfmd` bleibt, wo es ist: akmesh braucht Markdown für `any2md` und `rg --pre`.
 Die Kopie in suntoad ist der Weg, den dieses Projekt schon zweimal gegangen ist
-(Kopieren, anpassen, Herkunft in die Commit-Nachricht); eine gemeinsame
-Abhängigkeit wäre der dritte Weg und der falsche.
+(Kopieren, anpassen, Herkunft in die Commit-Nachricht). Damit die Verbesserungen
+nicht in suntoad versanden:
+
+**Besitz und Richtung.** Der Parser (`token.go`, `parse.go` - also die
+Blockstruktur aus Absätzen, Listen, Tabellen, Feldern) gehört künftig akmesh,
+der HTML-Renderer gehört suntoad. Nach dem Rückfluss kopiert suntoad den Parser
+neu aus `akmesh/internal/rtfmd`, statt ihn weiterzuentwickeln; akmesh bekommt
+den HTML-Renderer nicht.
+
+**Träger.** `acmesh-crc9` in akmesh (angelegt am 2026-11-24), verweist auf
+dieses Dokument und auf `suntoad-2g7.10` und führt den Stand mit: was in
+suntoad gebaut ist und in akmesh noch fehlt.
+
+**Was zurückfließt, in der Reihenfolge der Stufen:**
+
+1. Das Zweistufen-Modell selbst (`[]Block` mit Läufen) - der eigentliche
+   Umbau. akmeshs `rtfmd.Convert` wird dann `parse` + vorhandener
+   Markdown-Renderer; das Markdown-Verhalten muss dabei gleich bleiben
+   (Vergleich der Ausgabe vorher/nachher an den bestehenden Fixtures).
+2. Tabellen (Stufe 3) - `\trowd`/`\cellx`/`\cell`/`\row`.
+3. Link-Ziele (Stufe 4) - `\field` mit `HYPERLINK`. Für Markdown heißt das
+   `[Text](url)`, für die Suche in `rg --pre` heißt es, dass Linktext nicht
+   mehr verschwindet.
+4. Listenebenen (Stufe 2), `\fs`/Ausrichtung (Stufe 5), `\pict` (Stufe 6),
+   soweit sie für Markdown sinnvoll sind - Bilder in `any2md` sind eine eigene
+   Entscheidung, kein Automatismus.
+
+**Auslöser, damit es nicht "irgendwann" heißt:**
+
+- Nach Stufe 3 in suntoad wird das akmesh-Ticket bearbeitet (Tabellen sind der
+  größte Gewinn auch für `any2md`).
+- Jeder Fehler, der im kopierten Parser auffällt und akmesh genauso trifft, wird
+  sofort im akmesh-Ticket vermerkt, nicht erst am Ende (dieselbe Regel wie bei
+  Nebenbefunden im suntoad-Workflow).
+- `suntoad-2g7.10` wird erst geschlossen, wenn der Rückfluss entweder erledigt
+  ist oder das akmesh-Ticket den verbliebenen Rest mit Namen nennt. Der
+  Close-Grund nennt dann beide Kennungen.
+
+**Prüfweg in akmesh.** `go build ./... && go test ./internal/rtfmd` mit den
+bestehenden Fixtures als Regressionsschutz, dazu ein Lauf über `any2md` auf
+einer echten RTF-Datei; Markdown-Ausgabe vor dem Umbau festhalten und danach
+zeilenweise vergleichen (das ist der Beleg, dass der Umbau nichts verschlechtert).
+
+**Divergenz-Schutz.** Der Paketkommentar der suntoad-Kopie nennt Herkunft,
+Commit und die Akmesh-Kennung des Rückflusses. Wer dort den Parser ändert, liest
+den Satz, bevor er es tut.
+
+## Verhältnis zu akmesh
+
+Ursprung und Kopierregel stehen oben; kurz: `rtfmd` bleibt die Heimat von
+Markdown, `rtfhtml` die Heimat von HTML, der Parser ist gemeinsam und lebt nach
+dem Rückfluss in akmesh.
