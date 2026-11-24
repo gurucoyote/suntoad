@@ -123,7 +123,19 @@ func IsURL(target string) bool {
 func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page, error) {
 	target = WebAddress(target)
 	p := &Page{Target: target}
-	if IsURL(target) {
+	if IsURL(target) && isPDFName(target) {
+		// A PDF is not fetched as a page: its bytes go to the PDF reader, and
+		// what the browser lays out is the HTML the reader builds from them.
+		raw, final, err := s.GetRaw(ctx, target)
+		if err != nil {
+			return nil, err
+		}
+		page, title, err := pdfPage(raw)
+		if err != nil {
+			return nil, err
+		}
+		p.URL, p.baseURL, p.html, p.Title = final, final, page, title
+	} else if IsURL(target) {
 		doc, err := s.Get(ctx, target)
 		if err != nil {
 			return nil, err
@@ -146,6 +158,16 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		// A local page loads its own images and stylesheets relative to its
 		// directory; the engine needs to be told that directory.
 		s.SetFileRoot(dir)
+		// The same for a document beside it: a PDF is read from its bytes, not
+		// laid out as text, and the name alone does not decide it.
+		if looksLikePDF(src) || isPDFName(path) {
+			page, title, err := pdfPage(src)
+			if err != nil {
+				return nil, err
+			}
+			p.html = page
+			p.Title = title
+		}
 	}
 	// A Markdown file becomes HTML first: after that step the page is an
 	// ordinary document, so headings, lists and links carry the same keys.

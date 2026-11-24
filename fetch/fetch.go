@@ -185,6 +185,43 @@ func (s *Session) Get(ctx context.Context, rawurl string) (*engine.Document, err
 	return s.eng.Fetch(ctx, rawurl)
 }
 
+// GetRaw fetches an address without reading the answer as a page. It is there
+// for formats that are not HTML - a PDF today, docx and EPUB next -, whose bytes
+// have to reach their own reader unchanged. Cookies and redirects work as in
+// Get, and the URL returned is the one after them.
+//
+// An answer larger than maxBodyBytes is refused rather than cut: half a PDF is
+// not a PDF, and a reader that silently gets the first 32 MB would report a
+// damaged document instead of a big one.
+func (s *Session) GetRaw(ctx context.Context, rawurl string) ([]byte, string, error) {
+	s.forgetLanguage()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("User-Agent", s.eng.UserAgent)
+	req.Header.Set("Accept", "*/*")
+
+	resp, err := s.eng.Client.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(raw) > maxBodyBytes {
+		return nil, "", fmt.Errorf("%s: answer larger than %d bytes", rawurl, maxBodyBytes)
+	}
+	final := rawurl
+	if resp.Request != nil && resp.Request.URL != nil {
+		final = resp.Request.URL.String()
+	}
+	return raw, final, nil
+}
+
 // Post submits a form the visitor filled: the values are sent as
 // application/x-www-form-urlencoded, redirects are followed (including the
 // 303 that turns a POST into a GET), and the answer becomes the document.

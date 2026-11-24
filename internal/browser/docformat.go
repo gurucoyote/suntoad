@@ -1,0 +1,88 @@
+package browser
+
+// Formats that are not HTML but have a reader here. The reader turns the bytes
+// into the HTML the engine lays out, so a PDF, a docx or a book becomes an
+// ordinary page: headings, lists, links and :savePdf work without a second view
+// or a second set of keys (the pattern internal/mdhtml introduced for Markdown).
+//
+// The format is decided by what the bytes are, not by the name alone: a download
+// called "bericht.pdf" that is really HTML must stay a page, and a PDF served
+// without a name is still a PDF.
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+
+	"github.com/go-webengine/engine/dom"
+
+	"suntoad/internal/pdfmd"
+)
+
+// docTitle is the title of a converted document: the one its HTML names.
+func docTitle(html string) string {
+	root, err := dom.Parse(html)
+	if err != nil {
+		return ""
+	}
+	return dom.Title(root)
+}
+
+// looksLikePDF checks the header, which is where a PDF says what it is. The
+// search is limited to the first kilobyte because a PDF may carry junk before
+// the header (readers accept up to 1024 bytes of it).
+func looksLikePDF(raw []byte) bool {
+	head := raw
+	if len(head) > 1024 {
+		head = head[:1024]
+	}
+	return bytes.Contains(head, []byte("%PDF"))
+}
+
+// isPDFName reports whether an address names a PDF. A query string or fragment
+// behind the name is not part of it.
+func isPDFName(target string) bool {
+	name := target
+	if i := strings.IndexAny(name, "?#"); i >= 0 {
+		name = name[:i]
+	}
+	return strings.HasSuffix(strings.ToLower(name), ".pdf")
+}
+
+// pdfPage turns PDF bytes into the page the browser lays out. A scanned PDF has
+// no text layer, and saying so is the point: an empty page would look like a
+// broken reader. OCR is not wired in yet (suntoad-2g7.5).
+func pdfPage(raw []byte) (string, string, error) {
+	page, err := pdfmd.HTML(raw)
+	if err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(visibleText(page)) == "" {
+		return "", "", fmt.Errorf("PDF has no text layer (scanned page), OCR is not built yet")
+	}
+	return page, docTitle(page), nil
+}
+
+// visibleText is the visible text of an HTML page, used only to tell "the reader
+// found nothing" from "the page says nothing".
+func visibleText(html string) string {
+	root, err := dom.Parse(html)
+	if err != nil {
+		return ""
+	}
+	var b strings.Builder
+	walkText(root, &b)
+	return b.String()
+}
+
+func walkText(n *dom.Node, b *strings.Builder) {
+	if n == nil {
+		return
+	}
+	if n.Type == dom.Text {
+		b.WriteString(n.Text)
+	}
+	for _, c := range n.Children {
+		walkText(c, b)
+	}
+}
