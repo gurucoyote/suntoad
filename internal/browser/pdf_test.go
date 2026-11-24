@@ -38,6 +38,19 @@ func TestPDFFileIsReadAsAPage(t *testing.T) {
 			t.Errorf("page text lacks %q:\n%s", want, text)
 		}
 	}
+	// A link in a PDF is an annotation the structure tree points at; without
+	// following that reference the browser has text that cannot be followed.
+	links := 0
+	for _, l := range p.Lines {
+		for _, lk := range l.Links {
+			if strings.Contains(lk.Href, "example.com") {
+				links++
+			}
+		}
+	}
+	if links == 0 {
+		t.Errorf("no link target on the page, Enter would have nothing to open")
+	}
 	var levels []int
 	for _, l := range p.Lines {
 		if l.Heading > 0 {

@@ -123,28 +123,28 @@ func htmlTree(e *structElem, text structText, fallbackPage string) string {
 func htmlWrite(e *structElem, b *strings.Builder, text structText, fallbackPage string) {
 	switch role := normalizeRole(e.role); {
 	case strings.HasPrefix(role, "H") && len(role) == 2 && role[1] >= '1' && role[1] <= '6':
-		if txt := e.ownText(text, fallbackPage); txt != "" {
-			b.WriteString("<h" + role[1:] + ">" + escHTML(txt) + "</h" + role[1:] + ">\n")
+		if txt := e.ownHTML(text, fallbackPage); txt != "" {
+			b.WriteString("<h" + role[1:] + ">" + txt + "</h" + role[1:] + ">\n")
 		}
 	case role == "P", role == "Caption", role == "Note":
-		if txt := e.ownText(text, fallbackPage); txt != "" {
-			b.WriteString("<p>" + escHTML(txt) + "</p>\n")
+		if txt := e.ownHTML(text, fallbackPage); txt != "" {
+			b.WriteString("<p>" + txt + "</p>\n")
 		}
 	case role == "BlockQuote":
-		if txt := e.ownText(text, fallbackPage); txt != "" {
-			b.WriteString("<blockquote><p>" + escHTML(txt) + "</p></blockquote>\n")
+		if txt := e.ownHTML(text, fallbackPage); txt != "" {
+			b.WriteString("<blockquote><p>" + txt + "</p></blockquote>\n")
 		}
 	case role == "Code":
-		if txt := e.ownText(text, fallbackPage); txt != "" {
-			b.WriteString("<pre><code>" + escHTML(txt) + "</code></pre>\n")
+		if txt := e.ownHTML(text, fallbackPage); txt != "" {
+			b.WriteString("<pre><code>" + txt + "</code></pre>\n")
 		}
 	case role == "L":
 		htmlWriteList(e, b, text, fallbackPage)
 	case role == "LI", role == "Lbl", role == "LBody":
 		// Reached only if a list is missing its wrapper: the item is written on
 		// its own rather than dropped.
-		if txt := e.ownText(text, fallbackPage); txt != "" {
-			b.WriteString("<p>" + escHTML(txt) + "</p>\n")
+		if txt := e.ownHTML(text, fallbackPage); txt != "" {
+			b.WriteString("<p>" + txt + "</p>\n")
 		}
 	case role == "Table":
 		htmlWriteTable(e, b, text, fallbackPage)
@@ -165,8 +165,8 @@ func htmlWrite(e *structElem, b *strings.Builder, text structText, fallbackPage 
 		}
 	default:
 		// Unknown block: its text still belongs to the document.
-		if txt := e.ownText(text, fallbackPage); txt != "" {
-			b.WriteString("<p>" + escHTML(txt) + "</p>\n")
+		if txt := e.ownHTML(text, fallbackPage); txt != "" {
+			b.WriteString("<p>" + txt + "</p>\n")
 		}
 		for _, k := range e.kids {
 			kid, ok := k.(*structElem)
@@ -186,7 +186,7 @@ func htmlWriteList(e *structElem, b *strings.Builder, text structText, fallbackP
 	}
 	b.WriteString("<ul>\n")
 	for _, it := range items {
-		b.WriteString("<li>" + escHTML(it.text))
+		b.WriteString("<li>" + it.text)
 		for _, sub := range it.nested {
 			var inner strings.Builder
 			htmlWriteList(sub, &inner, text, fallbackPage)
@@ -211,7 +211,7 @@ func listItems(e *structElem, text structText, fallbackPage string) []listItem {
 		if !ok || normalizeRole(kid.role) != "LI" {
 			continue
 		}
-		it := listItem{text: kid.ownText(text, fallbackPage)}
+		it := listItem{text: kid.ownHTML(text, fallbackPage)}
 		for _, kk := range kid.kids {
 			sub, ok := kk.(*structElem)
 			if !ok || normalizeRole(sub.role) != "L" {
@@ -250,7 +250,7 @@ func htmlWriteTable(e *structElem, b *strings.Builder, text structText, fallback
 			if role == "TH" {
 				header++
 			}
-			cells = append(cells, cell.ownText(text, fallbackPage))
+			cells = append(cells, cell.ownHTML(text, fallbackPage))
 		}
 		if len(cells) == 0 || strings.TrimSpace(strings.Join(cells, "")) == "" {
 			continue
@@ -268,7 +268,7 @@ func htmlWriteTable(e *structElem, b *strings.Builder, text structText, fallback
 	if len(head) > 0 {
 		b.WriteString("<thead><tr>")
 		for _, c := range head {
-			b.WriteString("<th>" + escHTML(c) + "</th>")
+			b.WriteString("<th>" + c + "</th>")
 		}
 		b.WriteString("</tr></thead>\n")
 	}
@@ -277,11 +277,72 @@ func htmlWriteTable(e *structElem, b *strings.Builder, text structText, fallback
 		for _, r := range rows {
 			b.WriteString("<tr>")
 			for _, c := range r {
-				b.WriteString("<td>" + escHTML(c) + "</td>")
+				b.WriteString("<td>" + c + "</td>")
 			}
 			b.WriteString("</tr>\n")
 		}
 		b.WriteString("</tbody>\n")
 	}
 	b.WriteString("</table>\n")
+}
+
+// ownHTML is ownText with the one piece of markup that lives inside a
+// paragraph: a link. Text is escaped, a link child becomes <a href="...">, and
+// everything else keeps the spacing rule of ownText - one space between parts,
+// none in front of a punctuation mark.
+func (e *structElem) ownHTML(text structText, fallbackPage string) string {
+	runs := appendRuns(nil, e, text, fallbackPage)
+	var b strings.Builder
+	prev := ""
+	for _, r := range runs {
+		if r.html == "" && r.plain == "" {
+			continue
+		}
+		if prev != "" && !strings.ContainsAny(r.plain[:1], ".,;:!?)]}") {
+			b.WriteString(" ")
+		}
+		b.WriteString(r.html)
+		prev = r.plain
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// run is one piece of inline content: its HTML and its text, the text only for
+// the spacing rule.
+type run struct {
+	html  string
+	plain string
+}
+
+func appendRuns(out []run, e *structElem, text structText, fallbackPage string) []run {
+	for _, k := range e.kids {
+		switch v := k.(type) {
+		case mcr:
+			if t := text.get(v.page, v.mcid); t != "" {
+				out = append(out, run{html: escHTML(t), plain: t})
+			}
+		case *structElem:
+			if !inlineRole(normalizeRole(v.role)) {
+				continue
+			}
+			sub := appendRuns(nil, v, text, fallbackPage)
+			if len(sub) == 0 {
+				continue
+			}
+			if v.href != "" {
+				var h, plain strings.Builder
+				for _, r := range sub {
+					h.WriteString(r.html)
+					plain.WriteString(r.plain)
+				}
+				out = append(out, run{
+					html:  `<a href="` + escHTML(v.href) + `">` + h.String() + `</a>`,
+					plain: plain.String(),
+				})
+				continue
+			}
+			out = append(out, sub...)
+		}
+	}
+	return out
 }

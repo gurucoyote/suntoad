@@ -1,6 +1,7 @@
 package pdfmd
 
 import (
+	"encoding/hex"
 	"strconv"
 	"strings"
 )
@@ -23,7 +24,16 @@ import (
 type structElem struct {
 	role string
 	alt  string
+	// href is the address a Link element stands for. A Link without one keeps
+	// its text: the text of a link is worth more than the missing target.
+	href string
 	kids []any
+}
+
+// annotRef is a kid that is not text but an object: the annotation a Link
+// element stands for. The address is on the annotation, not on the element.
+type annotRef struct {
+	ref string
 }
 
 // mcr is one marked content reference: a block on a page.
@@ -121,6 +131,14 @@ func kidsOf(d map[string]*object, k string, pg string, depth int) []any {
 			out = append(out, mcr{page: page, mcid: n})
 			continue
 		}
+		// An object reference kid: the annotation behind a link or a control.
+		// Its address lives on the annotation, so the element keeps the ref.
+		if value(item, "Type") == "/OBJR" {
+			if refs := refsIn(value(item, "Obj")); len(refs) > 0 {
+				out = append(out, annotRef{ref: refKey(refs[0])})
+			}
+			continue
+		}
 		role := value(item, "S")
 		if role == "" {
 			// A grouping dictionary without a role still has children.
@@ -134,6 +152,9 @@ func kidsOf(d map[string]*object, k string, pg string, depth int) []any {
 			ownPg = refKey(refs[0])
 		}
 		e.kids = kidsOf(d, value(item, "K"), ownPg, depth+1)
+		if normalizeRole(role) == "Link" || normalizeRole(role) == "Reference" {
+			e.href = linkTarget(d, e.kids)
+		}
 		out = append(out, e)
 	}
 	return out
@@ -563,4 +584,107 @@ func collapseBlank(s string) string {
 		s = strings.ReplaceAll(s, "\n\n\n", "\n\n")
 	}
 	return strings.TrimSpace(s) + "\n"
+}
+
+// linkTarget reads the address a Link element stands for. The element's kid is
+// an object reference to the annotation, and the address is on the annotation's
+// action - not on the element, which only carries the text.
+//
+// A Link without an address keeps its text and gets no <a>: the words of a link
+// are worth more than the missing target.
+func linkTarget(d map[string]*object, kids []any) string {
+	for _, k := range kids {
+		ref, ok := k.(annotRef)
+		if !ok {
+			continue
+		}
+		obj := d[refKey(ref.ref)]
+		if obj == nil {
+			continue
+		}
+		if uri := uriOfAction(d, value(obj.dict, "A")); uri != "" {
+			return uri
+		}
+	}
+	return ""
+}
+
+// uriOfAction returns the address of an action dictionary: a reference is
+// resolved first, an action array is walked. Only /URI actions carry an address;
+// a GoTo action points inside the file, and there is no page to point at yet.
+func uriOfAction(d map[string]*object, a string) string {
+	a = strings.TrimSpace(a)
+	if a == "" {
+		return ""
+	}
+	if strings.HasPrefix(a, "[") {
+		for _, item := range arrayItems(a) {
+			if uri := uriOfAction(d, item); uri != "" {
+				return uri
+			}
+		}
+		return ""
+	}
+	if !strings.HasPrefix(a, "<<") {
+		refs := refsIn(a)
+		if len(refs) == 0 {
+			return ""
+		}
+		obj := d[refKey(refs[0])]
+		if obj == nil {
+			return ""
+		}
+		a = obj.dict
+	}
+	if s := strings.TrimSpace(value(a, "S")); s != "" && s != "/URI" {
+		return ""
+	}
+	// The address is the string behind the /URI key. A plain key lookup would
+	// find the name /URI that follows /S in the same dictionary, so the search
+	// walks the pairs: the first /URI that is followed by a string wins.
+	for rest := a; ; {
+		i := strings.Index(rest, "/URI")
+		if i < 0 {
+			return ""
+		}
+		rest = strings.TrimLeft(rest[i+len("/URI"):], " \t\r\n")
+		if strings.HasPrefix(rest, "(") || strings.HasPrefix(rest, "<") {
+			if uri := pdfString(rest); uri != "" {
+				return uri
+			}
+		}
+	}
+}
+
+// pdfString turns a PDF string value into text: a literal in parentheses or a
+// hex string in angle brackets.
+func pdfString(s string) string {
+	s = strings.TrimSpace(s)
+	switch {
+	case strings.HasPrefix(s, "("):
+		end := skipString(s, 0)
+		if end <= 1 {
+			return ""
+		}
+		return strings.TrimSpace(string(unescapeString(s[1 : end-1])))
+	case strings.HasPrefix(s, "<"):
+		end := strings.IndexByte(s, '>')
+		if end < 0 {
+			return ""
+		}
+		h := strings.Map(func(r rune) rune {
+			switch r {
+			case ' ', '\n', '\r', '\t':
+				return -1
+			}
+			return r
+		}, s[1:end])
+		if len(h)%2 == 1 {
+			h += "0"
+		}
+		if b, err := hex.DecodeString(h); err == nil {
+			return strings.TrimSpace(string(b))
+		}
+	}
+	return ""
 }
