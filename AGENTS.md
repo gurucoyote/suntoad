@@ -76,7 +76,9 @@ Drei Abhängigkeiten, alle bewusst:
   swapped. Never patch the engine in place without saying so; a change there
   is lost on the next clone.
 - `github.com/go-pdfkit/pdfkit` (BSD-3-Clause), the PDF writer with the
-  structure tree.
+  structure tree. Aus derselben Familie und mit derselben Lizenz:
+  `go-pdfkit/reader` und `go-pdfkit/render` (der Rasterer fuer gescannte
+  Seiten, `internal/ocr/pdfpage`). Eine Entscheidung, vier Module.
 - `github.com/giraffesyo/ingot` (Apache-2.0, with a NOTICE file), the pure Go
   ONNX runtime behind OCR (`internal/ocr/engine`). Martin allowed it on
   2026-11-24 when ohkr/gohkr was taken over. Obligations: `NOTICE` travels with

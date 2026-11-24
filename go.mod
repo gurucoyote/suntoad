@@ -6,8 +6,10 @@ require (
 	github.com/gdamore/tcell/v2 v2.9.0
 	github.com/giraffesyo/ingot v0.1.1
 	github.com/go-opentype/fonts v0.14.0
-	github.com/go-opentype/opentype v0.21.1
+	github.com/go-opentype/opentype v0.22.0
 	github.com/go-pdfkit/pdfkit v0.21.0
+	github.com/go-pdfkit/reader v0.20.0
+	github.com/go-pdfkit/render v0.70.0
 	github.com/go-webengine/engine v0.0.0
 	github.com/mattn/go-runewidth v0.0.16
 	github.com/yuin/goldmark v1.8.7
@@ -15,7 +17,7 @@ require (
 )
 
 require (
-	github.com/andybalholm/brotli v1.2.8 // indirect
+	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/breml/rootcerts v0.3.7 // indirect
 	github.com/dlclark/regexp2/v2 v2.5.2 // indirect
 	github.com/dop251/goja v0.0.0-20260926152631-39ec2650adc9 // indirect
@@ -24,7 +26,7 @@ require (
 	github.com/evanw/esbuild v0.28.2 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/go-browserhttp/browserhttp v0.2.0 // indirect
-	github.com/go-gfx/gfx v0.37.0 // indirect
+	github.com/go-gfx/gfx v0.41.0 // indirect
 	github.com/go-gfx/oksvg v0.4.0 // indirect
 	github.com/go-gfx/wgsl v0.4.0 // indirect
 	github.com/go-images/gif v0.2.0 // indirect
@@ -34,6 +36,7 @@ require (
 	github.com/go-images/png v0.2.0 // indirect
 	github.com/go-macos/metal v0.7.0 // indirect
 	github.com/go-macos/objc v0.12.0 // indirect
+	github.com/go-pdfkit/pdffont v0.4.0 // indirect
 	github.com/go-simd/highway v0.0.14 // indirect
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
 	github.com/go-webengine/esbuildsandbox v0.1.0 // indirect
@@ -46,11 +49,11 @@ require (
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
 	github.com/tannevaled/gobig2 v0.2.0 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/image v0.47.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
 
 // The layout engine is a foreign repository, pinned by path, not by version:
