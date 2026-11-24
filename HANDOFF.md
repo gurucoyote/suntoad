@@ -3,6 +3,46 @@
 Stand 2026-11-22, 17:40. Wer hier weitermacht, braucht diesen Text und das
 Repo /root/suntoad.
 
+## Stand 2026-11-24, 20:30: Dokumentleser und OCR-Kern
+
+Fertig und belegt (Commits 82cc71c bis d453872):
+
+- OCR-Kern aus ohkr übernommen: `internal/ocr/{engine,cv,imgx,blocks}`, dazu
+  `github.com/giraffesyo/ingot v0.1.1` als dritte Abhängigkeit (Apache-2.0,
+  NOTICE liegt im Repo, AGENTS.md nennt die Pflichten). Tests laufen nur mit
+  `SUNTOAD_OCR_MODELS`, sonst Skip.
+- PDF, EPUB und DOCX gehen als HTML durch dieselbe Engine wie eine Webseite:
+  `internal/pdfmd` (Strukturbaum, jetzt auch Linkziele über /OBJR und /URI),
+  `internal/epubmd` (XHTML-Kapitel), `internal/docxhtml` (Leseteil aus notker,
+  Bearbeitungsbefehle entfernt). Die Anbindung ist `internal/browser/docformat.go`
+  plus die drei Zweige in `browser.Load`; `fetch.Session.GetRaw` holt Bytes,
+  ohne sie als Seite zu lesen.
+- Belegt mit leerem PATH (kein pandoc, kein pdftotext): `st -plain` auf docx,
+  pdf und epub gibt Überschriften, Listen und Text; eine PDF ohne Textebene
+  meldet das im Klartext.
+
+Entschieden, aber nicht gebaut:
+
+- RTF bekommt einen eigenen HTML-Renderer; Plan in `docs/design/rtf2html.md`,
+  Ticket `suntoad-2g7.10`. Rückfluss nach akmesh ist Bedingung, Träger
+  `acmesh-crc9` (Parser gehört akmesh, HTML-Renderer suntoad).
+- OCR-Kette als Tickets: `.2` Modelle holen, `.4` Textlayer mit pdfkit, `.3`
+  Rastern, `.5` Kommando, `.8` Abnahme.
+
+Nächster Schritt: `suntoad-2g7.2` (Modellpfad und Holbefehl mit Prüfsumme),
+danach die Kette in der Reihenfolge .4, .3, .5.
+
+Lehren aus dem docx-Teil, die Zeit kosteten:
+
+- notkers HTML-Renderer lässt sich nicht als einzelne Datei holen; das
+  Leser-Modell steckt in doc.go, read.go, xml.go, style.go, numbering.go.
+  Kopieren, dann die CLI- und Speicherfunktionen per AST entfernen
+  (`go/ast` + `go/printer`, ein Wegwerf-Werkzeug reicht). Klammenzählen per
+  Skript scheitert an Runen-Literalen.
+- Ein DOCX-Fixture ohne `word/styles.xml` ergibt keine Überschrift: die Stufe
+  kommt aus dem Stilnamen, nicht aus der ID (`Heading1` allein reicht nicht).
+
+
 ## Umbenannt: joshua -> suntoad (2026-11-22)
 
 Martin hat das Projekt umbenannt. Was jetzt gilt:
