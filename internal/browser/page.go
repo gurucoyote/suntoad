@@ -123,7 +123,19 @@ func IsURL(target string) bool {
 func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page, error) {
 	target = WebAddress(target)
 	p := &Page{Target: target}
-	if IsURL(target) && isPDFName(target) {
+	if IsURL(target) && isEPUBName(target) {
+		// A book is a ZIP of XHTML chapters: the bytes go to the reader, its
+		// HTML becomes the page.
+		raw, final, err := s.GetRaw(ctx, target)
+		if err != nil {
+			return nil, err
+		}
+		page, title, err := epubPage(raw)
+		if err != nil {
+			return nil, err
+		}
+		p.URL, p.baseURL, p.html, p.Title = final, final, page, title
+	} else if IsURL(target) && isPDFName(target) {
 		// A PDF is not fetched as a page: its bytes go to the PDF reader, and
 		// what the browser lays out is the HTML the reader builds from them.
 		raw, final, err := s.GetRaw(ctx, target)
@@ -162,6 +174,13 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		// laid out as text, and the name alone does not decide it.
 		if looksLikePDF(src) || isPDFName(path) {
 			page, title, err := pdfPage(src)
+			if err != nil {
+				return nil, err
+			}
+			p.html = page
+			p.Title = title
+		} else if looksLikeEPUB(src) || isEPUBName(path) {
+			page, title, err := epubPage(src)
 			if err != nil {
 				return nil, err
 			}

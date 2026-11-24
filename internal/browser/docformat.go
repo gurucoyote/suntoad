@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 
+	"suntoad/internal/epubmd"
 	"suntoad/internal/pdfmd"
 )
 
@@ -39,14 +40,18 @@ func looksLikePDF(raw []byte) bool {
 	return bytes.Contains(head, []byte("%PDF"))
 }
 
-// isPDFName reports whether an address names a PDF. A query string or fragment
-// behind the name is not part of it.
+// isPDFName reports whether an address names a PDF.
 func isPDFName(target string) bool {
-	name := target
-	if i := strings.IndexAny(name, "?#"); i >= 0 {
-		name = name[:i]
+	return strings.HasSuffix(strings.ToLower(stripQuery(target)), ".pdf")
+}
+
+// stripQuery cuts a query string or fragment off an address: neither is part of
+// the file's name.
+func stripQuery(target string) string {
+	if i := strings.IndexAny(target, "?#"); i >= 0 {
+		return target[:i]
 	}
-	return strings.HasSuffix(strings.ToLower(name), ".pdf")
+	return target
 }
 
 // pdfPage turns PDF bytes into the page the browser lays out. A scanned PDF has
@@ -59,6 +64,37 @@ func pdfPage(raw []byte) (string, string, error) {
 	}
 	if strings.TrimSpace(visibleText(page)) == "" {
 		return "", "", fmt.Errorf("PDF has no text layer (scanned page), OCR is not built yet")
+	}
+	return page, docTitle(page), nil
+}
+
+// looksLikeEPUB checks the ZIP container's first entry, which a book announces
+// with the media type "application/epub+zip". The name alone is not trusted: a
+// download called "buch.epub" that is really a PDF must still be read as one.
+func looksLikeEPUB(raw []byte) bool {
+	head := raw
+	if len(head) > 2048 {
+		head = head[:2048]
+	}
+	return bytes.Contains(head, []byte("application/epub+zip"))
+}
+
+// isEPUBName reports whether an address names a book.
+func isEPUBName(target string) bool {
+	return strings.HasSuffix(strings.ToLower(stripQuery(target)), ".epub")
+}
+
+// epubPage turns book bytes into the page the browser lays out. A book is XHTML
+// chapters, so nothing has to be rebuilt - the chapters are joined in reading
+// order. Pictures have no folder here; the reader puts their description where
+// the picture stood, which is what a screenreader gets anyway.
+func epubPage(raw []byte) (string, string, error) {
+	page, _, err := epubmd.HTML(raw)
+	if err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(visibleText(page)) == "" {
+		return "", "", fmt.Errorf("EPUB has no readable text")
 	}
 	return page, docTitle(page), nil
 }
