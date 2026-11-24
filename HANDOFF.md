@@ -29,8 +29,24 @@ Entschieden, aber nicht gebaut:
 - OCR-Kette als Tickets: `.2` Modelle holen, `.4` Textlayer mit pdfkit, `.3`
   Rastern, `.5` Kommando, `.8` Abnahme.
 
-Nächster Schritt: `suntoad-2g7.2` (Modellpfad und Holbefehl mit Prüfsumme),
-danach die Kette in der Reihenfolge .4, .3, .5.
+Nächster Schritt: `suntoad-2g7.8` (Abnahme gegen gohkr messen),
+`2g7.10` (rtf2html) und der Renderer-Epic `suntoad-6ao`.
+
+## Stand 2026-11-24, 23:59: der OCR-Weg steht
+
+    st -fetch-ocr-models          # einmal, 31 MB, Prüfsummen im Repo
+    stocr scan.png seite.pdf      # Bild -> PDF mit Textlayer
+    stocr -pages 1-3 scan.pdf mit-text.pdf
+    st -plain mit-text.pdf        # der Browser liest das Ergebnis
+
+Fertig und belegt: `.2` Modelle (`internal/ocr/models`), `.4` Textlayer
+(`internal/ocr/textpdf`, mehrseitig), `.3` Rasterer (`internal/ocr/pdfpage`,
+reines Go, 0,45 s je Blatt bei 300 dpi, 99,7 Prozent Übereinstimmung mit
+poppler), `.5` Kommando (`cmd/stocr`). Belegt an card-01.png und an einem
+gescannten PDF: pdftotext findet die Zeilen samt Umlauten, pdffonts zeigt die
+Schrift eingebettet mit ToUnicode, `st -plain` liest das Ergebnis als Seite.
+
+Offen im Epic: `.8` Abnahme gegen gohkr, `.10` RTF als HTML.
 
 Lehren aus dem docx-Teil, die Zeit kosteten:
 
