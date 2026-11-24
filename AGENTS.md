@@ -45,6 +45,12 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `internal/viewer/`, `internal/ui/width/`: the screen, copied from
   /root/vannevar (Martin, 2026-11-19): line buffer, cursor, scrolling, status
   line, search. Import paths adapted, nothing else.
+- `cmd/stocr/`: a scan (picture or PDF without text) in, a PDF with an
+  invisible text layer out: `-dpi`, `-pages`, `-visible`.
+- `internal/ocr/`: the OCR carried over from gohkr - `engine` (models via ingot),
+  `blocks` (lines to blocks, rotated text), `imgx`, `cv`, plus `models` (fetch
+  with checksums, `st -fetch-ocr-models`), `pdfpage` (count and raster pages in
+  pure Go) and `textpdf` (the layer, pdfkit, embedded font with ToUnicode).
 - `cmd/st/`: the browser itself, w3m-style keys; the binary is `st`; `-plain`
   prints the text instead, which is also what the tests read.
 - `textlayer/`: the text of a laid-out page as lines, blocks, headings,

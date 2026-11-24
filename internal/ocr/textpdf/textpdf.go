@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"io"
 
 	"github.com/go-pdfkit/pdfkit"
 
@@ -39,36 +40,49 @@ type Options struct {
 // stays invisible.
 func DefaultOptions() Options { return Options{DPI: 300} }
 
-// Build writes one page: the picture, and the recognised text on top of it.
+// Page is one sheet: the picture and the text recognised on it.
+type Page struct {
+	Image  image.Image
+	Blocks []blocks.Block
+}
+
+// Build writes a single sheet. The pages of a scanned document go through
+// Write, which puts them in one file.
 func Build(img image.Image, b []blocks.Block, opts Options) ([]byte, error) {
-	if opts.DPI <= 0 {
-		opts.DPI = 300
-	}
-	bounds := img.Bounds()
-	w, h := bounds.Dx(), bounds.Dy()
-	if w == 0 || h == 0 {
-		return nil, fmt.Errorf("image has no size")
-	}
-	scale := 72.0 / opts.DPI
-	pageW, pageH := float64(w)*scale, float64(h)*scale
-
-	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
-	page := doc.AddPage(pdfkit.PageSize{Width: pageW, Height: pageH})
-	page.DrawImage(img, pdfkit.Rect{Width: pageW, Height: pageH})
-
-	font, err := textFont()
-	if err != nil {
-		return nil, err
-	}
-	for _, block := range b {
-		writeBlock(page, font, block, h, scale, opts.Visible)
-	}
-
 	var out bytes.Buffer
-	if err := doc.Write(&out); err != nil {
+	if err := Write(&out, []Page{{Image: img, Blocks: b}}, opts); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// Write writes the pages in the order given, one sheet each.
+func Write(w io.Writer, pages []Page, opts Options) error {
+	if len(pages) == 0 {
+		return fmt.Errorf("text layer: no page to write")
+	}
+	if opts.DPI <= 0 {
+		opts.DPI = 300
+	}
+	scale := 72.0 / opts.DPI
+	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
+	font, err := textFont()
+	if err != nil {
+		return err
+	}
+	for i, p := range pages {
+		bounds := p.Image.Bounds()
+		w, h := bounds.Dx(), bounds.Dy()
+		if w == 0 || h == 0 {
+			return fmt.Errorf("text layer: page %d has no size", i+1)
+		}
+		page := doc.AddPage(pdfkit.PageSize{Width: float64(w) * scale, Height: float64(h) * scale})
+		page.DrawImage(p.Image, pdfkit.Rect{Width: float64(w) * scale, Height: float64(h) * scale})
+		for _, block := range p.Blocks {
+			writeBlock(page, font, block, h, scale, opts.Visible)
+		}
+	}
+	return doc.Write(w)
 }
 
 // writeBlock puts a block's lines where the picture has them. A block that was

@@ -173,3 +173,16 @@ Scan bleibt sichtbar, der Text liegt unsichtbar darunter, wie bei FineReader.
 6. `suntoad-2g7.6` Browser liest PDFs (Textebene, Hinweis ohne Text).
 7. `suntoad-2g7.7` Dokumentleser aus akmesh als HTML-Filter.
 8. `suntoad-2g7.8` Abnahme gegen gohkr, Zahlen in `docs/messungen.md`.
+
+## Der Weg steht (2026-11-24)
+
+    st -fetch-ocr-models                      # einmal, 31 MB, mit Pruefsumme
+    stocr scan.png seite.pdf                  # Bild -> PDF mit Textlayer
+    stocr -pages 1-3 scan.pdf mit-text.pdf     # PDF ohne Text -> PDF mit Text
+    st -plain mit-text.pdf                     # der Browser liest das Ergebnis
+
+Gemessen an `/root/ohkr/gohkr/testdata/pdf/karte-01.pdf` und
+`testdata/cards/card-01.png`: 1 Seite, 5 Bloecke, 10 Zeilen, danach findet
+pdftotext "Hallo Welt" und "Dritte Zeile", die Schrift steht
+eingebettet mit ToUnicode, und `st -plain` gibt den Text als Seite aus.
+

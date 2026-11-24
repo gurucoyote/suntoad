@@ -15,7 +15,7 @@ import (
 
 // page is a white sheet with two known line boxes, so the test does not depend
 // on a scanner or on the OCR weights.
-func page(w, h int) image.Image {
+func page(w, h int) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
