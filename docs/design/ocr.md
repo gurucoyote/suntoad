@@ -106,7 +106,7 @@ gedrehte Textmatrizen.
                               ohne Textebene -> OCR -> HTML                (gohkrs Kette)
                    +- epub:  epubmd.HTML  - die XHTML-Kapitel direkt      (übernommen)
                    +- docx:  notker html.go - HTML-Renderer, noch zu holen   (offen, .7)
-                   +- rtf:   rtfmd        - HTML-Zweig fehlt noch         (offen, .7)
+                   +- rtf:   rtfhtml      - eigener Plan, docs/design/rtf2html.md (offen, .10)
 
 Entschieden am 2026-11-24 (Martin): kein Umweg über Markdown, wo HTML erreichbar
 ist. EPUB *ist* XHTML, ein PDF trägt bei uns einen Strukturbaum, und ein
