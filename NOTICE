@@ -1,0 +1,28 @@
+suntoad
+Copyright 2026 Guru Coyote
+
+suntoad is distributed under the BSD-3-Clause licence (see LICENSE).
+
+It includes third-party software. The entries below name the modules whose
+licence asks for a notice to travel with them, or whose obligations go beyond
+keeping the copyright line.
+
+ingot
+    github.com/giraffesyo/ingot v0.1.1
+    Apache License, Version 2.0
+    Used unmodified as a library: the pure Go ONNX runtime behind the OCR
+    engine in internal/ocr. Used by `internal/ocr/engine` only.
+
+        ingot
+        Copyright 2026 Michael McQuade
+
+Files that ship ingot code or a link to it have to carry this notice with them,
+together with the Apache-2.0 licence text and a note of any modification.
+suntoad does not modify ingot; the module comes from the module cache as
+published. If a future change patches it, the patch belongs in
+docs/design/patches/ and the modification has to be named here.
+
+The remaining modules are BSD-3-Clause or MIT and need their copyright line
+kept: github.com/go-pdfkit/* (pdfkit), github.com/go-webengine/engine,
+github.com/gdamore/tcell, github.com/yuin/goldmark, github.com/go-opentype/*,
+github.com/mattn/go-runewidth, golang.org/x/text.

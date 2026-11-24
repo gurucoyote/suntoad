@@ -67,7 +67,7 @@ keeps a one-line trace to this repository. The prose that led there stays in
 
 ## Abhängigkeiten
 
-Zwei Abhängigkeiten, beide bewusst:
+Drei Abhängigkeiten, alle bewusst:
 
 - `github.com/go-webengine/engine` (BSD-3-Clause), the layout engine. It is a
   foreign repository at `/root/3rd/engine`, pinned by `replace` to that path,
@@ -77,6 +77,13 @@ Zwei Abhängigkeiten, beide bewusst:
   is lost on the next clone.
 - `github.com/go-pdfkit/pdfkit` (BSD-3-Clause), the PDF writer with the
   structure tree.
+- `github.com/giraffesyo/ingot` (Apache-2.0, with a NOTICE file), the pure Go
+  ONNX runtime behind OCR (`internal/ocr/engine`). Martin allowed it on
+  2026-11-24 when ohkr/gohkr was taken over. Obligations: `NOTICE` travels with
+  the code, the licence text goes with any binary we hand out, and a
+  modification has to be marked (there is none; it comes from the module cache
+  as published). It is v0.1.1, one author - the same fragility as the engine.
+  The model weights are not part of this repository.
 
 Further dependencies only by Martin's decision.
 

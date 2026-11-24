@@ -1354,3 +1354,29 @@ mit.
   (81,7 MB), Aufruf ueber `scripts/verify-ua.sh`; auf dem Host gibt es weiter
   kein Java, und das ist auch nicht noetig (2026-11-21)
 - pypdf: nicht vorhanden
+
+## OCR in suntoad: Übernahme von gohkr (2026-11-24)
+
+Befehl und Aufbau: `internal/ocr/{engine,cv,imgx,blocks}` sind Kopien aus
+`~/ohkr/gohkr/internal`, Importpfade umgeschrieben; `github.com/giraffesyo/ingot
+v0.1.1` ist die Engine. Modelle liegen nicht im Repo, die Tests lesen
+`SUNTOAD_OCR_MODELS`.
+
+    export GOTOOLCHAIN=auto
+    SUNTOAD_OCR_MODELS=/root/.hermes/cache/scratch/ingot_test \
+      go test ./internal/ocr/engine -v
+
+Gemessen:
+
+- TestLinesOnCardOne   PASS 0,89 s (PP-OCRv6 small, Karte 01)
+- TestOwnPostProcessMatchesIngot  eigene Nachbearbeitung 9 Boxen, ingot 11
+  Boxen, 9 davon getroffen (100 Prozent)
+- Ohne SUNTOAD_OCR_MODELS: die Tests überspringen, statt an fehlenden
+  Gewichten zu scheitern (Vorgabe für einen Rechner ohne Modelle)
+- `go test ./internal/ocr/...` ohne Gewichte: 0,02 s je Paket, also nur die
+  Rechentests (Konturen, Skalierung, Blöcke) - das ist der Grund, warum die
+  Modellprobe oben separat steht
+
+Vorher/nachher in gohkr gemessen (dortige docs/messungen.md, Gerät dasselbe):
+2,2 s je Karte, PDF rein/PDF raus 1,9 s je Seite, 80 Seiten 94,9 ausgeglichen.
+Die Zahl für suntoad entsteht erst mit dem Kommando (suntoad-2g7.5).

@@ -4,7 +4,9 @@ go 1.27.4
 
 require (
 	github.com/gdamore/tcell/v2 v2.9.0
+	github.com/giraffesyo/ingot v0.1.1
 	github.com/go-opentype/fonts v0.14.0
+	github.com/go-opentype/opentype v0.21.1
 	github.com/go-pdfkit/pdfkit v0.21.0
 	github.com/go-webengine/engine v0.0.0
 	github.com/mattn/go-runewidth v0.0.16
@@ -32,7 +34,6 @@ require (
 	github.com/go-images/png v0.2.0 // indirect
 	github.com/go-macos/metal v0.7.0 // indirect
 	github.com/go-macos/objc v0.12.0 // indirect
-	github.com/go-opentype/opentype v0.21.1 // indirect
 	github.com/go-simd/highway v0.0.14 // indirect
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
 	github.com/go-webengine/esbuildsandbox v0.1.0 // indirect
