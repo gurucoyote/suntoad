@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 
+	"suntoad/internal/docxhtml"
 	"suntoad/internal/epubmd"
 	"suntoad/internal/pdfmd"
 )
@@ -64,6 +65,31 @@ func pdfPage(raw []byte) (string, string, error) {
 	}
 	if strings.TrimSpace(visibleText(page)) == "" {
 		return "", "", fmt.Errorf("PDF has no text layer (scanned page), OCR is not built yet")
+	}
+	return page, docTitle(page), nil
+}
+
+// looksLikeDOCX checks the ZIP container for the part every Word document has.
+// That part's name stands in the archive's directory, so a handful of bytes
+// decides the format even when the name says nothing.
+func looksLikeDOCX(raw []byte) bool {
+	return bytes.Contains(raw, []byte("word/document.xml"))
+}
+
+// isDOCXName reports whether an address names a Word document.
+func isDOCXName(target string) bool {
+	return strings.HasSuffix(strings.ToLower(stripQuery(target)), ".docx")
+}
+
+// docxPage turns document bytes into the page the browser lays out: headings,
+// lists with their labels, tables and bold or italic as the document has them.
+func docxPage(raw []byte) (string, string, error) {
+	page, err := docxhtml.HTML(raw)
+	if err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(visibleText(page)) == "" {
+		return "", "", fmt.Errorf("DOCX has no readable text")
 	}
 	return page, docTitle(page), nil
 }

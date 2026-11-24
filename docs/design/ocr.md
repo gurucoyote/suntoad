@@ -20,6 +20,11 @@ für Ticket suntoad-ihr.13. Er wandelt Markdown in HTML und legt das Ergebnis in
 denselben Weg wie eine Webseite - danach wirken h/H, l/L, Tab, Enter und
 `:savePdf` unverändert.
 
+Stand 2026-11-24: PDF (`internal/pdfmd`), EPUB (`internal/epubmd`) und docx
+(`internal/docxhtml`, der Leseteil aus notker) sind hier und hängen in
+`browser.Load`; RTF fehlt noch (`suntoad-2g7.10`, Plan in
+`docs/design/rtf2html.md`).
+
 Die Leser für PDF, docx, EPUB und RTF liegen also NICHT in diesem Repo, sondern
 in `/root/akmesh/internal/{pdfmd,docxmd,epubmd,rtfmd,htmlmd,anymd}` (reines Go,
 ohne pdftotext und ohne pandoc). vannevar liest PDFs über `pdftotext` und docx
@@ -105,7 +110,7 @@ gedrehte Textmatrizen.
                    +- pdf:   pdfmd.HTML   - Strukturbaum, sonst Heuristik  (übernommen)
                               ohne Textebene -> OCR -> HTML                (gohkrs Kette)
                    +- epub:  epubmd.HTML  - die XHTML-Kapitel direkt      (übernommen)
-                   +- docx:  notker html.go - HTML-Renderer, noch zu holen   (offen, .7)
+                   +- docx:  internal/docxhtml - Leseteil aus notker        (gebaut, .7)
                    +- rtf:   rtfhtml      - eigener Plan, docs/design/rtf2html.md (offen, .10)
 
 Entschieden am 2026-11-24 (Martin): kein Umweg über Markdown, wo HTML erreichbar
