@@ -102,25 +102,43 @@ gedrehte Textmatrizen.
                    |
                    +- md:    mdhtml (gebaut, Ticket .ihr.13)
                    +- html:  keiner nötig
-                   +- docx:  docxmd  -> Markdown -> mdhtml   (aus akmesh)
-                   +- epub:  epubmd  -> Markdown -> mdhtml   (aus akmesh)
-                   +- rtf:   rtfmd   -> Markdown -> mdhtml   (aus akmesh)
-                   +- pdf:   Textebene -> HTML               (extract)
-                              ohne Text -> OCR -> HTML        (gohkrs Kette)
+                   +- pdf:   pdfmd.HTML   - Strukturbaum, sonst Heuristik  (übernommen)
+                              ohne Textebene -> OCR -> HTML                (gohkrs Kette)
+                   +- epub:  epubmd.HTML  - die XHTML-Kapitel direkt      (übernommen)
+                   +- docx:  docxmd       - HTML-Zweig fehlt noch         (offen, .7)
+                   +- rtf:   rtfmd        - HTML-Zweig fehlt noch         (offen, .7)
 
-Der PDF-Weg hat zwei Stufen, und die erste ist die wichtigere, weil sie ohne
-Modell auskommt:
+Entschieden am 2026-11-24 (Martin): kein Umweg über Markdown, wo HTML erreichbar
+ist. EPUB *ist* XHTML, ein PDF trägt bei uns einen Strukturbaum, und ein
+Markdown-Zwischenschritt würde Tabellenkopf, verschachtelte Listen und
+Inline-Auszeichnung nur wieder zusammensetzen müssen. Wo nur ein
+Markdown-Renderer existiert (docx, rtf), kommt ein zweiter Renderer über
+denselben Walker dazu - nicht ein Umweg.
 
-1. **Textebene lesen** mit `github.com/go-pdfkit/extract` (BSD-3, gleiche Familie
-   wie pdfkit): `Text`, `Runs` (Lage und Größe je Stück), `Images`, `Tables`.
-   Ein Lauf, dessen Codes nicht lesbar sind, kommt als `Unreadable` zurück -
-   damit ist "die Seite sagt nichts" von "die Seite war nicht lesbar"
-   unterscheidbar. Aus Läufen und Schriftgrößen wird HTML; Absätze aus der Lage,
-   Überschriften aus der Schriftgröße.
+Gemessen 2026-11-24 (Rundlauf, `internal/pdfmd/roundtrip_test.go`): das eigene
+getaggte PDF aus `testdata/probe.html` kommt als
+
+    <h1>Kapitel eins</h1>
+    <p>Der erste Absatz steht unter der Ueberschrift.</p>
+    <h2>Unterkapitel</h2>
+    <ul><li>Erster Punkt</li>...</ul>
+    <table><thead><tr><th>Name</th><th>Wert</th></tr></thead>...
+
+zurück - also mit denselben Strukturen, die die Seite hatte. Ein Link verliert
+dabei sein Ziel (`<a>` fehlt), das ist als `suntoad-2g7.9` notiert.
+
+Der PDF-Weg hat zwei Stufen:
+
+1. **Textebene** (`internal/pdfmd`, Kopie aus akmesh): Strukturbaum, wenn das PDF
+   getaggt ist; sonst Text aus den Content-Streams und eine Heuristik. Kein
+   Modell nötig.
 2. **OCR**, wenn keine Textebene da ist: die gohkr-Kette liest Blöcke, jeden in
    seiner Drehung, und daraus wird ebenfalls HTML. Kein OCR im Hintergrund und
    ohne Ansage - eine Seite kostet 2 Sekunden bis mehrere Minuten, das muss der
    Nutzer wollen.
+
+`github.com/go-pdfkit/extract` bleibt eine Option für ungetaggte PDFs, wo
+Positionen und Schriftgrößen gebraucht werden; erst messen, dann entscheiden.
 
 Die zweite Ausgabe der OCR bleibt das durchsuchbare PDF (`-pdf out.pdf`): der
 Scan bleibt sichtbar, der Text liegt unsichtbar darunter, wie bei FineReader.
