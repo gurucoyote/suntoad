@@ -102,6 +102,9 @@ type Page struct {
 	Target string    // what to load to get here again: a path or a URL
 	Nav    nav.Index // headings, list starts, links and fields by line
 	Built  bool      // made by the browser itself (the history), not fetched
+	// display is the view the page is shown in (read, md, html); the zero value
+	// is the read view.
+	display Display
 	// More reads the next pages of a scanned document and puts what has been
 	// read so far into the page's HTML. It is nil when nothing is left to read;
 	// the caller lays the page out again afterwards (suntoad-ehc).

@@ -1629,3 +1629,14 @@ Die Wartezeit ist also der Satz der Engine, nicht das Netz - und deshalb ist die
 Rueckmeldung wichtig: die Statuszeile steht nach 2 s auf dem Schirm, waehrend der
 Satz laeuft (im tmux-Lauf geprueft).
 
+## Die drei Ansichten an der Probe (2026-11-25, suntoad-ra7)
+
+tmux, 70x16, `st testdata/probe.html`, gleiche Tasten in allen Ansichten:
+
+    read:  Kapitel eins / Der erste Absatz ... / Unterkapitel / - Erster Punkt
+    md:    # Kapitel eins / ... / [Verweis](https://example.com/) / - Erster Punkt
+    html:  <!doctype html> / <html lang="de"> / <head> / <title>...
+
+Suche `/Unterkapitel` in read: Treffer, Cursor auf Zeile 7 von 23. Markup ist nur
+in html zu sehen und deshalb nur dort zu finden.
+

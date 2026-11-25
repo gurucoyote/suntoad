@@ -57,6 +57,17 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.saveEpub(rest)
 	case "saveimage", "si":
 		return false, a.saveImage(rest)
+	case "display", "ansicht", "view":
+		if rest == "" {
+			// Bare :display walks the views, so one word shows what there is.
+			return false, a.setDisplay(ctx, (a.page.Display()+1)%3)
+		}
+		d, ok := browser.ParseDisplay(rest)
+		if !ok {
+			a.msg = "unbekannte Ansicht: " + rest + " - read, md, html"
+			return false, nil
+		}
+		return false, a.setDisplay(ctx, d)
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -368,13 +379,19 @@ func helpPage() *browser.Page {
 		":saveDocx <datei>  ein Word-Dokument der Seite sichern",
 		":saveEpub <datei>  ein EPUB-Buch der Seite sichern",
 		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
+		":display [read|md|html]  die Ansicht wechseln; ohne Wort der Reihe nach",
 		":help             diese Liste (auch: h)",
 		":quit             beenden (auch: q)",
 		"",
 		"Ohne Dateinamen nehmen saveHtml, savePdf und saveDocx den Titel der Seite,",
 		"saveImage nimmt den Dateinamen aus der Bildadresse.",
 		"Links stehen im Word-Dokument als anklickbare Verweise.",
-		"Tasten: v Verlauf, / und ? suchen, dd löscht eine Verlaufszeile, B und F blättern zurück und vor.",
+		"Tasten: v Verlauf, / und ? suchen, dd löscht eine Verlaufszeile, B und F blättern zurück und vor,",
+		"r liest bei einem Scan die nächsten Seiten nach, o liest den Text im Bild der Zeile.",
+		"",
+		"read zeigt die Seite als Text (Vorgabe), md als Markdown, html als Quelltext.",
+		"Springen (h/H, 1-6, l/L, Tab) und Suchen gelten in jeder Ansicht und finden,",
+		"was dort steht - im Quelltext also auch <div und href.",
 	}
 	items := make([]browser.ListItem, 0, len(rows))
 	for _, r := range rows {
@@ -517,4 +534,29 @@ func (a *app) pageFonts() []webfonts.Family {
 	}
 	a.fontNote = ", gesetzt in " + fam.Name + " (" + lic + ")"
 	return webfonts.BookWith(fam)
+}
+
+// setDisplay switches the view. The lines come from the view, the cursor stays
+// where it was as far as the new view has that line, and the jump index is built
+// for the new lines - so h/H, 1-6, l/L and the search keep working, on what is
+// now on the screen (suntoad-ra7).
+func (a *app) setDisplay(ctx context.Context, d browser.Display) error {
+	row := a.view.CursorRow
+	cols, _ := a.scr.Size()
+	if err := a.page.SetDisplay(d, a.sess, ctx, cols); err != nil {
+		a.msg = err.Error()
+		return nil
+	}
+	a.view.Lines = a.page.Runes()
+	if len(a.view.Lines) == 0 {
+		a.view.Lines = [][]rune{[]rune("")}
+	}
+	if row < len(a.view.Lines) {
+		a.view.CursorRow = row
+	} else {
+		a.view.CursorRow = 0
+	}
+	a.view.EnsureBounds()
+	a.msg = "Ansicht: " + d.String()
+	return nil
 }

@@ -41,7 +41,7 @@ func TestListsCarryMarkers(t *testing.T) {
 	lines := texts(p)
 
 	want := []string{
-		"# Listen",
+		"Listen",
 		"• Äpfel",
 		"• Birnen mit Verweis",
 		"5. fünf",

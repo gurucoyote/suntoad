@@ -39,10 +39,11 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect,
 		// (measured: roles h1, p, li, th, td - no ul).
 		listStart := role == "li" && lastRole != "li"
 		lastRole = role
+		// The read view is the w3m equivalent: a heading is set apart by the
+		// layout and carries its level in Line.Heading, not as "##" in front of
+		// the words (Martin, 2026-11-25). The marker belongs to the markdown
+		// view, which is asked for.
 		text := l.Text
-		if heading > 0 {
-			text = strings.Repeat("#", heading) + " " + text
-		}
 		// A list item gets its marker here: measured 2026-11-19, an unordered
 		// list and a Markdown "- item" both came out as bare text, so a reader
 		// could not tell a list from a paragraph. An ordered list is different

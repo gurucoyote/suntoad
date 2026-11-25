@@ -36,9 +36,9 @@ func TestProbePageIsReadable(t *testing.T) {
 	got := text(p)
 
 	for _, want := range []string{
-		"# Kapitel eins",
+		"Kapitel eins",
 		"Der erste Absatz steht unter der Ueberschrift.",
-		"## Unterkapitel",
+		"Unterkapitel",
 		"Erster Punkt",
 		"Alpha",
 	} {
@@ -47,7 +47,7 @@ func TestProbePageIsReadable(t *testing.T) {
 		}
 	}
 	// Blocks are apart: a blank line between the heading and the paragraph.
-	if !strings.Contains(got, "# Kapitel eins\n\nDer erste Absatz") {
+	if !strings.Contains(got, "Kapitel eins\n\nDer erste Absatz") {
 		t.Errorf("no blank line between blocks:\n%s", got)
 	}
 	if strings.Contains(got, "\n\n\n") {

@@ -237,3 +237,40 @@ Zeile sind ein Ziel, ein Link über zwei Zeilen ist trotzdem eines.
 3. Anzeige mit Tasten, erst eine Seite, dann Verlauf.
 4. Formulare.
 5. Abnahme an Google: Suche, Liste, Treffer, zurück.
+
+## Ansichten: read, md, html (2026-11-25, suntoad-ra7)
+
+`:display [read|md|html]` wechselt die Ansicht, `:display` allein geht die Reihe
+durch. Martins Entscheidung:
+
+- **read** ist die Vorgabe und die w3m-Entsprechung: die Seite als Text. Eine
+  Ueberschrift wird durch den Satz abgesetzt und traegt ihre Stufe in
+  `Line.Heading` - **kein "#" vor den Worten**. Ein Link ist sein eigener Text;
+  sein Ziel steht in der Statuszeile, sobald der Cursor auf ihm steht (so war es
+  schon, das war die Sorge "text + url"). Listen behalten ihren Marker.
+- **md** zeigt die Seite als Markdown: "# Ueberschrift", "- Punkt",
+  "[Text](ziel)". Links behalten ihr Ziel, Enter oeffnet sie.
+- **html** zeigt den Quelltext, an der Terminalbreite umbrochen, damit niemand
+  seitlich scrollen muss.
+
+Die Sprungtasten sind von der Ansicht unabhaengig und dienen in jeder der
+Navigation: `h/H`, `1`-`6`, `l/L`, Tab arbeiten auf dem Sprungindex **der
+jeweiligen Ansicht**. Jede Ansicht markiert ihre eigenen Ueberschriften, Listen,
+Links und Felder (in html also `<h2`, `<li`, `<a href`, `<input`), und `nav.Build`
+baut daraus den Index. Der Cursor bleibt beim Wechsel auf seiner Zeile, soweit die
+neue Ansicht sie hat.
+
+### Die Suche folgt dem, was auf dem Schirm steht
+
+`/` und `?` laufen ueber die Zeilen der Ansicht. Daraus folgt von selbst:
+
+- in **html** findet `/div` das `<div`, in **read** und **md** nicht;
+- in **md** findet `/Verweis` den Text, in **html** das `href` nur ueber den
+  Tag-Kontext;
+- was nicht auf dem Schirm steht, ist nicht auffindbar - eine Regel, die der
+  Leser vorhersagen kann.
+
+Das ist die Antwort auf Martins Frage: nicht "was steht im Dokument", sondern
+"was sehe ich". Ein Modus, der im Hintergrund mehr findet als er zeigt, wuerde
+einen blinden Leser an eine Stelle setzen, an der er nichts hoert.
+
