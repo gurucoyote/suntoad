@@ -105,7 +105,7 @@ Zwei-Pass würde die ganze Datei neu serialisieren und den Strukturbaum samt
 PDF/UA-Stand gefährden. Auch pdfkit v0.24.0 kennt kein AcroForm.
 
 Was pdfkit dafür fehlte, steht jetzt im Patch
-`docs/design/patches/pdfkit-0.21.0-raw-objects.patch` (299 Zeilen, vier Dateien):
+`docs/design/patches/pdfkit-0.26.0-raw-objects.patch` (384 Zeilen, vier Dateien; seit dem 2026-11-25 gegen pdfkit v0.26.0 geschnitten, Inhalt unveraendert gegenueber dem Patch fuer v0.21.0):
 
 - Rohobjekte (`pdfkit.NewRawDict`, `NewRawArray`, `NewRawStream`, `Set`,
   `Append`, `SetDict`) mit den Werttypen `RawName` und `RawText`.
@@ -134,3 +134,11 @@ Formular, und go-pdfkit/forms liest es zurück - `Feld "Name" Art=text
 Wert="Anna"`. Im Repo prüft `internal/pdfdoc/raw_test.go` Katalog-Eintrag,
 Widget, /P und die aufgelöste /AP-Referenz; die Mutation "Referenz nicht
 auflösen" macht den Test rot.
+
+Nachtrag 2026-11-25: pdfkit v0.26.0 bringt ein eigenes `form.go` - damit ist
+ein Form-XObject gemeint (eine eingebettete Seite, wie `DrawForm`), kein
+AcroForm. Fuer ausfuellbare Felder bleibt unser Patch also noetig; der
+Nachzug auf v0.26.0 hat daran nichts geaendert. Die zwei Fehler, die v0.26.0
+mitbringt (Fuzzing der Parser mit zwei gefundenen Abweichungen, Obergrenze fuer
+den PNG-Speicher), beruehren uns nicht.
+
