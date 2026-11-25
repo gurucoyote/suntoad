@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
@@ -135,11 +136,22 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, log func(string)) (*Page, error) {
 	target = WebAddress(target)
 	p := &Page{Target: target, log: log}
+	// A page can take seconds to arrive and more to be laid out, and a terminal
+	// that shows nothing in that time looks broken. Every phase says that it
+	// started; the last line says how long the whole thing took (suntoad-3yu).
+	say := func(msg string) {
+		if log != nil {
+			log(msg)
+		}
+	}
+	start := time.Now()
+	say("loading " + target)
 	if IsURL(target) && isDOCXName(target) {
 		raw, final, err := s.GetRaw(ctx, target)
 		if err != nil {
 			return nil, err
 		}
+		say(fmt.Sprintf("fetched %d KB in %.1f s, reading the document", len(raw)/1024, time.Since(start).Seconds()))
 		page, title, err := docxPage(raw)
 		if err != nil {
 			return nil, err
@@ -152,6 +164,7 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		if err != nil {
 			return nil, err
 		}
+		say(fmt.Sprintf("fetched %d KB in %.1f s, reading the book", len(raw)/1024, time.Since(start).Seconds()))
 		page, title, err := epubPage(raw)
 		if err != nil {
 			return nil, err
@@ -164,6 +177,7 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		if err != nil {
 			return nil, err
 		}
+		say(fmt.Sprintf("fetched %d KB in %.1f s, reading the document", len(raw)/1024, time.Since(start).Seconds()))
 		page, title, err := rtfPage(raw)
 		if err != nil {
 			return nil, err
@@ -176,6 +190,7 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		if err != nil {
 			return nil, err
 		}
+		say(fmt.Sprintf("fetched %d KB in %.1f s, reading the PDF", len(raw)/1024, time.Since(start).Seconds()))
 		page, title, reader, err := pdfPage(ctx, raw, p.log)
 		if err != nil {
 			return nil, err
@@ -188,6 +203,7 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 			return nil, err
 		}
 		p.URL, p.Title, p.html, p.baseURL = doc.URL, doc.Title, doc.HTML, doc.URL
+		say(fmt.Sprintf("fetched %d KB in %.1f s", len(doc.HTML)/1024, time.Since(start).Seconds()))
 	} else {
 		path := strings.TrimPrefix(target, "file://")
 		// A "#fragment" names a place inside the file, not part of its name.
@@ -254,9 +270,14 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		// collected here and attached to the lines after layout.
 		p.mdLinks = mdhtml.Links(raw, p.baseURL)
 	}
+	// The layout is one pass of the engine and costs what it costs: measured on
+	// earthartsky.de/blog it was 9.6 s while the fetch took 0.18 s. So it says
+	// that it starts, and how long it took.
+	say("laying out the page, this can take a few seconds")
 	if err := p.Relayout(ctx, s, cols); err != nil {
 		return nil, err
 	}
+	say(fmt.Sprintf("ready in %.1f s: %d lines", time.Since(start).Seconds(), len(p.Lines)))
 	return p, nil
 }
 

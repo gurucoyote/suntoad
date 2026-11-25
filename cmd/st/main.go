@@ -96,20 +96,19 @@ func main() {
 	if w == 0 {
 		w = 80
 	}
-	page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "st: %v\n", err)
-		os.Exit(1)
-	}
-
 	if *plain {
+		page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "st: %v\n", err)
+			os.Exit(1)
+		}
 		for _, l := range page.Lines {
 			fmt.Println(l.Text)
 		}
 		prof.Visit(page.URL, page.Title)
 		return
 	}
-	if err := run(ctx, sess, prof, page); err != nil {
+	if err := run(ctx, sess, prof, target, w); err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
 	}
@@ -144,7 +143,12 @@ type app struct {
 	pendingD bool
 }
 
-func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, page *browser.Page) error {
+// run brings the screen up before the page is loaded. A page can take ten
+// seconds - earthartsky.de/blog was measured at 9.6 s of layout against 0.18 s
+// of fetching - and a blank terminal in that time says nothing: no sign whether
+// it works, waits or hangs. So the screen is up first, and every phase the
+// reader reports appears on the status line at once (suntoad-3yu).
+func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int) error {
 	scr, err := tcell.NewScreen()
 	if err != nil {
 		return err
@@ -154,20 +158,44 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, page *
 	}
 	defer scr.Fini()
 
-	cols, _ := scr.Size()
-	if err := page.Relayout(ctx, sess, cols); err != nil {
-		return err
+	if w, _ := scr.Size(); w > 0 {
+		cols = w
 	}
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}}
+	a.placeholder(target)
+	page, err := browser.LoadWith(ctx, sess, target, cols, a.progress)
+	if err != nil {
+		return err
+	}
 	a.setPage(page)
+	return a.loop(ctx)
+}
 
+// progress is the reporter the loader writes to: one line says what is
+// happening, and the screen shows it at once.
+func (a *app) progress(msg string) {
+	a.msg = msg
+	a.draw()
+}
+
+// placeholder is the page in front of the load: one line, so the screen has
+// something to draw while the page is being fetched and laid out.
+func (a *app) placeholder(target string) {
+	a.page = &browser.Page{URL: target, Lines: []browser.Line{{Text: "", Field: -1}}}
+	a.view.Lines = [][]rune{[]rune("")}
+	a.msg = "lade " + shorten(target, 60)
+	a.draw()
+}
+
+// loop handles keys until the visitor leaves.
+func (a *app) loop(ctx context.Context) error {
 	for {
 		a.draw()
-		ev := scr.PollEvent()
+		ev := a.scr.PollEvent()
 		switch ev := ev.(type) {
 		case *tcell.EventResize:
-			scr.Sync()
-			newCols, _ := scr.Size()
+			a.scr.Sync()
+			newCols, _ := a.scr.Size()
 			a.reflow(ctx, newCols)
 		case *tcell.EventKey:
 			done, err := a.key(ctx, ev)

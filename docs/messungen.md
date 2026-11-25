@@ -1615,3 +1615,17 @@ Modellstart 25 s im Test, zweiter Lauf aus dem Cache ohne Modellstart; eine
 Datei, die kein Bild ist, meldet sich in 0,00 s statt nach 17 s - die Decodierung
 laeuft jetzt vor dem Laden der Modelle.
 
+## Wo die Zeit beim Laden hingeht (2026-11-25, suntoad-3yu)
+
+earthartsky.de/blog, 80 Spalten, -plain mit Phasenzeilen:
+
+    st: loading https://earthartsky.de/blog/
+    st: fetched 56 KB in 0.2 s
+    st: laying out the page, this can take a few seconds
+    st: ready in 10.0 s: 594 lines
+
+Abruf 0,18 s (curl: 0,17 s, 57.452 Bytes, erstes Byte nach 0,10 s), Satz 9,8 s.
+Die Wartezeit ist also der Satz der Engine, nicht das Netz - und deshalb ist die
+Rueckmeldung wichtig: die Statuszeile steht nach 2 s auf dem Schirm, waehrend der
+Satz laeuft (im tmux-Lauf geprueft).
+

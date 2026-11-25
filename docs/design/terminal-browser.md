@@ -171,6 +171,12 @@ seitenweise, gg und G, ? und / rückwärts und vorwärts suchen, n und N
 weiter. Am Dokumentrand sagt die Statuszeile, dass nichts mehr kommt, statt
 still stehenzubleiben.
 
+Vor dem ersten Bild steht der Schirm schon: eine Seite, die Sekunden braucht, wird
+nicht als leerer Bildschirm verbracht. Die Statuszeile sagt jede Phase - "loading
+<address>", "fetched 56 KB in 0.2 s", "laying out the page, this can take a few
+seconds", "ready in 10.0 s: 594 lines" (suntoad-3yu). -plain gibt dieselben Zeilen
+auf stderr aus.
+
 Zwei Tasten gehören zum Lesen von Gescanntem (suntoad-ehc, suntoad-rnj): `r`
 liest die nächsten Seiten eines gescannten PDFs nach — beim Öffnen werden nur
 zwei Seiten gelesen, damit ein 300-Seiten-Scan nicht sieben Minuten stumm
