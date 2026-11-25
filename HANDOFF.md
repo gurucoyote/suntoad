@@ -386,3 +386,41 @@ leer, `go test -race ./cmd/st` grün (neue Goroutine plus Kanal).
 
 Offen: suntoad-el4 bleibt für die übrige Bildschirmschicht (:save* mit cmp
 gegen die ausgelieferte Datei, Sprungtasten, :display).
+
+## Stand 2026-11-25, 18:40: Anzeige-Prüfung, Inlining-Messung, PDF-Leser
+
+Anzeige-Tickets (suntoad-el4 geschlossen), in tmux gegen den PATH-Befehl:
+
+- Speichern belegt: `:saveHtml` byte-identisch zur ausgelieferten Datei (cmp
+  gegen curl), `:savePdf` getaggt (%PDF-1.7, /StructTreeRoot), `:saveDocx`
+  13 Teile mit word/document.xml, `:saveEpub` 11 Teile, mimetype als erster,
+  unkomprimierter Eintrag.
+- Sprungtasten belegt: gg/h/H/l/L/e/E/G landen auf den erwarteten Zeilen, die
+  Meldungen ("keine weitere Überschrift", "kein früheres Feld") stimmen,
+  Tab zeigt das Linkziel, Enter öffnet.
+- `:display md|html|read` wechselt, die Suche folgt dem Schirm (`<h1` in der
+  Quelltextsicht gefunden, in der Leseansicht "nicht gefunden").
+
+Zwei Fehler dabei gefunden und behoben (0cc03c1): der Zeitgeber galt für die
+ganze Sitzung, sodass nach einer Minute jeder Verweis mit "context deadline
+exceeded" scheiterte - jetzt hat jeder Vorgang seine eigene Frist. Und `st` im
+PATH war eine Kopie von 17:44 statt der Projektbau; /usr/local/bin/st und
+/root/bin/st zeigen jetzt auf /root/suntoad/st.
+
+Inlining-Messung (docs/messungen.md): Standard 3,20 s Median, ohne Inlining
+3,80 s, mit PGO 4,30 s (Streuung größer als der Unterschied). Kein Flag
+übernommen; die Zeit liegt im Satz der Engine.
+
+PDF-Leser (414f277), gemeldet von Martin an cnc.pdf ("no pages found"):
+zwei Fehler - Objekt-Streams wurden ungefiltert gelesen, und Unicode-Paare ohne
+Leerzeichen ("<01><0041>") wurden nicht erkannt, was Steuerzeichen statt Text
+ergab. Jetzt 484 Seiten, 10365 Zeilen in 3,4 s, lesbar. Beide mit Test und
+Rotbeweis.
+
+Offen und benannt: `suntoad-a6g` (im getaggten PDF steht das Formularfeld im
+Strukturbaum vor dem Text), `suntoad-qmf` (Trennstrich am Zeilenende wird mit
+Leerzeichen verbunden: "Wey- odi"), `suntoad-c2u` (minimales Beispiel für den
+Engine-Bericht fehlt weiterhin).
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (29 Pakete), staticcheck
+leer.

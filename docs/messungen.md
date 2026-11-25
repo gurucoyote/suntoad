@@ -1640,3 +1640,39 @@ tmux, 70x16, `st testdata/probe.html`, gleiche Tasten in allen Ansichten:
 Suche `/Unterkapitel` in read: Treffer, Cursor auf Zeile 7 von 23. Markup ist nur
 in html zu sehen und deshalb nur dort zu finden.
 
+
+## Inlining und PGO: was Compiler-Flags an der Satzzeit ändern (2026-11-25)
+
+Frage: bringt ein Inlining-Schalter für den ganzen Code kürzere Ladezeiten auf
+großen Seiten? Gemessen auf einer erzeugten Seite (836 KB, 2500 Abschnitte mit
+Überschrift, Absatz, Link und Liste, 22.499 Zeilen), lokal, ohne Netz:
+
+    st -plain -cols 100 gross.html        # je Lauf "ready in X s" ablesen
+
+Drei Programme, derselbe Rechner, abwechselnd, je 9 bis 11 Läufe:
+
+    Standard (Inlining an)          Median 3,20 s   min 2,00 s   max 3,90 s
+    -gcflags all=-l (Inlining aus)  Median 3,80 s   min 2,50 s   max 4,90 s
+    -pgo=cpu.prof (PGO)             Median 4,30 s   min 3,50 s   max 4,90 s
+
+Gegenprobe PGO gegen Standard im selben Lauf: Median 4,30 gegen 4,40 s, die
+Streuung ist größer als der Unterschied. Das Profil kam aus
+`go test ./internal/browser -cpuprofile /tmp/cpu.prof`.
+
+Befund: Inlining ist in Go standardmäßig an, und es abzuschalten kostet rund
+15 Prozent. Einen Schalter für MEHR Inlining gibt es nicht (-l=4 ist keine
+Stufe, das alte Flag ist weg); der moderne Hebel ist PGO, und der bringt auf
+dieser Last nichts Messbares. Die Zeit liegt im Satz der Engine, nicht in
+fehlender Optimierung.
+
+Einschränkung: die Last des Rechners schwankte während der Messung (load
+average 5 bis 12), deshalb sind nur Unterschiede größer als die Streuung
+brauchbar. Kein Flag wurde übernommen.
+
+## Ein gescanntes Buch: cnc.pdf (2026-11-25)
+
+    st -plain -cols 100 /root/aila/rpg/CoyoteAndCrow/cnc.pdf
+
+vorher: "st: no pages found" (484 Seiten, 55 MB, 6055 Objekte in /ObjStm).
+nachher: "ready in 3.4 s: 10365 lines", lesbarer Text. Die beiden Ursachen
+stehen im Commit-Text zu 414f277.
