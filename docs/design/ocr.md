@@ -262,3 +262,49 @@ die unsichtbaren Glyphen stehen also einzeln da, der Text ist trotzdem richtig.
 
 Was keine Schrift deckt, meldet `stocr` weiterhin am Ende (suntoad-dkj):
 `1 character(s) had no glyph in the font and are not in the text layer: ...`
+
+## Lizenz der Ersatzschriften (geprueft 2026-11-25)
+
+Alle neun sind **SIL Open Font License 1.1**, gelesen aus der Namenstabelle der
+Dateien selbst (IDs 0, 13, 14), nicht aus einer Beschreibung:
+
+- Noto Sans SC/JP/KR: "(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved
+  Font Name 'Source'." - die Noto-CJK-Reihe stammt von Adobes Source Han ab.
+- Arabic, Hebrew, Devanagari, Thai, Georgian, Armenian: "Copyright ... The Noto
+  Project Authors".
+- `fsType` ist bei allen 0: Einbetten und Weitergeben ist erlaubt (kein Bit 1).
+
+Pflichten aus der OFL, wenn wir die Dateien weitergeben - und nur dann:
+
+1. Die Copyright-Zeile und der Lizenztext reisen mit der Schrift.
+2. Die Schrift allein darf nicht verkauft werden (Beigabe zur Software ist ok).
+3. Eine geaenderte Fassung darf den reservierten Namen nicht tragen. Wir aendern
+   nichts, also bleibt "Noto" im Namen.
+4. Die Schrift bleibt unter der OFL.
+
+Solange wir nichts weitergeben - der Rechner laedt selbst von Google -, entsteht
+keine Pflicht. Wir halten sie trotzdem ein, damit ein spaeteres Paket nicht an
+einer vergessenen Datei scheitert: `writeFontNotice` schreibt bei jedem
+Nachladen `FONT-LICENSES.txt` neben die Schriften, mit Copyright, Lizenzname und
+URL aus der Namenstabelle der Schrift. Kein handgetippter Text, also bringt eine
+andere Schrift ihre Bedingungen selbst mit.
+
+### Koennten wir sie buendeln?
+
+Ja, rechtlich wie technisch, auf drei Wegen:
+
+- **Als Teil des Programms** (embed): +21,9 MB fuer alle neun (SC allein 17,8),
+  Vorteil: funktioniert ohne Netz. Pflicht: OFL-Texte mitliefern.
+- **Als eigenes Paket** neben dem Programm: `github.com/go-opentype/fonts`, das
+  wir ohnehin schon benutzen, enthaelt alle neun Dateien UND je eine
+  `NotoSansXX-OFL.txt` unter `licenses/`. Ein Import, keine neue Abhaengigkeit,
+  Lizenzpflicht schon vom Modul mitgebracht (aber beim Ausliefern eines Binaries
+  muessen diese Dateien beiliegen).
+- **Nachladen wie bisher** (Standard): nichts wird weitergegeben, keine Pflicht,
+  das Programm bleibt klein, das erste Zeichen einer neuen Schrift kostet einen
+  Download.
+
+Empfehlung: Nachladen als Standard, und fuer Maschinen ohne Netz ein Paket bauen,
+das die Dateien aus `go-opentype/fonts` einbettet - dieselben Bytes, dieselbe
+Lizenz, nur eine Entscheidung ueber die Groesse.
+

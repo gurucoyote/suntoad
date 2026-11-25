@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"suntoad/internal/webfonts"
 	"suntoad/profile"
 )
 
@@ -172,10 +173,12 @@ func FaceForScript(script string) (Face, bool) {
 	return Face{}, false
 }
 
-// EnsureFace returns a face as bytes, fetching it first if it is not there.
+// EnsureFace returns a face as bytes, fetching it first if it is not there, and
+// keeps the licence notice of every face in the folder up to date.
 func EnsureFace(ctx context.Context, dir string, face Face, log func(string)) ([]byte, error) {
 	path := filepath.Join(dir, face.Name)
 	if ok, _ := matches(path, face.SHA); ok {
+		writeFontNotice(dir, log)
 		return os.ReadFile(path)
 	}
 	if log != nil {
@@ -185,7 +188,43 @@ func EnsureFace(ctx context.Context, dir string, face Face, log func(string)) ([
 	if err := fetch(ctx, dir, []File{{Name: face.Name, URL: face.URL, SHA: face.SHA, Size: face.Size}}, log); err != nil {
 		return nil, err
 	}
+	writeFontNotice(dir, log)
 	return os.ReadFile(path)
+}
+
+// NoticeName is the file that carries the terms of the fallback faces.
+const NoticeName = "FONT-LICENSES.txt"
+
+// writeFontNotice writes the terms of the faces that are in the folder. The OFL
+// asks for the copyright line and the licence to travel with the program, so a
+// folder that holds our faces also holds their terms - and whoever hands out
+// that folder with a binary does not have to remember them (AGENTS.md,
+// "Schriften in Dokumenten"). The text is read from the font's own name table,
+// not typed by hand, so another face brings its own terms with it.
+func writeFontNotice(dir string, log func(string)) {
+	var b strings.Builder
+	b.WriteString("Typefaces used by suntoad for characters the embedded font does not carry.\n")
+	b.WriteString("The text of each licence is read from the font program itself.\n\n")
+	found := 0
+	for _, f := range Faces() {
+		raw, err := os.ReadFile(filepath.Join(dir, f.Name))
+		if err != nil {
+			continue
+		}
+		n := webfonts.NoticeOf(webfonts.Face{Family: f.Label, TTF: raw})
+		fmt.Fprintf(&b, "%s (%s)\n  licence: %s\n  url: %s\n  %s\n\n",
+			f.Label, f.Name, n.LicenseName(), n.LicenseURL, n.Copyright)
+		found++
+	}
+	if found == 0 {
+		return
+	}
+	path := filepath.Join(dir, NoticeName)
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		if log != nil {
+			log(fmt.Sprintf("%s: could not write the font licence notice: %v", path, err))
+		}
+	}
 }
 
 // Dir is where the models live: the folder SUNTOAD_OCR_MODELS names, else ocr/
