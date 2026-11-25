@@ -324,3 +324,34 @@ eigene Tests (cmd/st/commands.go und docxhtml.HTML zuerst).
 Nächster Schritt: unverändert die Kandidaten von 14:20 (RTF-Bildzweig,
 suntoad-dkj, suntoad-2l0, Epics ihr/6ao) - der Aufräumschritt hat daran
 nichts verschoben.
+
+## Stand 2026-11-25, 17:45: Testabdeckung der Einstiegspunkte (suntoad-re5)
+
+Fertig und belegt (Commit c6a5c6a), jeder Test mit Rotbeweis per Sabotage:
+
+- cmd/html2pdf hatte null Tests: jetzt durch `run()` - Exit 2 bei falscher
+  Flagge, Exit 1 bei fehlender Datei (kein PDF entsteht), `-tag=false` schreibt
+  wirklich keinen Strukturbaum, der Standardlauf einen, und der Text der mit
+  `-file` genannten Datei steht im PDF (zurückgelesen über `pdfmd.HTML`, nicht
+  per Byte-Suche im gepackten Strom).
+- internal/docxhtml: eigener Test des Lesers aus einem selbst gebauten ZIP
+  (h2 bleibt h2, bold wird strong, erste Tabellenzeile thead/th), Fehler bei
+  fehlendem `word/document.xml`, kein Panik auf Müll.
+- internal/ui/width: 100 Prozent - Breite heißt Spalten, `TrimToWidth` halbiert
+  kein breites Zeichen, `PadOrTrim` füllt auf genau maxWidth.
+- internal/viewer/document.go: Umbruch am Wort, ein Link bleibt eine eigene
+  Zeile, der Zeilen-Cache hängt an der Breite.
+- Reparatur, die ein Test aufdeckte: `:savePdf` ohne Namen nahm den Titel als
+  Dateinamen; ein Titel wie "TCP/IP" legte die Datei in einem Unterverzeichnis
+  ab. `safeFileName` ersetzt jetzt die Zeichen, die ein Dateisystem verweigert.
+
+Coverage als Anzeige, nicht als Sicherheit: width 100, viewer 9,7, docxhtml
+53,4, html2pdf 73,7, cmd/st 12,4 Prozent.
+
+Offen und als Ticket `suntoad-el4` benannt: die Bildschirmschicht
+(cmd/st/main.go, internal/viewer/viewer.go) braucht tmux plus capture-pane,
+keinen Unit-Test. Kandidaten dort: die `:save*`-Befehle mit `cmp` gegen die
+ausgelieferte Datei, die Sprungtasten und `:display`.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (29 Pakete, jetzt alle mit
+Tests), staticcheck leer.
