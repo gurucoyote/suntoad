@@ -374,12 +374,38 @@ func (r *recorder) blockFor(n *dom.Node) int {
 	if n == nil {
 		return r.block
 	}
+	n = blockNodeFor(n)
 	if r.block >= 0 && inside(n, r.blocks[r.block].Node) {
 		return r.block
 	}
 	r.blocks = append(r.blocks, Block{Node: n, Role: roleOf(n), Level: levelOf(n)})
 	r.block = len(r.blocks) - 1
 	return r.block
+}
+
+// inlineFormatting names the elements that carry formatting only, never a
+// block of their own. A heading whose whole text sits in <strong> used to be
+// accounted to the <strong> - and then it was no heading any more, neither in
+// the text view nor in the jump index (suntoad-2uh). The same holds for <a>:
+// a link inside a sentence is part of the sentence, not a block.
+var inlineFormatting = map[string]bool{
+	"a": true, "abbr": true, "b": true, "bdi": true, "bdo": true, "big": true,
+	"cite": true, "code": true, "data": true, "dfn": true, "em": true,
+	"font": true, "i": true, "kbd": true, "mark": true, "nobr": true, "q": true,
+	"s": true, "samp": true, "small": true, "span": true, "strong": true,
+	"sub": true, "sup": true, "time": true, "tt": true, "u": true, "var": true,
+	"wbr": true,
+}
+
+// blockNodeFor walks out of the formatting elements: the block is the nearest
+// ancestor that can hold one.
+func blockNodeFor(n *dom.Node) *dom.Node {
+	for a := n; a != nil && a.Type == dom.Element; a = a.Parent {
+		if role := roleOf(a); !inlineFormatting[role] {
+			return a
+		}
+	}
+	return n
 }
 
 // inside reports whether n is the element itself or one of its descendants.
