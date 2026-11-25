@@ -26,6 +26,11 @@ import (
 )
 
 func main() {
+	// The conversion commands come first: they take their own flags, so the
+	// browser's flags must not see them.
+	if convertCommand(os.Args[1:]) {
+		return
+	}
 	cols := flag.Int("cols", 0, "width in columns (0 = terminal width)")
 	plain := flag.Bool("plain", false, "print the text instead of the full screen")
 	timeout := flag.Duration("timeout", 60*time.Second, "time limit for fetch and layout")
