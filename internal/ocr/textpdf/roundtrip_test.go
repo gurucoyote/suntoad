@@ -22,7 +22,7 @@ func TestPictureSurvivesTheRoundTrip(t *testing.T) {
 			img.Set(x, y, color.RGBA{A: 255})
 		}
 	}
-	data, err := Build(img, twoBlocks(), DefaultOptions())
+	data, _, err := Build(img, twoBlocks(), DefaultOptions())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -60,7 +60,7 @@ func inkShare(img image.Image, sx, sy int) float64 {
 // buffer nobody wrote.
 func TestWrittenFileIsReadable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "scan.pdf")
-	data, err := Build(page(300, 400), twoBlocks(), DefaultOptions())
+	data, _, err := Build(page(300, 400), twoBlocks(), DefaultOptions())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}

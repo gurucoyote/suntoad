@@ -96,10 +96,16 @@ func run(input, output string, dpi float64, visible bool, pageRange string) erro
 	if err != nil {
 		return err
 	}
-	if err := textpdf.Write(f, out, textpdf.Options{DPI: dpi, Visible: visible}); err != nil {
+	report, err := textpdf.Write(f, out, textpdf.Options{DPI: dpi, Visible: visible})
+	if err != nil {
 		f.Close()
 		os.Remove(tmp)
 		return err
+	}
+	// The font cannot carry every script. Saying so is the difference between a
+	// page with a gap and a page nobody knows has one (suntoad-dkj).
+	if msg := report.String(); msg != "" {
+		say("%s", msg)
 	}
 	if err := f.Close(); err != nil {
 		os.Remove(tmp)

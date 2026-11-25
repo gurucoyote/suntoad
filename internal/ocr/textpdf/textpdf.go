@@ -18,6 +18,10 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"sort"
+	"strings"
+
+	"github.com/go-opentype/opentype"
 
 	"github.com/go-pdfkit/pdfkit"
 
@@ -40,6 +44,44 @@ type Options struct {
 // stays invisible.
 func DefaultOptions() Options { return Options{DPI: 300} }
 
+// Report says what became of the recognised text. A font has glyphs for the
+// scripts it covers, and a character it has no glyph for cannot be written - the
+// reader would then lose it without a word, which is the worst way to lose it
+// (suntoad-dkj). So the writer counts what it could not write.
+type Report struct {
+	Written int
+	Missing map[rune]int // character -> how often it appeared
+}
+
+// MissingTotal is how many characters were left out.
+func (r Report) MissingTotal() int {
+	n := 0
+	for _, c := range r.Missing {
+		n += c
+	}
+	return n
+}
+
+// MissingRunes lists the characters that were left out, in order, so a message
+// can name them instead of saying "something".
+func (r Report) MissingRunes() []rune {
+	out := make([]rune, 0, len(r.Missing))
+	for r := range r.Missing {
+		out = append(out, r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+// String names the gap in one line, empty when there is none.
+func (r Report) String() string {
+	if r.MissingTotal() == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d character(s) had no glyph in the font and are not in the text layer: %s",
+		r.MissingTotal(), string(r.MissingRunes()))
+}
+
 // Page is one sheet: the picture and the text recognised on it.
 type Page struct {
 	Image  image.Image
@@ -48,49 +90,56 @@ type Page struct {
 
 // Build writes a single sheet. The pages of a scanned document go through
 // Write, which puts them in one file.
-func Build(img image.Image, b []blocks.Block, opts Options) ([]byte, error) {
+func Build(img image.Image, b []blocks.Block, opts Options) ([]byte, Report, error) {
 	var out bytes.Buffer
-	if err := Write(&out, []Page{{Image: img, Blocks: b}}, opts); err != nil {
-		return nil, err
+	report, err := Write(&out, []Page{{Image: img, Blocks: b}}, opts)
+	if err != nil {
+		return nil, report, err
 	}
-	return out.Bytes(), nil
+	return out.Bytes(), report, nil
 }
 
-// Write writes the pages in the order given, one sheet each.
-func Write(w io.Writer, pages []Page, opts Options) error {
+// Write writes the pages in the order given, one sheet each, and says which
+// characters the font could not carry.
+func Write(w io.Writer, pages []Page, opts Options) (Report, error) {
+	report := Report{Missing: map[rune]int{}}
 	if len(pages) == 0 {
-		return fmt.Errorf("text layer: no page to write")
+		return report, fmt.Errorf("text layer: no page to write")
 	}
 	if opts.DPI <= 0 {
 		opts.DPI = 300
 	}
 	scale := 72.0 / opts.DPI
 	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
-	font, err := textFont()
+	font, covered, err := textFont()
 	if err != nil {
-		return err
+		return report, err
 	}
 	for i, p := range pages {
 		bounds := p.Image.Bounds()
 		w, h := bounds.Dx(), bounds.Dy()
 		if w == 0 || h == 0 {
-			return fmt.Errorf("text layer: page %d has no size", i+1)
+			return report, fmt.Errorf("text layer: page %d has no size", i+1)
 		}
 		page := doc.AddPage(pdfkit.PageSize{Width: float64(w) * scale, Height: float64(h) * scale})
 		page.DrawImage(p.Image, pdfkit.Rect{Width: float64(w) * scale, Height: float64(h) * scale})
 		for _, block := range p.Blocks {
-			writeBlock(page, font, block, h, scale, opts.Visible)
+			writeBlock(page, font, covered, block, h, scale, opts.Visible, &report)
 		}
 	}
-	return doc.Write(w)
+	if err := doc.Write(w); err != nil {
+		return report, err
+	}
+	return report, nil
 }
 
 // writeBlock puts a block's lines where the picture has them. A block that was
 // read rotated is drawn rotated around its own centre: a reader that takes the
 // text without the picture should still get it in reading order.
-func writeBlock(page *pdfkit.Page, font *pdfkit.Font, b blocks.Block, h int, scale float64, visible bool) {
+func writeBlock(page *pdfkit.Page, font *pdfkit.Font, covered coverFunc, b blocks.Block, h int, scale float64, visible bool, report *Report) {
 	boxes := b.LineBoxes()
 	for i, line := range b.Lines {
+		line = writable(line, covered, report)
 		if line == "" {
 			continue
 		}
@@ -160,16 +209,59 @@ func anchor(box [4]int, h int, scale, size float64, rotation int) (x, y, angle f
 	return left, bottom + size*0.2, 0
 }
 
-// textFont loads the face this repository embeds. One face is enough: the text
-// layer carries words, not typography.
-func textFont() (*pdfkit.Font, error) {
+// textFont loads the face this repository embeds, with the answer to "does this
+// face have a glyph for that character". One face is enough for the writing:
+// the text layer carries words, not typography - but a face covers only the
+// scripts it was cut for, and that has to be known before writing.
+func textFont() (*pdfkit.Font, coverFunc, error) {
 	book := webfonts.Book()
 	if len(book) == 0 || len(book[0].Faces) == 0 {
-		return nil, fmt.Errorf("text layer: no font in the book")
+		return nil, nil, fmt.Errorf("text layer: no font in the book")
 	}
-	font, err := pdfkit.LoadFont(book[0].Faces[0].TTF)
+	ttf := book[0].Faces[0].TTF
+	font, err := pdfkit.LoadFont(ttf)
 	if err != nil {
-		return nil, fmt.Errorf("text layer: font not readable: %w", err)
+		return nil, nil, fmt.Errorf("text layer: font not readable: %w", err)
 	}
-	return font, nil
+	covered, err := coverage(ttf)
+	if err != nil {
+		return nil, nil, err
+	}
+	return font, covered, nil
+}
+
+// coverFunc says whether the embedded face has a glyph for a character.
+type coverFunc func(rune) bool
+
+// coverage reads the character map of the font program. The same program is
+// embedded, so what this map says is what the page can carry.
+func coverage(ttf []byte) (coverFunc, error) {
+	face, err := opentype.Parse(ttf)
+	if err != nil {
+		return nil, fmt.Errorf("text layer: font character map not readable: %w", err)
+	}
+	return func(r rune) bool {
+		_, ok := face.GlyphIndex(r)
+		return ok
+	}, nil
+}
+
+// writable keeps the characters the font can carry and counts the rest. A
+// missing character is dropped from the line and named in the report: the page
+// cannot show what the face has no glyph for, but the reader has to hear it.
+func writable(line string, covered coverFunc, report *Report) string {
+	if covered == nil {
+		return line
+	}
+	var out strings.Builder
+	out.Grow(len(line))
+	for _, r := range line {
+		if covered(r) {
+			report.Written++
+			out.WriteRune(r)
+			continue
+		}
+		report.Missing[r]++
+	}
+	return out.String()
 }

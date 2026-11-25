@@ -45,7 +45,7 @@ func TestTextLayerIsFoundByAPDFReader(t *testing.T) {
 	if _, err := exec.LookPath("pdftotext"); err != nil {
 		t.Skip("pdftotext not installed")
 	}
-	data, err := Build(page(1000, 1400), twoBlocks(), DefaultOptions())
+	data, _, err := Build(page(1000, 1400), twoBlocks(), DefaultOptions())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestFontIsEmbeddedWithUnicode(t *testing.T) {
 	if _, err := exec.LookPath("pdffonts"); err != nil {
 		t.Skip("pdffonts not installed")
 	}
-	data, err := Build(page(1000, 1400), twoBlocks(), DefaultOptions())
+	data, _, err := Build(page(1000, 1400), twoBlocks(), DefaultOptions())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestFontIsEmbeddedWithUnicode(t *testing.T) {
 // picture and nothing else. A page without text that still claims text would
 // make a reader report words that nobody said.
 func TestEmptyPageIsStillAValidPDF(t *testing.T) {
-	data, err := Build(page(200, 300), nil, DefaultOptions())
+	data, _, err := Build(page(200, 300), nil, DefaultOptions())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}

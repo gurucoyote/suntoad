@@ -22,6 +22,7 @@ func mustURL(t *testing.T, s string) *url.URL {
 // is there in the next, with domain, path, secure and expiry respected.
 func TestJarRoundTrip(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir()) // it wins over XDG, and a set value would leak real history in
 	p, err := Open("test")
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -78,6 +79,7 @@ func TestJarRoundTrip(t *testing.T) {
 // come back as a script that a page can run, and clearing removes the origin.
 func TestStorageRoundTripAndPrelude(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir()) // it wins over XDG, and a set value would leak real history in
 	p, err := Open("storage")
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -119,6 +121,7 @@ func TestStorageRoundTripAndPrelude(t *testing.T) {
 // TestExpiredCookiesAreDropped keeps a dead cookie off the disk.
 func TestExpiredCookiesAreDropped(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir()) // it wins over XDG, and a set value would leak real history in
 	p, err := Open("alt")
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -143,6 +146,7 @@ func TestExpiredCookiesAreDropped(t *testing.T) {
 // TestHistoryIsBoundedAndDeduped keeps the file from growing without end.
 func TestHistoryIsBoundedAndDeduped(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir()) // it wins over XDG, and a set value would leak real history in
 	p, err := Open("verlauf")
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -166,6 +170,7 @@ func TestHistoryIsBoundedAndDeduped(t *testing.T) {
 // TestRemoveVisit drops one entry and keeps the rest in order.
 func TestRemoveVisit(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir()) // it wins over XDG, and a set value would leak real history in
 	p, err := Open("loeschen")
 	if err != nil {
 		t.Fatalf("Open: %v", err)

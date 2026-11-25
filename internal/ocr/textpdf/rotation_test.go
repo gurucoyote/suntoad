@@ -25,7 +25,7 @@ func TestRotatedLinesAreWrittenWhereTheyAre(t *testing.T) {
 		{Box: [4]int{100, 800, 800, 850}, Rotation: 180, Lines: []string{"Kopfueber gedruckt"}},
 	}
 	// One line each, so every line is placed by its block's box.
-	data, err := Build(page(1000, 1000), b, DefaultOptions())
+	data, _, err := Build(page(1000, 1000), b, DefaultOptions())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
