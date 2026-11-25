@@ -22,6 +22,8 @@ import (
 	"suntoad/fetch"
 	"suntoad/internal/browser"
 	ocrmodels "suntoad/internal/ocr/models"
+	"suntoad/internal/ui/input"
+	"suntoad/internal/ui/prompt"
 	"suntoad/internal/viewer"
 	"suntoad/nav"
 	"suntoad/profile"
@@ -138,6 +140,12 @@ type app struct {
 	scr  tcell.Screen
 	view *viewer.Viewer
 	page *browser.Page
+	// ps is the input line at the bottom (suntoad-5ah.1). It holds the open
+	// prompt while one is asking; the histories and the completion function
+	// live beside it, so Up reaches what was typed before.
+	ps         prompt.State
+	cmdHist    []string
+	searchHist []string
 	// events is the one channel the terminal is read into (see pump).
 	events chan tcell.Event
 	// opTimeout is the limit for one fetch-and-layout, not for the session.
@@ -376,6 +384,12 @@ func (a *app) draw() {
 	if err := a.view.RenderScreen(a.scr); err != nil {
 		return
 	}
+	// The prompt owns the status row while it is open: it draws over it and
+	// puts the cursor there, so a screenreader reads what is being typed.
+	if a.ps.Active {
+		w, h := a.scr.Size()
+		a.ps.Render(a.scr, h-1, w)
+	}
 	a.scr.Show()
 }
 
@@ -439,10 +453,11 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 		}
 		return false, a.follow(ctx)
 	case ev.Rune() == ':':
-		line := a.prompt(":")
-		if line == "" {
+		line, ok := a.ask(prompt.PromptCommand, ":", a.cmdHist)
+		if !ok || strings.TrimSpace(line) == "" {
 			return false, nil
 		}
+		a.cmdHist = append(a.cmdHist, line)
 		return a.command(ctx, line)
 	case ev.Rune() == 'd':
 		return false, a.dropVisit(dd)
@@ -460,18 +475,20 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 	case ev.Rune() == 'F':
 		return false, a.forward(ctx)
 	case ev.Rune() == '/':
-		term := a.prompt("/")
-		if term == "" {
+		term, ok := a.ask(prompt.PromptSearchForward, "/", a.searchHist)
+		if !ok || term == "" {
 			return false, nil
 		}
+		a.searchHist = append(a.searchHist, term)
 		if !a.view.Search(term, 1) {
 			a.msg = "nicht gefunden: " + term
 		}
 	case ev.Rune() == '?':
-		term := a.prompt("?")
-		if term == "" {
+		term, ok := a.ask(prompt.PromptSearchBackward, "?", a.searchHist)
+		if !ok || term == "" {
 			return false, nil
 		}
+		a.searchHist = append(a.searchHist, term)
 		if !a.view.Search(term, -1) {
 			a.msg = "nicht gefunden: " + term
 		}
@@ -699,16 +716,36 @@ func (a *app) pushHist(e entry) {
 	}
 }
 
-// prompt reads one line at the bottom of the screen, for the search.
-func (a *app) prompt(prefix string) string {
-	var typed []rune
+// ask opens the input line and returns what was typed. ok is false when the
+// visitor cancelled (Escape or Ctrl-C) or the terminal went away; the caller
+// then leaves everything as it was.
+func (a *app) ask(kind prompt.Kind, prefix string, hist []string) (string, bool) {
+	a.ps.Start(kind, prefix, hist)
+	if kind == prompt.PromptCommand {
+		a.ps.SetCompletion(commandCompletion)
+	}
+	defer a.ps.Reset()
+	return a.runPrompt()
+}
+
+// askValue is the input line for a form field: it opens with the value the
+// field holds now, cursor at its end, so the visitor edits instead of retyping.
+func (a *app) askValue(prefix, value string) (string, bool) {
+	a.ps.Start(prompt.PromptCommand, prefix, nil)
+	a.ps.SetValue(value)
+	defer a.ps.Reset()
+	return a.runPrompt()
+}
+
+// runPrompt reads keys until the line is accepted or cancelled. The screen
+// belongs to this goroutine; draw() renders the prompt over the status row.
+func (a *app) runPrompt() (string, bool) {
+	a.msg = ""
 	for {
-		a.msg = prefix + string(typed) + "_"
 		a.draw()
 		ev := a.nextEvent()
 		if ev == nil {
-			a.msg = ""
-			return ""
+			return "", false
 		}
 		key, ok := ev.(*tcell.EventKey)
 		if !ok {
@@ -717,24 +754,34 @@ func (a *app) prompt(prefix string) string {
 			}
 			continue
 		}
-		switch key.Key() {
-		case tcell.KeyEscape, tcell.KeyCtrlC:
-			a.msg = ""
-			return ""
-		case tcell.KeyEnter:
-			a.msg = ""
-			return string(typed)
-		case tcell.KeyBackspace, tcell.KeyBackspace2:
-			if len(typed) > 0 {
-				typed = typed[:len(typed)-1]
-			}
-		default:
-			if r := key.Rune(); r != 0 {
-				typed = append(typed, r)
-			}
+		// Ctrl-C cancels the line and must not reach the prompt: tcell reports
+		// it as the rune 'c' with ModCtrl, and the prompt would type it.
+		if key.Key() == tcell.KeyCtrlC {
+			return "", false
+		}
+		res := a.ps.HandleEvent(input.FromTcell(key))
+		if res.Canceled {
+			return "", false
+		}
+		if res.Accepted {
+			return res.Value, true
+		}
+		if res.Bell {
+			_ = a.scr.Beep()
 		}
 	}
 }
+
+// commandNames is what Tab offers after the colon. A new command belongs here
+// as well as in command(), in helpPage() and in the saveName table.
+var commandNames = []string{
+	"display", "help", "next", "open", "prev", "quit", "reload",
+	"removeHistory", "saveDocx", "saveEpub", "saveHtml", "saveImage", "savePdf",
+}
+
+// commandCompletion hands the whole list over; the prompt filters by prefix and
+// walks the candidates with Tab.
+func commandCompletion(string) []string { return commandNames }
 
 // fieldHere is the field on the line the cursor is on, if any.
 func (a *app) fieldHere() *browser.Field {
@@ -755,7 +802,7 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 		}
 		return a.submit(ctx, f)
 	}
-	v, ok := a.promptValue(f.Label+": ", f.Value)
+	v, ok := a.askValue(f.Label+": ", f.Value)
 	if !ok {
 		return nil
 	}
@@ -886,47 +933,6 @@ func (a *app) submit(ctx context.Context, f *browser.Field) error {
 	a.fwd = nil
 	a.setPage(page)
 	return nil
-}
-
-// promptValue reads one line, prefilled with what the field holds now.
-// Escape leaves it alone.
-func (a *app) promptValue(prefix, value string) (string, bool) {
-	typed := []rune(value)
-	for {
-		a.msg = prefix + string(typed) + "_"
-		a.draw()
-		ev := a.nextEvent()
-		if ev == nil {
-			a.msg = ""
-			return "", false
-		}
-		key, ok := ev.(*tcell.EventKey)
-		if !ok {
-			if _, resize := ev.(*tcell.EventResize); resize {
-				a.scr.Sync()
-			}
-			continue
-		}
-		switch key.Key() {
-		case tcell.KeyEscape:
-			a.msg = ""
-			return "", false
-		case tcell.KeyCtrlC:
-			a.msg = ""
-			return "", false
-		case tcell.KeyEnter:
-			a.msg = ""
-			return string(typed), true
-		case tcell.KeyBackspace, tcell.KeyBackspace2:
-			if len(typed) > 0 {
-				typed = typed[:len(typed)-1]
-			}
-		default:
-			if r := key.Rune(); r != 0 {
-				typed = append(typed, r)
-			}
-		}
-	}
 }
 
 func shorten(s string, n int) string {
