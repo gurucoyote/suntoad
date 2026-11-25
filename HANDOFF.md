@@ -572,6 +572,46 @@ Was man nicht annehmen darf:
 Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 `scripts/build.sh` exit 0.
 
+## Stand 2026-11-25, 22:20: Öffnen-Dialog und Fuzzy-Öffnen (suntoad-5ah.5)
+
+Fertig und belegt (Commit 2900a2f), Ticket `.5` zu:
+
+- `cmd/st/open.go`: `:open` ohne Adresse zeigt das Verzeichnis der Seite als
+  Seite. Verzeichnisse zuerst, dann Dateien, `..` als erster echter Eintrag.
+  Enter steigt ab oder öffnet die Datei über denselben Leser wie `:open`
+  (also auch PDF, DOCX, EPUB); die Zeile trägt ihr Ziel in `a.dlg`, aus dem
+  Text wird nichts geraten.
+- `:fzopen <wort>` (auch `:fz`, `:fuzzy`): rekursiver Lauf ab dem Verzeichnis
+  der Seite, Treffer als Subsequenz ohne Rücksicht auf Groß/Klein, 200 Treffer
+  und 20000 besuchte Einträge als Grenze, `.git`, `node_modules`, `vendor`,
+  `dist`, `target`, `.svn`, `.cache` übersprungen, Symlinks nicht verfolgt.
+- Esc schließt eine Seite, die der Browser selbst gebaut hat (Verlauf, `:ls`,
+  `:sl`, `:open`, `:fzopen`, Hilfe) und lässt eine geladene Seite stehen. Der
+  keymap gibt Esc ohne wartende Sequenz unhandled zurück; `dispatch` fängt es
+  dort ab.
+- `open()` nimmt die Breite jetzt aus `pageWidth()`, damit Tests ohne tcell
+  laufen (wie `openInNewBuffer` in `.4`).
+
+Tests: `cmd/st/open_test.go`, sieben Fälle (Subsequenz, Lauf mit ignorierten
+Verzeichnissen, Dialogaufbau und Abstieg, Enter auf Datei, Esc schließt, Esc
+lässt eine geladene Seite). In tmux belegt: `:open` zeigt testdata mit `..`
+und Ordnern, `:fzopen probe` findet probe.html, Enter öffnet es, Esc kehrt
+zurück.
+
+Nächster Schritt: `suntoad-5ah.6` (Suche: Regex, Fuzzy, Suchverlauf,
+Filteransicht `:fv`).
+
+Was man nicht annehmen darf:
+
+- Der Dateibaum listet alles im Verzeichnis, auch was kein Leser lesen kann;
+  erst Enter sagt dann, dass es nicht geht.
+- `:fzopen` startet beim Verzeichnis der Seite, nicht beim Arbeitsverzeichnis,
+  sobald die Seite eine Datei ist.
+- Ein Dialog liegt wie `:ls` im aktuellen Puffer (B oder Esc geht zurück).
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
+`scripts/build.sh` exit 0.
+
 ## Stand 2026-11-25, 21:32: Puffer (suntoad-5ah.4)
 
 Fertig und belegt (Commit b7f161a), Ticket `.4` zu:
