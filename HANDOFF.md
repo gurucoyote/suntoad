@@ -481,3 +481,55 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (32 Pakete),
 `scripts/build.sh` gelaufen (st, html2pdf, stocr im Wurzelverzeichnis).
+
+## Stand 2026-11-25, 20:52: Tastentabelle, Fortschrittsmeldungen, Ziffern-Entscheidung
+
+Fertig und belegt (Commit 9e0fe69):
+
+- `suntoad-5ah.2`: `keymap/` aus vannevar übernommen (key, keymap, dispatch,
+  Tests), `cmd/st/keys.go` ist die eine Tabelle aller Tasten der Lesesicht.
+  gg und dd sind Sequenzen, Esc verwirft die offene Sequenz, q/Q/Ctrl-C setzen
+  ein quit-Flag; `pendingG`/`pendingD` sind weg, `dropVisit` nimmt keinen
+  zweiten Parameter mehr. Tests in `cmd/st/keys_test.go`: gg, Esc, dd auf
+  fremder Seite, Stufen 1 und 2 samt Rückwärts, quit, unbelegte Taste.
+  In tmux belegt: 2 springt auf Stufe 2, H zurück, g sagt an, gg an den
+  Anfang, G ans Ende, d auf einer Webseite sagt "dd löscht nur im Verlauf",
+  dd löscht im Verlauf, Esc verwirft ein offenes g.
+- `suntoad-1ib` (neu, gefunden und behoben): die erste Zeile der Verlaufsseite
+  zeigte "(ohnerTitel)infile" statt "(ohne Titel)  file", sobald zwei Einträge
+  im Verlauf standen. Das Binary von 8e65e06 zeigte es auch, es war also kein
+  Rückschritt des keymap-Umbaus. Ursache belegt: der Text im Speicher war
+  korrekt (Probe-Test gegen `historyPage`), der Schirm nicht. Die
+  Fortschrittsmeldungen des Laders schrieben auf stderr, während tcell den
+  Schirm hielt; danach übersprang der nächste Frame Zellen, die tcell für
+  aktuell hielt. Ein Resize reparierte es. Fix: `app.progress()` legt die
+  Meldung in die Statuszeile (`st: ...`), alle drei Aufrufer (Bildtext,
+  `More`, `open`) nutzen sie; `-plain` behält `statusLine` auf stderr. Test:
+  `TestProgressUsesTheStatusRow` auf einem Simulationsschirm.
+
+Martins Entscheidung zu den Ziffern (20:46): in der Lesesicht bleiben 1 bis 6
+die Überschriftstufen, Zähler (3j) entfallen dort. Zähler werden erst im
+Bearbeiten-Modus eingeschaltet (`keymap.SetCountDigits`) und beim Verlassen
+wieder aus, also in `.8`. Steht in `docs/design/ui-aus-vannevar.md` und im
+Ticket `.8`.
+
+Martins Hinweis zur Architektur (20:35), aufgenommen in den Entwurf und in
+`.7`: vannevar trennt die gespeicherte Zeile (`Document.RawLines`) von der
+sichtbaren (`FormatLines`). suntoad hat nur die Anzeigezeile plus Metadaten.
+`.7` muss beide Ebenen samt Zuordnung über Umbrüche liefern, `.8` schreibt die
+Quelle (sonst geht jedes nie gezeigte Link-Ziel beim `:w` verloren), Suche und
+Filter lesen die Quelle, Yank kopiert die Anzeige.
+
+Nächster Schritt: `suntoad-5ah.3` (shell-Kapselung, Ctrl-Z, Statusmeldungen
+`:sl`), danach `.4` (Puffer).
+
+Was man nicht annehmen darf:
+
+- Der keymap-Paket-Import heisst `suntoad/keymap` (Wurzelverzeichnis, wie
+  `nav/`), damit vannevar es unverändert übernehmen könnte.
+- `a.progress` ohne `a.page` zeichnet nicht; die Meldung wartet in `msg` auf
+  den ersten Frame. Wer dort etwas zeichnet, muss den nil-Fall beachten.
+- Unbelegte Tasten bleiben still (kein Beep, keine Meldung), wie vorher.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
+`scripts/build.sh` exit 0 (st, html2pdf, stocr im Wurzelverzeichnis).
