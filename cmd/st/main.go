@@ -172,6 +172,12 @@ type app struct {
 	// suspending is true while Ctrl-Z holds the terminal. The pump must not
 	// read a Fini'd screen as a closed terminal in that time.
 	suspending atomic.Bool
+	// bufs holds the documents of this session, cur is the one on screen.
+	bufs []*buffer
+	cur  int
+	// bufferListPage is the :ls page while it is on screen: Enter switches
+	// buffers there instead of following a link.
+	bufferListPage *browser.Page
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -209,6 +215,8 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		return nil
 	}
 	a.setPage(page)
+	a.bufs = []*buffer{{page: page, name: bufferName(page), mod: fileMod(page)}}
+	a.cur = 0
 	return a.loop(ctx)
 }
 
@@ -283,6 +291,18 @@ func (a *app) load(ctx context.Context, target string, cols int) (page *browser.
 	}
 }
 
+// pageWidth is the terminal width for laying out a page, with a readable
+// fallback when there is no screen (unit tests, conversions).
+func (a *app) pageWidth() int {
+	if a.scr == nil {
+		return 80
+	}
+	if w, _ := a.scr.Size(); w > 0 {
+		return w
+	}
+	return 80
+}
+
 // progress is the reporter the loader writes to: one line says what is
 // happening, and the screen shows it at once.
 func (a *app) progress(msg string) {
@@ -346,6 +366,18 @@ func (a *app) setPage(p *browser.Page) {
 		a.prof.Visit(p.URL, p.Title)
 	}
 	a.page = p
+	// The current buffer follows a navigation (a link, back, reload), and a
+	// page other than the buffer list means Enter follows links again.
+	a.bufferListPage = nil
+	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
+		a.bufs[a.cur].page = p
+		a.bufs[a.cur].mod = fileMod(p)
+		if p.URL != "" {
+			// A page the browser made itself (:ls, :sl, the help) has no
+			// address and must not rename the buffer.
+			a.bufs[a.cur].name = bufferName(p)
+		}
+	}
 	a.view.Lines = p.Runes()
 	if len(a.view.Lines) == 0 {
 		a.view.Lines = [][]rune{[]rune("")}
@@ -678,6 +710,10 @@ func (a *app) nextLink(dir int) {
 
 // follow opens the link under the cursor.
 func (a *app) follow(ctx context.Context) error {
+	if a.bufferListPage != nil && a.page == a.bufferListPage {
+		a.switchTo(a.view.CursorRow)
+		return nil
+	}
 	l := a.currentLink()
 	if l == nil {
 		a.msg = "hier ist kein Link"
@@ -806,9 +842,9 @@ func (a *app) runPrompt() (string, bool) {
 // commandNames is what Tab offers after the colon. A new command belongs here
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
-	"display", "help", "next", "open", "prev", "quit", "reload",
-	"removeHistory", "saveDocx", "saveEpub", "saveHtml", "saveImage", "savePdf",
-	"status",
+	"bn", "bp", "buffers", "display", "help", "next", "onew", "open", "prev",
+	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
+	"saveImage", "savePdf", "status",
 }
 
 // commandCompletion hands the whole list over; the prompt filters by prefix and

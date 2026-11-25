@@ -140,11 +140,11 @@ Dokumente
 
 | Funktion | Ort | st | Ticket |
 | --- | --- | --- | --- |
-| mehrere Dokumente, :ls | run/buffers.go | offen | .4 |
-| :b/:bn/:bp | run/buffer_switch.go | offen | .4 |
-| Shift-Enter: Link in neuem Puffer | run.go openShiftNewBuffer | offen | .4 |
-| Cursorzeile je Puffer | buffers.go | offen | .4 |
-| Datei auf Platte geändert -> melden | buffers.fileChanged | offen | .4 |
+| mehrere Dokumente, :ls | run/buffers.go | gebaut | .4 |
+| :b/:bn/:bp | run/buffer_switch.go | gebaut | .4 |
+| Shift-Enter: Link in neuem Puffer | run.go openShiftNewBuffer | gebaut, Ersatz :onew | .4 |
+| Cursorzeile je Puffer | buffers.go | gebaut | .4 |
+| Datei auf Platte geändert -> melden | buffers.fileChanged | gebaut | .4 |
 | Öffnen-Dialog (Dateibaum) | run/open_view.go | offen | .5 |
 | Fuzzy-Öffnen über den Baum | run/fzopen.go | offen | .5 |
 | Verlauf als Liste, Cursorzeile | run/showHistory | teilweise (v) | - |

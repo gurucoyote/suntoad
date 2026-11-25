@@ -71,6 +71,32 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "s", "position", "goto":
 		a.gotoLine(rest)
 		return false, nil
+	case "ls", "buffers", "puffer":
+		a.showBuffers()
+		return false, nil
+	case "b", "buffer":
+		if rest == "" {
+			a.showBuffers()
+			return false, nil
+		}
+		if i, ok := a.bufferByName(rest); ok {
+			a.switchTo(i)
+			return false, nil
+		}
+		a.msg = "keinen Puffer " + rest + " - :ls zeigt die Liste"
+		return false, nil
+	case "bn":
+		a.switchTo((a.cur + 1) % max(len(a.bufs), 1))
+		return false, nil
+	case "bp":
+		a.switchTo((a.cur - 1 + max(len(a.bufs), 1)) % max(len(a.bufs), 1))
+		return false, nil
+	case "onew", "onewtab", "newbuffer":
+		if rest == "" {
+			a.msg = "wohin? :onew <adresse>"
+			return false, nil
+		}
+		return false, a.openInNewBuffer(ctx, rest)
 	case "sl", "status", "meldungen":
 		a.showMessages()
 		return false, nil
@@ -406,6 +432,10 @@ func helpPage() *browser.Page {
 		":display [read|md|html]  die Ansicht wechseln; ohne Wort der Reihe nach",
 		":status           die letzten Statusmeldungen als Liste (auch: sl)",
 		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
+		":ls               die Puffer als Liste (auch: buffers, puffer)",
+		":b <nr|name>      zu einem Puffer wechseln; :bn und :bp blaettern",
+		":onew <adresse>   eine Seite in einem neuen Puffer laden",
+		"Shift-Enter       einen Link in einem neuen Puffer oeffnen",
 		":help             diese Liste (auch: h)",
 		":quit             beenden (auch: q)",
 		"",

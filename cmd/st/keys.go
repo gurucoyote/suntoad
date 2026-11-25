@@ -92,6 +92,11 @@ func (a *app) buildKeymap() *keymap.Keymap {
 
 	// Enter depends on what the cursor is on: a field opens and sends, a link
 	// follows, anything else does nothing.
+	// Shift-Enter opens the link in a new buffer. A terminal that does not
+	// report the modifier sends plain Enter; :onew does the same by name.
+	bindErr(keymap.Key{Code: keymap.KeyEnter, Mod: keymap.ModShift}, func() error {
+		return a.followNew(a.curCtx)
+	})
 	bindErr(keymap.KeyOf(keymap.KeyEnter), func() error {
 		if f := a.page.FieldAt(a.view.CursorRow); f != nil {
 			return a.activateField(a.curCtx, f)

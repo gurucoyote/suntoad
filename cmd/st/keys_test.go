@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -23,6 +24,8 @@ func newTestApp(t *testing.T, lines []browser.Line) *app {
 	a := &app{
 		view: &viewer.Viewer{},
 		page: &browser.Page{Lines: lines, Nav: nav.Build(navLines), Fields: nil},
+		// The key table runs commands as closures; they read curCtx.
+		curCtx: context.Background(),
 	}
 	a.view.Lines = make([][]rune, len(lines))
 	for i, l := range lines {
