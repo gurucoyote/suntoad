@@ -441,3 +441,43 @@ staticcheck leer nach Entfernen des ungenutzten Felds cellStart (steht in
 akmesh genauso ungenutzt - ein Kandidat für den Rückfluss dorthin).
 
 Prüfkette: build, vet, test ./... grün (29 Pakete), gofmt leer.
+
+## Stand 2026-11-25, 20:45: UI-Ausbau aus vannevar beschlossen, Eingabezeile gebaut
+
+Martins Entscheidung (20:28): alles aus /root/vannevar nach suntoad, was
+suntoad nicht schon besser hat - auch der Editor. Danach die Frage, ob
+Leser/Schreiber von der UI getrennt werden. Entwurf und Reihenfolge:
+`docs/design/ui-aus-vannevar.md`. Epic `suntoad-5ah` mit `.1` bis `.11`,
+Stufe 2 als `suntoad-dsj` (hängt an der Abnahme `.10`).
+
+Fertig und belegt (Commits 2fa3b72, 8e65e06):
+
+- `suntoad-5ah.1`: `internal/ui/{input,prompt,wordbreak}` aus vannevar
+  übernommen, die eigenen Prompt-Schleifen in cmd/st ersetzt. In tmux belegt
+  an testdata/probe.html: `/Absatz` sucht, `/` + Pfeil hoch holt `Absatz`,
+  `:re` + Tab ergibt `: reload`, Ctrl-W löscht ein Wort; testdata/form.html:
+  das Feld öffnet mit `Terminalemulator` vorbelegt. Zwei Änderungen gegen
+  vannevar: `SetValue` (Vorbelegung) und Ctrl-C bricht ab, statt ein `c` zu
+  tippen.
+- Nicht übernommen, mit Grund im Entwurf: Loader (pandoc/pdftotext),
+  ExtractURL-Raten, Verlauf nach Adresse.
+
+Offene Entscheidung im Ticket `.11` (nur Martin): vannevar stilllegen oder als
+Datei-Betrachter behalten, wenn st dessen Funktionen hat.
+
+Nächster Schritt: `suntoad-5ah.2` (keymap-Dispatcher: Sequenzen,
+Zählpräfixe, Esc setzt zurück), danach `.3` (shell, Ctrl-Z, `:sl`).
+
+Was man nicht annehmen darf:
+
+- vannevar bleibt bis zur Abnahme die Quelle des Verhaltens. Was dort
+  geändert wird, wandert NICHT automatisch nach st; beide Bäume können
+  auseinanderlaufen, und die Viewer-Kopien tun es schon (drei Stellen).
+- Der Editor hängt an `.7` (Rohzeilen): suntoad hat keine Rohzeilen eines
+  Dokuments, nur Quelltext und ausgelegte Zeilen. Ohne `.7` kein `.8`.
+- Ein neuer `:`-Befehl braucht jetzt fünf Stellen: `command()`, `helpPage()`,
+  die saveName-Umgebung, `commandNames` für die Tab-Vervollständigung und -
+  wenn er auf der Cursorzeile arbeitet - `a.view.CursorRow`.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (32 Pakete),
+`scripts/build.sh` gelaufen (st, html2pdf, stocr im Wurzelverzeichnis).
