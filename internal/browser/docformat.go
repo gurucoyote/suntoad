@@ -19,6 +19,7 @@ import (
 	"suntoad/internal/docxhtml"
 	"suntoad/internal/epubmd"
 	"suntoad/internal/pdfmd"
+	"suntoad/internal/rtfhtml"
 )
 
 // docTitle is the title of a converted document: the one its HTML names.
@@ -121,6 +122,34 @@ func epubPage(raw []byte) (string, string, error) {
 	}
 	if strings.TrimSpace(visibleText(page)) == "" {
 		return "", "", fmt.Errorf("EPUB has no readable text")
+	}
+	return page, docTitle(page), nil
+}
+
+// looksLikeRTF checks the first bytes for the header every RTF document starts
+// with.
+func looksLikeRTF(raw []byte) bool {
+	head := raw
+	if len(head) > 64 {
+		head = head[:64]
+	}
+	return bytes.HasPrefix(bytes.TrimSpace(head), []byte(`{\rtf`))
+}
+
+// isRTFName reports whether an address names an RTF document.
+func isRTFName(target string) bool {
+	return strings.HasSuffix(strings.ToLower(stripQuery(target)), ".rtf")
+}
+
+// rtfPage turns a word processor's document into the page the browser lays out.
+// RTF was the last format shown as raw markup; now it is a page like any other.
+func rtfPage(raw []byte) (string, string, error) {
+	page, err := rtfhtml.HTML(raw)
+	if err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(visibleText(page)) == "" {
+		return "", "", fmt.Errorf("RTF has no readable text")
 	}
 	return page, docTitle(page), nil
 }

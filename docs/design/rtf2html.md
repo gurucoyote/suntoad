@@ -1,8 +1,9 @@
 # rtf2html: RTF als Seite im Browser lesen
 
-Stand 2026-11-24. Auftrag Martins: einen rtf2html-Leser für suntoad planen,
-möglichst auf dem rtf2md-Code aus akmesh aufbauend. Dieser Text ist der Plan;
-gebaut ist noch nichts. Ticket: `suntoad-2g7.10` unter Epic `suntoad-2g7`.
+Stand 2026-11-25: **gebaut**, Stufen 1 bis 5 und 7 (siehe „Was gebaut ist“ am
+Ende). Auftrag Martins war ein rtf2html-Leser für suntoad, möglichst auf dem
+rtf2md-Code aus akmesh aufbauend. Dieser Text ist der Plan.
+Ticket: `suntoad-2g7.10` unter Epic `suntoad-2g7`.
 
 ## Warum überhaupt, und warum HTML
 
@@ -259,3 +260,38 @@ den Satz, bevor er es tut.
 Ursprung und Kopierregel stehen oben; kurz: `rtfmd` bleibt die Heimat von
 Markdown, `rtfhtml` die Heimat von HTML, der Parser ist gemeinsam und lebt nach
 dem Rückfluss in akmesh.
+
+## Was gebaut ist (2026-11-25)
+
+`internal/rtfhtml` mit `parse.go` (Tokenizer aus rtfmd, Parser zu Blöcken),
+`html.go` (Blöcke zu HTML) und `api`-Funktionen `Parse`, `HTML`, `Render`.
+Stufen 1 bis 5 und 7 stehen, Stufe 6 (Bilder) nicht.
+
+Belegt durch neun Tests mit RTF-Strings und durch zwei echte Gegenläufe mit
+LibreOffice:
+
+- `soffice --headless --convert-to rtf` aus einer docx: `st -plain` gibt
+  `# Ein Probedokument`, `## Was drinsteht` und die Absätze mit Umlauten,
+  bei leerem PATH.
+- `probe.html` über LibreOffice nach RTF: Tabelle mit drei Zeilen erkannt,
+  Link als `a href` vorhanden. Überschriften erscheinen dort NICHT als
+  Überschrift, weil LibreOffice beim HTML-Import keine Stilnamen schreibt
+  (`\s1` fehlt in der Datei) - der Leser rät nicht aus der Schriftgröße, wie
+  im Plan festgelegt.
+
+Was der echte Lauf an Fehlern zeigte und was daraus wurde:
+
+- Die `\*`-Destination eines echten Dokuments trug Metadaten
+  ("AppVersion 12.0000") in die Überschrift. Jetzt gilt: nach `\*` wird alles
+  übersprungen, was der Leser nicht kennt
+  (`TestStarDestinationStaysOffThePage`).
+- Die Schriftgröße wurde als `<span>` um die ganze Überschrift gelegt, und damit
+  verlor die Zeile ihre Stufe. In Überschriften steht jetzt kein span.
+- Dabei kam ein Fehler des Browsers heraus, nicht des Lesers:
+  `<h1><strong>Text</strong></h1>` verliert in `-plain` das `#`. Eigenes Ticket
+  `suntoad-2uh`.
+
+Offen: Stufe 6 (Bilder aus `\pict`), und der Rückfluss des Parsers nach akmesh
+(`acmesh-crc9`). Der Parser hier ist die Weiterentwicklung; akmesh bekommt ihn
+zurück, statt dass beide auseinanderlaufen.
+

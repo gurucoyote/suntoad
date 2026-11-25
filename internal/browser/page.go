@@ -145,6 +145,18 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 			return nil, err
 		}
 		p.URL, p.baseURL, p.html, p.Title = final, final, page, title
+	} else if IsURL(target) && isRTFName(target) {
+		// RTF is text markup, not a page: the reader turns it into HTML, and the
+		// rest of the way is the same as for a Markdown file.
+		raw, final, err := s.GetRaw(ctx, target)
+		if err != nil {
+			return nil, err
+		}
+		page, title, err := rtfPage(raw)
+		if err != nil {
+			return nil, err
+		}
+		p.URL, p.baseURL, p.html, p.Title = final, final, page, title
 	} else if IsURL(target) && isPDFName(target) {
 		// A PDF is not fetched as a page: its bytes go to the PDF reader, and
 		// what the browser lays out is the HTML the reader builds from them.
@@ -191,6 +203,13 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 			p.Title = title
 		} else if looksLikeDOCX(src) || isDOCXName(path) {
 			page, title, err := docxPage(src)
+			if err != nil {
+				return nil, err
+			}
+			p.html = page
+			p.Title = title
+		} else if looksLikeRTF(src) || isRTFName(path) {
+			page, title, err := rtfPage(src)
 			if err != nil {
 				return nil, err
 			}
