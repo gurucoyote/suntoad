@@ -157,23 +157,26 @@ func htmlWrite(e *structElem, b *strings.Builder, text structText, fallbackPage 
 			alt = "Bild"
 		}
 		b.WriteString(`<figure><img alt="` + escHTML(alt) + `"/></figure>` + "\n")
-	case role == "":
-		for _, k := range e.kids {
-			if kid, ok := k.(*structElem); ok {
-				htmlWrite(kid, b, text, fallbackPage)
-			}
-		}
 	default:
-		// Unknown block: its text still belongs to the document.
-		if txt := e.ownHTML(text, fallbackPage); txt != "" {
-			b.WriteString("<p>" + txt + "</p>\n")
-		}
+		// Unknown block, and the document itself: its text belongs where it
+		// stands, not in front of the children. A label that hangs directly
+		// under /Document was written first and pushed ahead of the heading
+		// (measured 2026-11-25, suntoad-a6g).
 		for _, k := range e.kids {
-			kid, ok := k.(*structElem)
-			if !ok || inlineRole(normalizeRole(kid.role)) {
-				continue
+			switch v := k.(type) {
+			case mcr:
+				if t := strings.TrimSpace(text.get(v.page, v.mcid)); t != "" {
+					b.WriteString("<p>" + escHTML(t) + "</p>\n")
+				}
+			case *structElem:
+				if inlineRole(normalizeRole(v.role)) {
+					if t := v.ownHTML(text, fallbackPage); t != "" {
+						b.WriteString("<p>" + t + "</p>\n")
+					}
+					continue
+				}
+				htmlWrite(v, b, text, fallbackPage)
 			}
-			htmlWrite(kid, b, text, fallbackPage)
 		}
 	}
 }

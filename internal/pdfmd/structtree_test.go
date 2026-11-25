@@ -165,3 +165,31 @@ func TestTaggedFileKeepsItsStructure(t *testing.T) {
 		t.Errorf("the heading level was guessed, not read:\n%s", md)
 	}
 }
+
+// TestTextUnderTheDocumentStaysInPlace: a form's label hangs directly under
+// /Document as marked content, between two paragraphs. It used to be written
+// before every child and came out ahead of the heading (measured 2026-11-25,
+// suntoad-a6g).
+func TestTextUnderTheDocumentStaysInPlace(t *testing.T) {
+	page := "3 0"
+	text := structText{
+		pages:  []string{page},
+		byPage: map[string]map[int]string{page: {0: "Kapitel eins", 1: "Suche", 2: "Schluss"}},
+	}
+	doc := &structElem{role: "/Document", kids: []any{
+		&structElem{role: "/H1", kids: []any{mcr{page: page, mcid: 0}}},
+		mcr{page: page, mcid: 1},
+		&structElem{role: "/P", kids: []any{mcr{page: page, mcid: 2}}},
+	}}
+	check := func(what, got string) {
+		heading, label, end := strings.Index(got, "Kapitel eins"), strings.Index(got, "Suche"), strings.Index(got, "Schluss")
+		if heading < 0 || label < 0 || end < 0 {
+			t.Fatalf("%s lost a part: %q", what, got)
+		}
+		if heading > label || label > end {
+			t.Errorf("%s out of order, want heading, label, end: %q", what, got)
+		}
+	}
+	check("markdown", doc.toMarkdown(text, ""))
+	check("html", htmlTree(doc, text, ""))
+}

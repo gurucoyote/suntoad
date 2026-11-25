@@ -433,14 +433,21 @@ func (e *structElem) write(b *strings.Builder, text structText, fallbackPage str
 		return
 	}
 	// Document, Part, Sect, Div, Article, Span, Link and everything unknown:
-	// their content belongs to the document, in order.
-	own := e.ownText(text, fallbackPage)
-	if own != "" {
-		addBlock(b, own)
-	}
+	// their content belongs to the document, in order. Text that hangs
+	// directly under the element stands where it stands, not before the
+	// children (a label under /Document came out first, suntoad-a6g).
 	for _, k := range e.kids {
-		if kid, ok := k.(*structElem); ok {
-			kid.write(b, text, fallbackPage)
+		switch v := k.(type) {
+		case mcr:
+			if s := strings.TrimSpace(text.get(v.page, v.mcid)); s != "" {
+				addBlock(b, s)
+			}
+		case *structElem:
+			if inlineRole(normalizeRole(v.role)) {
+				addBlock(b, v.ownText(text, fallbackPage))
+				continue
+			}
+			v.write(b, text, fallbackPage)
 		}
 	}
 }
