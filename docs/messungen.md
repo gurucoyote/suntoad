@@ -1559,3 +1559,17 @@ und feste Beispielsaetze - kein Netz, keine fremde Pruefmenge. Die Zahlen sagen
 "kein sicherer Fehlgriff in dieser Menge", nicht "Trefferquote x auf freiem
 Feld".
 
+## Ersatzschrift: 17,8 MB nachladen, 3,4 KB im PDF (2026-11-25, suntoad-dkj)
+
+    NotoSansSC.ttf: a character has no glyph in the embedded font, fetching the fallback face
+    NotoSansSC.ttf: fetching 16.9 MB
+    NotoSansSC.ttf: 17772300 bytes, checksum ok
+
+Gemessen: Schriftdatei 17.772.300 Bytes (TrueType, google/fonts, SHA
+a3041811...), daraus ein PDF mit vier Zeichen 3,4 KB - pdfkit schrumpft auf die
+benutzten Zeichen. `pdftotext` auf den Textlayer von card-02 gibt jetzt
+ausser "Ein flexibler Koerper", "Oktopus", "04" auch "冰" aus.
+
+Gegenprobe: card-01 (nur lateinische Schrift) laedt nichts nach - im Modellordner
+liegen danach weiterhin nur det, rec und das Woerterbuch.
+

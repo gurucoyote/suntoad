@@ -44,6 +44,12 @@ type Family struct {
 	Faces []Face
 }
 
+// FallbackName is the face used for characters the book does not carry. It is
+// not part of Book(): it is fetched on demand, because it is 17.8 MB of typeface
+// for the scripts (Chinese, Japanese, Korean) that meet a reader rarely
+// (suntoad-dkj).
+const FallbackName = "Noto Sans SC"
+
 // Sans is the family for running text, Mono for code.
 const (
 	SansName = "Lora"

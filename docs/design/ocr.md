@@ -217,3 +217,25 @@ wird es als Textdokument gelesen - die leeren Seiten bleiben leer. Die Erkennung
 greift nur, wenn das Dokument insgesamt keine Textschicht hat; das ist im Ticket
 als offener Punkt benannt, nicht als erledigt ausgegeben.
 
+## Schriften: eingebettet, und bei Bedarf nachgeladen (2026-11-25)
+
+Ein PDF muss seine Schriften mitbringen - anders als eine Webseite, die die
+Schriften des Betriebssystems benutzen darf. Tut es das nicht, sieht die Seite
+auf jedem Rechner anders aus, und ein Zeichen, das die Ersatzschrift nicht hat,
+verschwindet beim Lesen. Deshalb liegt die Schrift im Dokument, nicht beim Host.
+
+Die eingebettete Schrift (Lora) deckt Latein, Griechisch und Kyrillisch. Fuer
+alles andere gibt es eine zweite Schrift, und sie wird **erst geholt, wenn eine
+Zeile sie braucht**:
+
+- `stocr` reicht eine Funktion an `textpdf` weiter (`Options.Fallback`), die erst
+  beim ersten Zeichen ohne Glyphe laeuft.
+- Sie holt Noto Sans SC (17,8 MB, Pruefsumme, `.part` + rename) in denselben
+  Ordner wie die OCR-Modelle - `NotoSansSC.ttf`, also `st -fetch-ocr-models`
+  fuellt sie nicht mit, und ein Scan lateinischer Schrift zahlt sie nie.
+- Das PDF bleibt klein, weil pdfkit die Schrift auf die benutzten Zeichen
+  schrumpft: 17,8 MB Schrift ergeben 3,4 KB PDF, und `pdftotext` liest `冰`.
+
+Was keine Schrift deckt, meldet `stocr` weiterhin am Ende (suntoad-dkj):
+`1 character(s) had no glyph in the font and are not in the text layer: ...`
+

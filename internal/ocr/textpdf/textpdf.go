@@ -38,6 +38,11 @@ type Options struct {
 	// Visible draws the text where it stands, for checking the placement. The
 	// default is the invisible layer a reader needs.
 	Visible bool
+	// Fallback hands over a second face for the scripts the embedded one does
+	// not cover, as bytes. It is asked for only when a line needs it, so the
+	// download behind it happens when there is a reason and not before. Nil
+	// means: no second face, report the gap.
+	Fallback func() ([]byte, error)
 }
 
 // Default options: 300 dots per inch is what a scanner gives, and the text
@@ -51,6 +56,11 @@ func DefaultOptions() Options { return Options{DPI: 300} }
 type Report struct {
 	Written int
 	Missing map[rune]int // character -> how often it appeared
+	// Switched counts the lines written with the fallback face because the
+	// embedded one had no glyph for a character in them.
+	Switched int
+	// Fallback names the face that was used, empty when none was.
+	Fallback string
 }
 
 // MissingTotal is how many characters were left out.
@@ -111,7 +121,7 @@ func Write(w io.Writer, pages []Page, opts Options) (Report, error) {
 	}
 	scale := 72.0 / opts.DPI
 	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
-	font, covered, err := textFont()
+	faces, err := newFaces(opts.Fallback)
 	if err != nil {
 		return report, err
 	}
@@ -124,7 +134,9 @@ func Write(w io.Writer, pages []Page, opts Options) (Report, error) {
 		page := doc.AddPage(pdfkit.PageSize{Width: float64(w) * scale, Height: float64(h) * scale})
 		page.DrawImage(p.Image, pdfkit.Rect{Width: float64(w) * scale, Height: float64(h) * scale})
 		for _, block := range p.Blocks {
-			writeBlock(page, font, covered, block, h, scale, opts.Visible, &report)
+			if err := writeBlock(page, faces, block, h, scale, opts.Visible, &report); err != nil {
+				return report, err
+			}
 		}
 	}
 	if err := doc.Write(w); err != nil {
@@ -136,10 +148,16 @@ func Write(w io.Writer, pages []Page, opts Options) (Report, error) {
 // writeBlock puts a block's lines where the picture has them. A block that was
 // read rotated is drawn rotated around its own centre: a reader that takes the
 // text without the picture should still get it in reading order.
-func writeBlock(page *pdfkit.Page, font *pdfkit.Font, covered coverFunc, b blocks.Block, h int, scale float64, visible bool, report *Report) {
+func writeBlock(page *pdfkit.Page, faces *faceSet, b blocks.Block, h int, scale float64, visible bool, report *Report) error {
 	boxes := b.LineBoxes()
 	for i, line := range b.Lines {
-		line = writable(line, covered, report)
+		if line == "" {
+			continue
+		}
+		font, line, err := faces.pick(line, report)
+		if err != nil {
+			return err
+		}
 		if line == "" {
 			continue
 		}
@@ -171,6 +189,86 @@ func writeBlock(page *pdfkit.Page, font *pdfkit.Font, covered coverFunc, b block
 		_ = page.Text(x, y, line)
 		page.Restore()
 	}
+	return nil
+}
+
+// faceSet is the embedded face plus, when a line needs it, the fallback. The two
+// are tried per line and not per character: a line that is written whole in one
+// face keeps its spacing, and a fallback face that covers Latin as well as its
+// own script makes that possible.
+type faceSet struct {
+	primary  *pdfkit.Font
+	cover    coverFunc
+	load     func() ([]byte, error)
+	fallback *pdfkit.Font
+	fbCover  coverFunc
+	asked    bool
+}
+
+func newFaces(load func() ([]byte, error)) (*faceSet, error) {
+	font, covered, err := textFont()
+	if err != nil {
+		return nil, err
+	}
+	return &faceSet{primary: font, cover: covered, load: load}, nil
+}
+
+// pick gives the face and the text for a line. A line the embedded face covers
+// stays as it is; a line it does not cover goes to the fallback, which is fetched
+// and loaded the first time it is needed. What neither covers is dropped from
+// the line and named in the report.
+func (f *faceSet) pick(line string, report *Report) (*pdfkit.Font, string, error) {
+	if covers(f.cover, line) {
+		report.Written += len([]rune(line))
+		return f.primary, line, nil
+	}
+	font, err := f.ensureFallback(report)
+	if err != nil {
+		return nil, "", err
+	}
+	if font != nil && covers(f.fbCover, line) {
+		report.Switched++
+		report.Written += len([]rune(line))
+		return font, line, nil
+	}
+	// Neither face carries the whole line: keep what the embedded one can write.
+	return f.primary, writable(line, f.cover, report), nil
+}
+
+// ensureFallback fetches and loads the second face once.
+func (f *faceSet) ensureFallback(report *Report) (*pdfkit.Font, error) {
+	if f.asked || f.load == nil {
+		return f.fallback, nil
+	}
+	f.asked = true
+	ttf, err := f.load()
+	if err != nil {
+		return nil, err
+	}
+	font, err := pdfkit.LoadFont(ttf)
+	if err != nil {
+		return nil, fmt.Errorf("text layer: fallback font not readable: %w", err)
+	}
+	covered, err := coverage(ttf)
+	if err != nil {
+		return nil, err
+	}
+	f.fallback, f.fbCover = font, covered
+	report.Fallback = webfonts.FallbackName
+	return font, nil
+}
+
+// covers reports whether a face carries every character of a text.
+func covers(covered coverFunc, text string) bool {
+	if covered == nil {
+		return true
+	}
+	for _, r := range text {
+		if !covered(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // lineSize is the height of the letters. A line read sideways is as tall as its

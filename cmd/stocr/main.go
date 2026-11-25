@@ -11,12 +11,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"fmt"
 	"image"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"suntoad/internal/ocr/blocks"
 	"suntoad/internal/ocr/engine"
@@ -96,7 +98,18 @@ func run(input, output string, dpi float64, visible bool, pageRange string) erro
 	if err != nil {
 		return err
 	}
-	report, err := textpdf.Write(f, out, textpdf.Options{DPI: dpi, Visible: visible})
+	// The fallback face is fetched when a line needs it, not before: a scan of
+	// Latin text never pays for a Chinese typeface.
+	fallback := func() ([]byte, error) {
+		dir, err := ocrmodels.Dir()
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		defer cancel()
+		return ocrmodels.EnsureFont(ctx, dir, func(msg string) { say("%s", msg) })
+	}
+	report, err := textpdf.Write(f, out, textpdf.Options{DPI: dpi, Visible: visible, Fallback: fallback})
 	if err != nil {
 		f.Close()
 		os.Remove(tmp)

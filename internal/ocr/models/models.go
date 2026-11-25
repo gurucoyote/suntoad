@@ -80,6 +80,43 @@ func Files() []File {
 	}
 }
 
+// fontURL is Noto Sans SC, the face that carries Chinese, Japanese and Korean
+// characters. It is not part of the OCR weights and not part of the program:
+// 17.8 MB of typeface is a lot for the rare page that needs it, so it is fetched
+// on demand - when a recognised character has no glyph in the embedded face
+// (suntoad-dkj). The URL is a moving branch of google/fonts; the hash is what
+// makes that safe, because a changed file is refused instead of used silently.
+const fontURL = "https://github.com/google/fonts/raw/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf"
+
+// Font is the face for scripts the embedded font does not cover. Everything
+// about it is a File: same fetching, same checking, same folder.
+func Font() File {
+	return File{
+		Name: "NotoSansSC.ttf",
+		URL:  fontURL,
+		SHA:  "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+		Size: 17772300,
+	}
+}
+
+// EnsureFont returns the fallback face as bytes, fetching it first if it is not
+// there. The file is cached in the model folder, so the download happens once in
+// the life of a profile.
+func EnsureFont(ctx context.Context, dir string, log func(string)) ([]byte, error) {
+	f := Font()
+	path := filepath.Join(dir, f.Name)
+	if ok, _ := matches(path, f.SHA); ok {
+		return os.ReadFile(path)
+	}
+	if log != nil {
+		log(fmt.Sprintf("%s: a character has no glyph in the embedded font, fetching the fallback face", f.Name))
+	}
+	if err := fetch(ctx, dir, []File{f}, log); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path)
+}
+
 // Dir is where the models live: the folder SUNTOAD_OCR_MODELS names, else ocr/
 // in the profile's state home - the same root the cookies and the history use,
 // so a test with its own state home also gets its own models.
