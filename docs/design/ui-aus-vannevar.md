@@ -145,10 +145,10 @@ Dokumente
 | Shift-Enter: Link in neuem Puffer | run.go openShiftNewBuffer | gebaut, Ersatz :onew | .4 |
 | Cursorzeile je Puffer | buffers.go | gebaut | .4 |
 | Datei auf Platte geändert -> melden | buffers.fileChanged | gebaut | .4 |
-| Öffnen-Dialog (Dateibaum) | run/open_view.go | offen | .5 |
-| Fuzzy-Öffnen über den Baum | run/fzopen.go | offen | .5 |
+| Öffnen-Dialog (Dateibaum) | run/open_view.go | gebaut | .5 |
+| Fuzzy-Öffnen über den Baum | run/fzopen.go | gebaut | .5 |
 | Verlauf als Liste, Cursorzeile | run/showHistory | teilweise (v) | - |
-| Esc verwirft offene Sequenzen | shell, handleEscape | gebaut | .2 |
+| Esc verwirft Sequenzen, schliesst Dialoge | shell, handleEscape | gebaut | .2/.5 |
 | Ctrl-Z suspendieren | run/suspendApp | gebaut | .3 |
 
 Editor und Schreiben

@@ -35,10 +35,18 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return true, nil
 	case "o", "op", "ope", "open":
 		if rest == "" {
-			a.msg = "wohin? :open <adresse>"
+			// No address: the file browser for the directory of the page.
+			a.showOpenDir(a.baseDir())
+			return false, nil
+		}
+		if fi, err := os.Stat(rest); err == nil && fi.IsDir() {
+			a.showOpenDir(rest)
 			return false, nil
 		}
 		return false, a.openCommand(ctx, rest)
+	case "fzopen", "fz", "fuzzy":
+		a.showFuzzy(rest)
+		return false, nil
 	case "r", "reload":
 		return false, a.reload(ctx)
 	case "rh", "rmh", "removehistory":
@@ -420,6 +428,8 @@ func helpPage() *browser.Page {
 		"Befehle nach dem Doppelpunkt",
 		"",
 		":open <adresse>   oder einfach :<adresse> - eine Seite laden",
+		":open            ohne Adresse der Dateibaum; Enter oeffnet, Esc schliesst",
+		":fzopen <wort>   Dateien unter dem Verzeichnis fuzzy suchen und oeffnen",
 		":reload           die Seite neu laden (auch: r)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

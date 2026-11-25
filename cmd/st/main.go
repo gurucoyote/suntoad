@@ -178,6 +178,9 @@ type app struct {
 	// bufferListPage is the :ls page while it is on screen: Enter switches
 	// buffers there instead of following a link.
 	bufferListPage *browser.Page
+	// dlg is the page a dialog put in front (:open, :fzopen) with the target
+	// of every row.
+	dlg *dialog
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -369,6 +372,7 @@ func (a *app) setPage(p *browser.Page) {
 	// The current buffer follows a navigation (a link, back, reload), and a
 	// page other than the buffer list means Enter follows links again.
 	a.bufferListPage = nil
+	a.dlg = nil
 	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
 		a.bufs[a.cur].page = p
 		a.bufs[a.cur].mod = fileMod(p)
@@ -460,13 +464,20 @@ func (a *app) draw() {
 // command that fails leaves its message on the status line; Esc cancels an open
 // sequence (a first d or g) and clears the message.
 func (a *app) dispatch(ev *tcell.EventKey) {
-	res, err := a.disp.Feed(toKey(ev))
+	k := toKey(ev)
+	res, err := a.disp.Feed(k)
 	if err != nil {
 		a.msg = err.Error()
 		return
 	}
 	if res == keymap.ResultCancelled {
 		a.msg = ""
+		return
+	}
+	if res == keymap.ResultUnhandled && k.Code == keymap.KeyEsc {
+		// Esc closes a dialog the browser made itself (the keymap leaves Esc
+		// alone when no sequence was waiting).
+		a.escape(a.curCtx)
 	}
 }
 
@@ -710,6 +721,9 @@ func (a *app) nextLink(dir int) {
 
 // follow opens the link under the cursor.
 func (a *app) follow(ctx context.Context) error {
+	if a.dlg != nil && a.page == a.dlg.page {
+		return a.dialogEnter(ctx)
+	}
 	if a.bufferListPage != nil && a.page == a.bufferListPage {
 		a.switchTo(a.view.CursorRow)
 		return nil
@@ -726,8 +740,7 @@ func (a *app) follow(ctx context.Context) error {
 }
 
 func (a *app) open(ctx context.Context, target string) error {
-	cols, _ := a.scr.Size()
-	page, err := browser.LoadWith(ctx, a.sess, target, cols, a.progress)
+	page, err := browser.LoadWith(ctx, a.sess, target, a.pageWidth(), a.progress)
 	if err != nil {
 		return err
 	}
@@ -735,6 +748,18 @@ func (a *app) open(ctx context.Context, target string) error {
 	a.fwd = nil // a new way forward
 	a.setPage(page)
 	return nil
+}
+
+// escape is Esc when no key sequence was waiting: it closes a page the browser
+// made itself (the history, :ls, :sl, :open, :fzopen, the help) and otherwise
+// does nothing. A fetched page stays, Esc is not "back" there.
+func (a *app) escape(ctx context.Context) {
+	if !a.page.Built || len(a.hist) == 0 {
+		return
+	}
+	if err := a.back(ctx); err != nil {
+		a.msg = err.Error()
+	}
 }
 
 // back returns to the page before, at the line the visitor left it.
@@ -842,7 +867,7 @@ func (a *app) runPrompt() (string, bool) {
 // commandNames is what Tab offers after the colon. A new command belongs here
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
-	"bn", "bp", "buffers", "display", "help", "next", "onew", "open", "prev",
+	"bn", "bp", "buffers", "display", "fzopen", "help", "next", "onew", "open", "prev",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }
