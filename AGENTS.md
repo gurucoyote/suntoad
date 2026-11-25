@@ -49,6 +49,11 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `internal/viewer/`, `internal/ui/width/`: the screen, copied from
   /root/vannevar (Martin, 2026-11-19): line buffer, cursor, scrolling, status
   line, search. Import paths adapted, nothing else.
+- `internal/ui/input/`, `internal/ui/prompt/`, `internal/ui/wordbreak/`: the
+  input line, copied from /root/vannevar 2026-11-25 (suntoad-5ah.1): history,
+  Tab completion, Ctrl-W, cursor movement. Epic `suntoad-5ah` brings the rest
+  of vannevar's UI across; `docs/design/ui-aus-vannevar.md` holds the decision
+  and what is deliberately not taken.
 - `cmd/stocr/`: a scan (picture or PDF without text) in, a PDF with an
   invisible text layer out: `-dpi`, `-pages`, `-visible`.
 - `internal/ocr/`: the OCR carried over from gohkr - `engine` (models via ingot),

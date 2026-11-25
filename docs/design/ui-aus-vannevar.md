@@ -1,0 +1,127 @@
+# UI-Ausbau: vannevar-Funktionen nach st
+
+Status: entschieden 2026-11-25 (Martin), Umsetzung offen. Epic `suntoad-5ah`.
+
+## Die Entscheidung
+
+Martins Worte am 2026-11-25, 20:28:
+
+- alles aus vannevar nach suntoad, was suntoad nicht schon besser hat
+- auch den Editor
+- als Stufe danach schauen, ob die Leser/Schreiber-Schicht von der UI-Schicht
+  entkoppelt werden kann; die Ersetzung der eigenen Engine durch eine
+  CDP-Anbindung (Chrome/Obscura) ist genau dieser Fall
+
+Die Richtung ist damit vannevar -> st. Der frühere Gedanke, `nav/` nach
+vannevar zu tragen, ist damit erledigt: vannevar ist die Quelle, nicht das Ziel.
+
+## Was nicht übernommen wird, und warum
+
+| vannevar | Warum nicht |
+| --- | --- |
+| `loader` (pandoc, pdftotext) | suntoad liest PDF (Strukturbaum, sonst OCR), EPUB, DOCX, RTF und MD in reinem Go; Format an den Bytes entschieden (`internal/docread`). Externe Programme wären ein Rückschritt. |
+| `viewer.ExtractURL`, `findFilePath` (Ziel aus der Zeile raten) | suntoad hat echte Links mit Spalte und Ziel aus der Textschicht. Raten war die Notlösung, die suntoad ersetzt hat. |
+| Verlauf nach Adresse mit Neuladen | suntoad hält die Seiten selbst. Eine Antwort auf ein POST existiert unter ihrer Adresse nicht; Neuladen würde das Formular erneut abschicken. |
+| `bufferKindStdin` als eigener Weg | offen: ob `st -` von stdin lesen soll, ist nicht entschieden und nicht geticktet. |
+
+Alles andere kommt. Der Editor zuerst dann, wenn die Rohzeilen-Schicht steht
+(`suntoad-5ah.7`): vannevars Editor bearbeitet `Document`-Rohzeilen, suntoad
+hat heute nur HTML-Quelltext und ausgelegte Zeilen.
+
+## Reihenfolge (Tickets)
+
+1. `suntoad-5ah.1` Eingabezeile und Prompt (Verlauf, Vervollständigung, Ctrl-W)
+2. `suntoad-5ah.2` keymap-Dispatcher (Sequenzen, Zählpräfixe, Esc setzt zurück)
+3. `suntoad-5ah.3` shell-Kapselung, Ctrl-Z-Suspend, Statusmeldungsliste `:sl`
+4. `suntoad-5ah.4` Puffer (mehrere Dokumente, `:ls`, `:b`, Shift-Enter)
+5. `suntoad-5ah.5` Listenansichten: Öffnen-Dialog, `:fzopen`
+6. `suntoad-5ah.6` Suche: Regex, Fuzzy, Suchverlauf, Filteransicht `:fv`
+7. `suntoad-5ah.7` Rohzeilen-Dokument für lokale Dateien (Voraussetzung Editor)
+8. `suntoad-5ah.8` Editor: Edit-Modus, Undo/Redo, `:w`, `:new`
+9. `suntoad-5ah.9` Auswahl und Yank/Register
+10. `suntoad-5ah.10` Abnahme: Funktionsliste unten gegen `st`
+11. `suntoad-5ah.11` Entscheidung: vannevar stilllegen oder als Betrachter behalten
+12. `suntoad-dsj` Stufe 2: Leser/Schreiber von der UI trennen (Entwurf, nach der Abnahme)
+
+## Zwei Dinge, die suntoad besser macht und die bleiben
+
+- Resize legt die Seite neu aus (`reflow` -> `Relayout`). vannevar rendert bei
+  Resize nur neu und behält die beim Start gesetzte Umbruchbreite.
+- Der Prompt bricht mit Ctrl-C ab. vannevar tippt dort ein `c` ein, weil
+  `input.FromTcell` Ctrl-C als Rune mit ModCtrl liefert und der Prompt nur
+  Ctrl-W kennt. Übernommen wird das Verhalten von suntoad.
+
+## Funktionsliste für die Abnahme (suntoad-5ah.10)
+
+Spalte "st" bleibt leer, bis das Abnahme-Ticket sie füllt. "Ort" ist die Datei
+in /root/vannevar, aus der das Verhalten stammt.
+
+Bewegung und Lesen
+
+| Funktion | Ort | st | Ticket |
+| --- | --- | --- | --- |
+| h/j/k/l mit Zählpräfix, Pfeile | keymap/, run/keys.go | offen | .2 |
+| Leertaste/b, Bild auf/ab | shell/shell.go | vorhanden | - |
+| 0/^/$ Zeilenanfang/-ende (nur im Editor) | editor.go | offen | .8 |
+| gg/G | run/keys.go | vorhanden | - |
+| f/t Zeichensprung | run/keys.go | offen | .2 |
+| Auswahl v/V, yank y, p | viewer, run.go | offen | .9 |
+| Statuszeile mit Auswahl | viewer.SelectionStatus | offen | .9 |
+
+Suche
+
+| Funktion | Ort | st | Ticket |
+| --- | --- | --- | --- |
+| / wörtlich, n/N | shell, run/search_handlers.go | vorhanden | - |
+| Regex-Suche mit (?i) | viewer.SearchRegex | offen | .6 |
+| Fuzzy-Suche (fz/fZ) | viewer.SearchFuzzy | offen | .6 |
+| Eingabezeile mit Verlauf, Tab-Vervollständigung, Ctrl-W, Cursor | prompt, input, wordbreak | gebaut | .1 |
+| Suchverlauf im Prompt (Up/Down) | prompt, searchHistory | gebaut | .1 |
+| Filteransicht :fv, Suche im Quelldokument | run/filtered_view.go | offen | .6 |
+| :s Position, :sl Statusmeldungen | run/run.go, status_view.go | offen | .3 |
+
+Dokumente
+
+| Funktion | Ort | st | Ticket |
+| --- | --- | --- | --- |
+| mehrere Dokumente, :ls | run/buffers.go | offen | .4 |
+| :b/:bn/:bp | run/buffer_switch.go | offen | .4 |
+| Shift-Enter: Link in neuem Puffer | run.go openShiftNewBuffer | offen | .4 |
+| Cursorzeile je Puffer | buffers.go | offen | .4 |
+| Datei auf Platte geändert -> melden | buffers.fileChanged | offen | .4 |
+| Öffnen-Dialog (Dateibaum) | run/open_view.go | offen | .5 |
+| Fuzzy-Öffnen über den Baum | run/fzopen.go | offen | .5 |
+| Verlauf als Liste, Cursorzeile | run/showHistory | teilweise (v) | - |
+| Esc schließt Dialoge | shell, handleEscape | offen | .3 |
+| Ctrl-Z suspendieren | run/suspendApp | offen | .3 |
+
+Editor und Schreiben
+
+| Funktion | Ort | st | Ticket |
+| --- | --- | --- | --- |
+| Rohzeilen als Dokument | viewer.Document | offen | .7 |
+| Edit-Modus i, Esc | run/run_edit.go | offen | .8 |
+| o/O/x/X, dd, diw/daw | run/keys.go | offen | .8 |
+| Undo u, Redo Ctrl-R | editor.go | offen | .8 |
+| :w, :w >>, :w !cmd, :new | run.writeCommand | offen | .8 |
+| Dirty-Anzeige, nur volles :w löscht sie | buffers.go | offen | .8 |
+| :edit/:e | run/run.go | offen | .8 |
+
+## Stufe 2 (nicht Teil des Epics)
+
+Ticket `suntoad-dsj`, verwandt mit Epic `suntoad-6ao`.
+
+Der Gedanke: die UI-Schicht (viewer, nav, shell, prompt, keymap, cmd/st) soll
+nur noch Seiten kennen, die Zeilen, Sprungindex, Links, Felder und einen
+Relayout-Rückruf liefern. Alles, was ein Dokument liest oder schreibt
+(`internal/docread`, die Leser, `pdfdoc`, `docx`, `epub`, heute `browser` als
+Engine-Fassung), liegt dahinter.
+
+Der Beweisfall ist bereits benannt: `suntoad-6ao` will den Renderer
+austauschbar machen, `6ao.5` schneidet die Naht, `6ao.6` baut den CDP-Client.
+Passt ein CDP-Renderer hinter die Naht, ohne dass viewer/nav/shell angefasst
+werden, ist die Trennung belegt. Umgekehrt sagt der CDP-Fall, was die Naht
+tragen muss: Settle vor dem Lesen, Refs entwerten, wenn sich das DOM ändert.
+
+Nichts davon ist gebaut, und es wird erst geschnitten, wenn die UI ruhig ist
+(also nach der Abnahme des Epics).
