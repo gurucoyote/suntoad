@@ -1525,3 +1525,37 @@ geprueft werden muss es in einem echten Fenster (Windows Terminal), und das
 Warten ohne Konsole ist ein eigenes Ticket (suntoad-0qg); die Pruefung im echten
 Fenster steht in suntoad-jil.
 
+## Sprachschaetzung gemessen (2026-11-25, suntoad-2l0)
+
+Prototyp `internal/langid`: haeufige Woerter je Sprache plus ein paar
+Sprachbuchstaben, reine Funktion, keine Abhaengigkeit, kein Modell. Gemessen mit
+`go test ./internal/langid -v -run Measure`:
+
+| Fall | gemeint | geschaetzt | Score | Abstand | Urteil |
+|---|---|---|---|---|---|
+| messungen.md | de | de | 0,272 | 0,247 | richtig, sicher |
+| HANDOFF.md | de | de | 0,290 | 0,266 | richtig, sicher |
+| AGENTS.md | de | **en** | 0,238 | 0,109 | falsch, NICHT sicher |
+| README.md | de | de | 0,290 | 0,264 | richtig, sicher |
+| englischer Fliesstext | en | en | 0,444 | 0,426 | richtig, sicher |
+| "Zurueck zur Uebersicht" | de | de | 0,020 | 0,000 | richtig, nicht sicher |
+| "Back to the overview" | en | en | 0,500 | 0,500 | richtig, sicher |
+| "Retour a la vue d'ensemble" | fr | fr | 0,187 | 0,000 | richtig, nicht sicher |
+| Navigation de/en | de/en | - | 0 | 0 | keine Aussage |
+| "Absenden" / "Submit" | de/en | - | 0 | 0 | keine Aussage |
+| Formularsatz de | de | de | 0,286 | 0,143 | richtig, nicht sicher |
+| Formularsatz en | en | en | 0,429 | 0,429 | richtig, sicher |
+
+Die zwei Zahlen: **9 richtig, 1 falsch, 4 ohne Aussage** von 14 Faellen, sechs
+davon sicher - und **kein sicherer Fehlgriff**.
+
+Warum die Schwelle bei Abstand 0,15 liegt: bei 0,10 wurde AGENTS.md sicher als
+Englisch ausgegeben (0,109) - deutsche Prosa, englische Codebloecke. Mit 0,15
+ist derselbe Fall "falsch, aber nicht sicher", und ein Dokument bekommt dann
+keine Sprache statt einer falschen.
+
+Grenze der Messung: vierzehn Faelle, davon vier Dateien aus diesem Repository
+und feste Beispielsaetze - kein Netz, keine fremde Pruefmenge. Die Zahlen sagen
+"kein sicherer Fehlgriff in dieser Menge", nicht "Trefferquote x auf freiem
+Feld".
+
