@@ -26,6 +26,7 @@ import (
 	ocrmodels "suntoad/internal/ocr/models"
 	"suntoad/internal/ocr/pdfpage"
 	"suntoad/internal/ocr/textpdf"
+	"suntoad/internal/webfonts"
 )
 
 func main() {
@@ -100,14 +101,27 @@ func run(input, output string, dpi float64, visible bool, pageRange string) erro
 	}
 	// The fallback face is fetched when a line needs it, not before: a scan of
 	// Latin text never pays for a Chinese typeface.
-	fallback := func() ([]byte, error) {
+	// One face per script, fetched the first time a character of that script
+	// appears: a scan of Latin text fetches nothing, a page with one Chinese
+	// character fetches one face and keeps the rest of the line in the embedded
+	// one (suntoad-dkj).
+	fallback := func(missing []rune) ([]byte, string, error) {
+		if len(missing) == 0 {
+			return nil, "", fmt.Errorf("stocr: no character given for a fallback face")
+		}
+		script := webfonts.ScriptOf(missing[0])
+		face, ok := ocrmodels.FaceForScript(script)
+		if !ok {
+			return nil, "", fmt.Errorf("stocr: no face kept for script %q", script)
+		}
 		dir, err := ocrmodels.Dir()
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
-		return ocrmodels.EnsureFont(ctx, dir, func(msg string) { say("%s", msg) })
+		ttf, err := ocrmodels.EnsureFace(ctx, dir, face, func(msg string) { say("%s", msg) })
+		return ttf, face.Label, err
 	}
 	report, err := textpdf.Write(f, out, textpdf.Options{DPI: dpi, Visible: visible, Fallback: fallback})
 	if err != nil {

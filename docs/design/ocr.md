@@ -230,12 +230,35 @@ Zeile sie braucht**:
 
 - `stocr` reicht eine Funktion an `textpdf` weiter (`Options.Fallback`), die erst
   beim ersten Zeichen ohne Glyphe laeuft.
-- Sie holt Noto Sans SC (17,8 MB, Pruefsumme, `.part` + rename) in denselben
-  Ordner wie die OCR-Modelle - `NotoSansSC.ttf`, also `st -fetch-ocr-models`
-  fuellt sie nicht mit, und ein Scan lateinischer Schrift zahlt sie nie.
+- Sie holt die Schrift **des Zeichens** (Tabelle in `internal/ocr/models`:
+  Noto Sans SC/JP/KR, Arabic, Hebrew, Devanagari, Thai, Georgian, Armenian;
+  jede mit Pruefsumme, `.part` + rename) in denselben Ordner wie die
+  OCR-Modelle. `st -fetch-ocr-models` fuellt sie nicht mit, und ein Scan
+  lateinischer Schrift zahlt sie nie.
 - Das PDF bleibt klein, weil pdfkit die Schrift auf die benutzten Zeichen
   schrumpft: 17,8 MB Schrift ergeben 3,4 KB PDF, und `pdftotext` liest `冰`.
 
+### Die Schrift wechselt je Zeichen, nicht je Zeile
+
+Eine Zeile wird dort geteilt, wo die Schrift wechselt: in "Ein Wort 冰 und mehr"
+stehen die lateinischen Woerter in Lora und nur das chinesische Zeichen in Noto.
+Die Laenge eines Laufs kommt aus den Vorschueben der Schrift selbst
+(`AdvanceIndexUnits`), damit der naechste Lauf dort anfaengt, wo der vorige
+aufhoert. Eine ganze Zeile umzustellen waere einfacher, aendert aber das Bild
+aller Woerter neben der Luecke - und die haben daran keinen Anteil.
+
+Das Aussehen der Seite aendert sich ohnehin nicht: die Textschicht ist unsichtbar
+(Zeichenmodus 3), die Seite ist das Bild. Sichtbar wird der Unterschied nur mit
+`-visible`, dem Pruefmodus fuer die Platzierung.
+
+### Rechts-nach-links
+
+Arabisch und Hebraeisch werden in **visueller** Reihenfolge gesetzt und der Leser
+spiegelt sie zurueck. In logischer Reihenfolge gesetzt kam die Extraktion
+verkehrt heraus ("ابحرم" statt "مرحبا") - die Zeichen waren da, aber in falscher
+Leserichtung, was fuer einen Screenreader dasselbe ist wie falsch. Belegt fuer
+Arabisch und Hebraeisch; die Formung (verbundene Buchstaben) macht pdfkit nicht,
+die unsichtbaren Glyphen stehen also einzeln da, der Text ist trotzdem richtig.
+
 Was keine Schrift deckt, meldet `stocr` weiterhin am Ende (suntoad-dkj):
 `1 character(s) had no glyph in the font and are not in the text layer: ...`
-

@@ -88,30 +88,101 @@ func Files() []File {
 // makes that safe, because a changed file is refused instead of used silently.
 const fontURL = "https://github.com/google/fonts/raw/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf"
 
-// Font is the face for scripts the embedded font does not cover. Everything
-// about it is a File: same fetching, same checking, same folder.
-func Font() File {
-	return File{
-		Name: "NotoSansSC.ttf",
-		URL:  fontURL,
-		SHA:  "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
-		Size: 17772300,
+// Face is a font program fetched on demand for a script the embedded face does
+// not carry. Same folder, same checksum, same rule as the models: nothing lands
+// unverified.
+type Face struct {
+	Name   string // file name on disk
+	Label  string // "Noto Sans SC", for a message
+	Script string // the script it is for: "sc", "jp", "kr", "arabic", ...
+	URL    string
+	SHA    string
+	Size   int64
+}
+
+// Faces are the fallback faces. A text layer that meets a character outside
+// Latin, Greek and Cyrillic asks for the face of that script and gets it -
+// fetched once, then cached (suntoad-dkj).
+func Faces() []Face {
+	return []Face{
+		{
+			Name: "NotoSansSC.ttf", Label: "Noto Sans SC", Script: "sc",
+			URL:  fontURL,
+			SHA:  "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+			Size: 17772300,
+		},
+		{
+			Name: "NotoSansJP.ttf", Label: "Noto Sans JP", Script: "jp",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",
+			SHA:  "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f",
+			Size: 9589900,
+		},
+		{
+			Name: "NotoSansKR.ttf", Label: "Noto Sans KR", Script: "kr",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+			SHA:  "194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252",
+			Size: 10414588,
+		},
+		{
+			Name: "NotoSansArabic.ttf", Label: "Noto Sans Arabic", Script: "arabic",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosansarabic/NotoSansArabic%5Bwdth,wght%5D.ttf",
+			SHA:  "63111b5b2e074dd48cc67692e0a2726d86ee94c1c37fe8598257b7b4e87e869e",
+			Size: 844676,
+		},
+		{
+			Name: "NotoSansHebrew.ttf", Label: "Noto Sans Hebrew", Script: "hebrew",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosanshebrew/NotoSansHebrew%5Bwdth,wght%5D.ttf",
+			SHA:  "7ef36a2c3593758cdb622e1bdef4f84523e92fbc3ccc667438dd80ff54c2de88",
+			Size: 112640,
+		},
+		{
+			Name: "NotoSansDevanagari.ttf", Label: "Noto Sans Devanagari", Script: "devanagari",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth,wght%5D.ttf",
+			SHA:  "14ec4af41f27482216d1c2229f417ff9b1425e1babb014e57d1d40d03229853e",
+			Size: 641944,
+		},
+		{
+			Name: "NotoSansThai.ttf", Label: "Noto Sans Thai", Script: "thai",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosansthai/NotoSansThai%5Bwdth,wght%5D.ttf",
+			SHA:  "5a1c559bb539583c8a1fd99d1c5b9491e5e14478c9cd2bd0970d5c3096cc9ef8",
+			Size: 218652,
+		},
+		{
+			Name: "NotoSansGeorgian.ttf", Label: "Noto Sans Georgian", Script: "georgian",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosansgeorgian/NotoSansGeorgian%5Bwdth,wght%5D.ttf",
+			SHA:  "dc591156f36842d38996c4a7a17fee9bb58e45da3e2cac7a31b7d33de700adb9",
+			Size: 231988,
+		},
+		{
+			Name: "NotoSansArmenian.ttf", Label: "Noto Sans Armenian", Script: "armenian",
+			URL:  "https://github.com/google/fonts/raw/main/ofl/notosansarmenian/NotoSansArmenian%5Bwdth,wght%5D.ttf",
+			SHA:  "0870908d8318435a5daf1cd280ae15063f990cd9ad60f3e94c734ce9e1ffef71",
+			Size: 221936,
+		},
 	}
 }
 
-// EnsureFont returns the fallback face as bytes, fetching it first if it is not
-// there. The file is cached in the model folder, so the download happens once in
-// the life of a profile.
-func EnsureFont(ctx context.Context, dir string, log func(string)) ([]byte, error) {
-	f := Font()
-	path := filepath.Join(dir, f.Name)
-	if ok, _ := matches(path, f.SHA); ok {
+// FaceForScript is the face kept for a script.
+func FaceForScript(script string) (Face, bool) {
+	for _, f := range Faces() {
+		if f.Script == script {
+			return f, true
+		}
+	}
+	return Face{}, false
+}
+
+// EnsureFace returns a face as bytes, fetching it first if it is not there.
+func EnsureFace(ctx context.Context, dir string, face Face, log func(string)) ([]byte, error) {
+	path := filepath.Join(dir, face.Name)
+	if ok, _ := matches(path, face.SHA); ok {
 		return os.ReadFile(path)
 	}
 	if log != nil {
-		log(fmt.Sprintf("%s: a character has no glyph in the embedded font, fetching the fallback face", f.Name))
+		log(fmt.Sprintf("%s: a character has no glyph in the embedded font, fetching %s (%.1f MB)",
+			face.Name, face.Label, float64(face.Size)/1e6))
 	}
-	if err := fetch(ctx, dir, []File{f}, log); err != nil {
+	if err := fetch(ctx, dir, []File{{Name: face.Name, URL: face.URL, SHA: face.SHA, Size: face.Size}}, log); err != nil {
 		return nil, err
 	}
 	return os.ReadFile(path)

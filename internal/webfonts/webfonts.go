@@ -17,6 +17,8 @@
 package webfonts
 
 import (
+	"unicode"
+
 	"github.com/go-opentype/fonts/gomono"
 	"github.com/go-opentype/fonts/lora"
 )
@@ -44,11 +46,32 @@ type Family struct {
 	Faces []Face
 }
 
-// FallbackName is the face used for characters the book does not carry. It is
-// not part of Book(): it is fetched on demand, because it is 17.8 MB of typeface
-// for the scripts (Chinese, Japanese, Korean) that meet a reader rarely
-// (suntoad-dkj).
-const FallbackName = "Noto Sans SC"
+// ScriptOf says which script a character belongs to, in the words the fallback
+// faces use ("sc", "jp", "kr", "arabic", ...). Empty means: no face is kept for
+// it. The book's own faces are not asked; this is about what they leave out.
+func ScriptOf(r rune) string {
+	switch {
+	case unicode.Is(unicode.Hangul, r):
+		return "kr"
+	case unicode.Is(unicode.Hiragana, r) || unicode.Is(unicode.Katakana, r):
+		return "jp"
+	case unicode.Is(unicode.Han, r):
+		return "sc"
+	case unicode.Is(unicode.Arabic, r):
+		return "arabic"
+	case unicode.Is(unicode.Hebrew, r):
+		return "hebrew"
+	case unicode.Is(unicode.Devanagari, r):
+		return "devanagari"
+	case unicode.Is(unicode.Thai, r):
+		return "thai"
+	case unicode.Is(unicode.Georgian, r):
+		return "georgian"
+	case unicode.Is(unicode.Armenian, r):
+		return "armenian"
+	}
+	return ""
+}
 
 // Sans is the family for running text, Mono for code.
 const (

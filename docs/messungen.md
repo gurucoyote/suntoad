@@ -1573,3 +1573,27 @@ ausser "Ein flexibler Koerper", "Oktopus", "04" auch "冰" aus.
 Gegenprobe: card-01 (nur lateinische Schrift) laedt nichts nach - im Modellordner
 liegen danach weiterhin nur det, rec und das Woerterbuch.
 
+## Ersatzschriften: neun Schriftarten geprueft (2026-11-25, suntoad-dkj)
+
+Je eine Zeile in einem PDF mit Textlayer, zurueckgelesen mit pdftotext:
+
+| Schrift | Zeile | pdftotext |
+|---|---|---|
+| Noto Sans SC | Ein Wort 冰 und mehr | ganz, lateinisch in Lora, 冰 in Noto |
+| Noto Sans JP | の と は | のとは |
+| Noto Sans KR | 한국어 | 한국어 |
+| Noto Sans Arabic | مرحبا | مرحبا (nach dem Spiegeln) |
+| Noto Sans Hebrew | שלום | שלום |
+| Noto Sans Devanagari | नमस्ते | नमस्ते |
+| Noto Sans Thai | สวัสดี | สวัสดี |
+| Noto Sans Georgian | გამარჯობა | გამარჯობა |
+| Noto Sans Armenian | բարեւ | բարեւ |
+
+Groessen der Schriftdateien: SC 17,77 MB, JP 9,59 MB, KR 10,41 MB, Arabic 0,84,
+Devanagari 0,64, Thai 0,22, Georgian 0,23, Armenian 0,22, Hebrew 0,11 MB. Jede
+wird nur geholt, wenn ein Zeichen ihrer Schrift auftaucht.
+
+Zwei Befunde aus dem Lauf: Arabisch und Hebraeisch kamen zuerst verkehrt heraus
+(logisch gesetzt, gespiegelt gelesen) - jetzt visuell gesetzt; und Leerzeichen
+zwischen japanischen Kana verschwinden bei pdftotext, die Zeichen selbst bleiben.
+
