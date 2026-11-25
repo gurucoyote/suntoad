@@ -88,6 +88,15 @@ func BuildWith(srcFile, outFile string, opts Options) (Stats, time.Duration, err
 	return build(src, "file://"+dir+"/", dir, filepath.Base(srcFile), opts.FallbackLang, engine.New(), outFile, opts)
 }
 
+// BuildHTML builds the PDF from HTML in hand: a document that was read out of
+// another format has no file of its own, and a caller must not invent one. base
+// is the address relative pictures resolve against, fileRoot the folder they
+// are read from; fallbackTitle names the document when the HTML carries no
+// title of its own.
+func BuildHTML(src []byte, base, fileRoot, fallbackTitle string, outFile string, opts Options) (Stats, time.Duration, error) {
+	return build(src, base, fileRoot, fallbackTitle, opts.FallbackLang, engine.New(), outFile, opts)
+}
+
 // BuildURL fetches rawurl and builds the PDF from the answer.
 //
 // The difference to BuildWith is not the fetch, it is the base address: the

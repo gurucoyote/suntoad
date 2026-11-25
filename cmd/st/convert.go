@@ -12,8 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"suntoad/internal/docread"
+	"suntoad/internal/pdfdoc"
 )
 
 // convertCommand runs a conversion subcommand and reports whether the words on
@@ -25,6 +27,8 @@ func convertCommand(args []string) bool {
 	switch args[0] {
 	case "any2html":
 		return any2htmlCommand(args[1:])
+	case "any2pdf":
+		return any2pdfCommand(args[1:])
 	}
 	return false
 }
@@ -104,6 +108,87 @@ func splitFlags(args []string) (out string, rest []string) {
 		}
 	}
 	return out, rest
+}
+
+// any2pdfCommand reads a document of any format and writes a tagged PDF. The
+// way there is the browser's own layout, so the PDF looks like the page the
+// browser would show - which is the point of the whole project.
+func any2pdfCommand(args []string) bool {
+	out, rest := splitFlags(args)
+	inputs, opts := pdfFlags(rest)
+	if len(inputs) != 1 {
+		any2pdfUsage()
+		os.Exit(2)
+	}
+	if out == "" {
+		out = strings.TrimSuffix(filepath.Base(inputs[0]), filepath.Ext(inputs[0])) + ".pdf"
+	}
+	path := inputs[0]
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
+		os.Exit(1)
+	}
+	format, page, images, err := docread.ToHTML(path, raw, docread.BaseFor(path), "")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "st: %s: %v\n", path, err)
+		os.Exit(1)
+	}
+	if len(images) > 0 {
+		fmt.Fprintf(os.Stderr, "st: %s: %d pictures cannot be placed in the PDF yet, their description stands in\n", path, len(images))
+	}
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
+		os.Exit(1)
+	}
+	stats, elapsed, err := pdfdoc.BuildHTML([]byte(page), "file://"+dir+"/", dir, filepath.Base(path), out, opts)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "%s: %s -> PDF, wrote %s in %s: glyphs=%d links=%d fields=%d tagged=%v\n",
+		path, format.Name(), out, elapsed.Round(time.Millisecond), stats.Glyphs, stats.Links, stats.Fields, opts.Tagged)
+	if opts.PDFUA {
+		if stats.PDFUA {
+			fmt.Fprintln(os.Stderr, "claimed PDF/UA-1 (pdfuaid:part 1)")
+		} else {
+			fmt.Fprintln(os.Stderr, "no PDF/UA claim: the page names no language")
+		}
+	}
+	return true
+}
+
+// pdfFlags reads the furniture flags of any2pdf out of the arguments and
+// returns the rest. Small on purpose: -bare, -ua, -tag=false and -lang, the
+// same words html2pdf uses.
+func pdfFlags(args []string) (rest []string, opts pdfdoc.Options) {
+	opts.Tagged = true
+	opts.Chrome = pdfdoc.Chrome{Header: true, Footer: true}
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "-bare":
+			opts.Chrome = pdfdoc.Chrome{}
+		case "-ua":
+			opts.PDFUA = true
+		case "-tag=false":
+			opts.Tagged = false
+		case "-lang":
+			if i+1 < len(args) {
+				opts.FallbackLang = args[i+1]
+				i++
+			}
+		default:
+			rest = append(rest, args[i])
+		}
+	}
+	return rest, opts
+}
+
+func any2pdfUsage() {
+	fmt.Fprintln(os.Stderr, "usage: st any2pdf [-o FILE] [-ua] [-bare] [-tag=false] [-lang xx] DOCUMENT")
+	fmt.Fprintln(os.Stderr, "  DOCUMENT: PDF, EPUB, DOCX, RTF, Markdown or HTML; the format is read from the bytes")
+	fmt.Fprintln(os.Stderr, "  without -o the PDF is named after the document, next to it")
 }
 
 // pictureDir is the folder the pictures of a document go into: next to the
