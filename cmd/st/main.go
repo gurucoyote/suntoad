@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"slices"
 	"strings"
 	"time"
@@ -76,8 +77,11 @@ func main() {
 
 	target := flag.Arg(0)
 
-	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
-	defer cancel()
+	// The root context lives as long as the browser: one deadline for the whole
+	// session made every link fail after a minute ("context deadline exceeded",
+	// measured 2026-11-25). Each operation gets its own limit instead, below.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 
 	prof, err := profile.Open(*profName)
 	if err != nil {
@@ -98,6 +102,8 @@ func main() {
 		w = 80
 	}
 	if *plain {
+		ctx, cancel := context.WithTimeout(ctx, *timeout)
+		defer cancel()
 		page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "st: %v\n", err)
@@ -109,7 +115,7 @@ func main() {
 		prof.Visit(page.URL, page.Title)
 		return
 	}
-	if err := run(ctx, sess, prof, target, w); err != nil {
+	if err := run(ctx, sess, prof, target, w, *timeout); err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
 	}
@@ -134,9 +140,11 @@ type app struct {
 	page *browser.Page
 	// events is the one channel the terminal is read into (see pump).
 	events chan tcell.Event
-	hist   []entry // pages behind the visitor
-	fwd    []entry // pages the visitor came back from
-	msg    string
+	// opTimeout is the limit for one fetch-and-layout, not for the session.
+	opTimeout time.Duration
+	hist      []entry // pages behind the visitor
+	fwd       []entry // pages the visitor came back from
+	msg       string
 	// fontNote says which font a save used, or why it fell back.
 	fontNote string
 	// pendingG is true after one g, waiting for the second: gg is the top.
@@ -151,7 +159,7 @@ type app struct {
 // of fetching - and a blank terminal in that time says nothing: no sign whether
 // it works, waits or hangs. So the screen is up first, and every phase the
 // reader reports appears on the status line at once (suntoad-3yu).
-func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int) error {
+func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int, op time.Duration) error {
 	scr, err := tcell.NewScreen()
 	if err != nil {
 		return err
@@ -164,12 +172,14 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	if w, _ := scr.Size(); w > 0 {
 		cols = w
 	}
-	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event)}
+	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op}
 	// One reader for the whole session: a key pressed while a page loads has to
 	// reach the wait, and two goroutines reading the terminal would race.
 	go a.pump()
 	a.placeholder(target)
-	page, cancelled, err := a.load(ctx, target, cols)
+	loadCtx, cancelLoad := a.opContext(ctx)
+	page, cancelled, err := a.load(loadCtx, target, cols)
+	cancelLoad()
 	if err != nil {
 		return err
 	}
@@ -260,6 +270,15 @@ func (a *app) placeholder(target string) {
 	a.draw()
 }
 
+// opContext gives one operation its own time limit: opening a page, reloading,
+// sending a form. The root context is the session and carries no deadline.
+func (a *app) opContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if a.opTimeout <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, a.opTimeout)
+}
+
 // loop handles keys until the visitor leaves.
 func (a *app) loop(ctx context.Context) error {
 	for {
@@ -274,7 +293,9 @@ func (a *app) loop(ctx context.Context) error {
 			newCols, _ := a.scr.Size()
 			a.reflow(ctx, newCols)
 		case *tcell.EventKey:
-			done, err := a.key(ctx, ev)
+			opCtx, cancel := a.opContext(ctx)
+			done, err := a.key(opCtx, ev)
+			cancel()
 			if err != nil {
 				a.msg = err.Error()
 			}
