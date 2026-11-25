@@ -10,7 +10,7 @@
 #   scripts/apply-pdfkit-patch.sh --check   only report, change nothing
 set -eu
 
-VER=0.21.0
+VER=0.26.0
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PATCH="$ROOT/docs/design/patches/pdfkit-$VER-raw-objects.patch"
 MODCACHE=$(GOTOOLCHAIN=auto go env GOMODCACHE)

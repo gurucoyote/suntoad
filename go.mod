@@ -7,7 +7,7 @@ require (
 	github.com/giraffesyo/ingot v0.1.1
 	github.com/go-opentype/fonts v0.14.0
 	github.com/go-opentype/opentype v0.22.0
-	github.com/go-pdfkit/pdfkit v0.21.0
+	github.com/go-pdfkit/pdfkit v0.26.0
 	github.com/go-pdfkit/reader v0.20.0
 	github.com/go-pdfkit/render v0.70.0
 	github.com/go-webengine/engine v0.0.0
@@ -30,7 +30,7 @@ require (
 	github.com/go-gfx/oksvg v0.4.0 // indirect
 	github.com/go-gfx/wgsl v0.4.0 // indirect
 	github.com/go-images/gif v0.2.0 // indirect
-	github.com/go-images/images v0.1.1-0.20261026203936-4ac989d310a1 // indirect
+	github.com/go-images/images v0.3.0 // indirect
 	github.com/go-images/jpeg v0.3.0 // indirect
 	github.com/go-images/jpeg2000 v0.14.0 // indirect
 	github.com/go-images/png v0.2.0 // indirect
@@ -40,7 +40,7 @@ require (
 	github.com/go-simd/highway v0.0.14 // indirect
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
 	github.com/go-webengine/esbuildsandbox v0.1.0 // indirect
-	github.com/go-widgets/painter v0.16.0 // indirect
+	github.com/go-widgets/painter v0.17.1 // indirect
 	github.com/google/pprof v0.0.0-20240727154555-813a5fbdbec8 // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/lucasb-eyer/go-colorful v1.2.0 // indirect

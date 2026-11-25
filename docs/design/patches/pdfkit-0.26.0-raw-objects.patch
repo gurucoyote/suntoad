@@ -1,6 +1,6 @@
---- pkclean2/document.go
-+++ pkfix2/document.go
-@@ -90,6 +90,16 @@
+--- pka/document.go
++++ pkb/document.go
+@@ -136,6 +136,16 @@
  	forms   []*Form            // creation order; index drives the /Fm<i> name
  	outline []outlineItem      // document outline (bookmarks), in document order
  
@@ -17,7 +17,7 @@
  	// imgCache maps an image's content address (see imageKey) to the XObject
  	// already registered for it, so a bitmap drawn many times is embedded
  	// once. It is consulted, never iterated: the emitted order and the /Im<i>
-@@ -248,6 +258,13 @@
+@@ -298,6 +308,13 @@
  	for i := range d.pages {
  		pageRefs[i] = bd.reserve()
  	}
@@ -31,7 +31,7 @@
  
  	// All drawing has already happened, so glyph and image usage is final:
  	// embed the fonts and images first, then reference them from the pages.
-@@ -287,10 +304,16 @@
+@@ -343,10 +360,16 @@
  		var keys []int
  		key := func(int) int { return -1 }
  		if sw != nil {
@@ -50,7 +50,7 @@
  					keys[j] = nextKey
  					nextKey++
  				}
-@@ -299,6 +322,29 @@
+@@ -355,6 +378,29 @@
  		}
  		annots := append(d.buildLinkAnnots(bd, p.links, key),
  			d.buildTextAnnots(bd, p.notes, func(j int) int { return key(len(p.links) + j) })...)
@@ -80,7 +80,7 @@
  		if len(annots) > 0 {
  			node.set("Annots", annots)
  			if sw != nil {
-@@ -362,6 +408,13 @@
+@@ -418,6 +464,13 @@
  		// left uncompressed, as XMP readers that scan files for packets
  		// expect
  		catDict.set("Metadata", bd.add(&pdfStream{dict: md, data: d.xmpMetadata()}))
@@ -94,8 +94,8 @@
  	}
  	bd.put(catalog, catDict)
  
---- pkclean2/objects.go
-+++ pkfix2/objects.go
+--- pka/objects.go
++++ pkb/objects.go
 @@ -185,6 +185,16 @@
  	vals []pdfValue
  }
@@ -336,8 +336,8 @@
 +	p.rawAnnotRefs = append(p.rawAnnotRefs, ref)
 +	return ref
  }
---- pkclean2/page.go
-+++ pkfix2/page.go
+--- pka/page.go
++++ pkb/page.go
 @@ -14,10 +14,15 @@
  // methods are called; the operators mirror PDF's imaging model. The default
  // user space has its origin at the lower-left corner with y increasing upward.
@@ -358,8 +358,8 @@
  	// marked counts the marked-content spans open (markedcontent.go); the
  	// page closes them when it is finished.
  	marked int
---- pkclean2/structure.go
-+++ pkfix2/structure.go
+--- pka/structure.go
++++ pkb/structure.go
 @@ -53,6 +53,7 @@
  	StructSpan       = "Span"
  	StructLink       = "Link"

@@ -1,5 +1,12 @@
 # Engine: Absatz wird wortweise umbrochen (Bericht fuer upstream)
 
+**Entscheidung vom 2026-11-25: wir fixen das vorerst nicht.** Der Fehler wird
+benannt und dokumentiert, nicht im Browser umgangen - eine Notloesung koennte
+eine Navigationsliste aus einwortigen Links zu einem Satz zusammenziehen. Die
+Abnahme bleibt die Messung; wenn upstream liefert, wird der Pin nachgezogen und
+dieselbe Seite erneut gezaehlt. Tickets: `suntoad-c2u` (Ursache und Bericht),
+`suntoad-cp4` (Wirkung beim Leser).
+
 Stand 2026-11-25. Der Fehler ist bei uns aufgefallen (suntoad-cp4) und wird
 hier so beschrieben, dass er ohne unseren Code nachvollzogen und gemeldet
 werden kann. Er ist nicht unser Zeilenbau: `textlayer` gibt weiter, was die

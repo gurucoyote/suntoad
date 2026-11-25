@@ -244,3 +244,32 @@ nur an pdfcanvas vorbei, direkt auf pdfkit.
 - Der Rollen-Test darf nicht jede "/S /X"-Zeichenfolge im PDF zählen: eine
   Link-Annotation trägt "/S /URI" als Aktionstyp. Nur Objekte mit
   "/Type /StructElem" zählen (roles() in main_test.go).
+
+## Stand 2026-11-25, 13:40: pdfkit nachgezogen, cp4 bewusst offen
+
+Fertig und belegt:
+
+- pdfkit von v0.21.0 auf v0.26.0. Der AcroForm-Patch liegt neu als
+  `docs/design/patches/pdfkit-0.26.0-raw-objects.patch` (gleicher Inhalt, gegen
+  v0.26.0 neu geschnitten, zehn Hunks auf vier Dateien), der alte ist weg,
+  `scripts/apply-pdfkit-patch.sh` kennt nur noch 0.26.0. `--check` meldet
+  "already applied", der Build laeuft, das Tagging und die Formulare sind im
+  Test gruen.
+- Der Patch bleibt noetig: pdfkits neues `form.go` ist ein Form-XObject (eine
+  eingebettete Seite), kein AcroForm. Es ueberschneidet sich nicht mit unserem
+  Patch.
+- Engine-Fehler wortweiser Umbruch: benannt in `docs/design/engine-linewrap.md`,
+  Tickets `suntoad-c2u` und `suntoad-cp4`. Upstream v0.49.0 bringt dazu nichts
+  (vier Commits, alle Doku, goja und WebGPU-Tests).
+
+Entschieden, aber nicht gebaut: cp4 selbst. Martin am 2026-11-25: "den cp4
+fehler bei uns dokumentieren, wir fixen das erst mal nicht". Kein Umbruch von
+Hand im Browser, weil eine solche Regel Listen aus einwortigen Links zu Saetzen
+zusammenziehen kann. Die Messung
+(`SUNTOAD_MEASURE_URL=https://vuejs.org/ go test ./internal/browser -run LineShape -v`,
+am 25.11. 41 Prozent Ein-Wort-Zeilen) ist der Stand, an dem ein spaeterer Fix
+gemessen wird.
+
+Naechster Schritt: offen ist der Bildzweig des RTF-Lesers (Stufe 6), der
+Glyphenfall `suntoad-dkj`, und die Epics `suntoad-ihr` und `suntoad-6ao`.
+
