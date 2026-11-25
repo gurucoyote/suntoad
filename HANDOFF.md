@@ -571,3 +571,47 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 `scripts/build.sh` exit 0.
+
+## Stand 2026-11-25, 21:32: Puffer (suntoad-5ah.4)
+
+Fertig und belegt (Commit dd60680), Ticket `.4` zu:
+
+- `cmd/st/buffers.go`: ein `buffer` hält Page, Name, Cursorzeile, Topzeile und
+  die beiden Stapel (`hist`, `fwd`). Der Wechsel speichert den einen und lädt
+  den anderen; der Rest der App liest unverändert `a.page`/`a.hist`/`a.fwd`.
+- `:ls` (`:buffers`, `:puffer`): Liste mit Stern auf dem aktuellen Puffer,
+  Enter wechselt, B kommt zurück. `:b <nr|name>` (Nummer oder Stück von Name
+  bzw. Adresse), `:bn`, `:bp`.
+- `:onew <adresse>` und Shift-Enter: der Link unter dem Cursor in einem neuen
+  Puffer, die Seite davor bleibt stehen. tmux kann Shift-Enter ohne
+  kitty-Protokoll nicht senden; der Weg ist über `:onew` und einen Unit-Test
+  belegt (`TestFollowNewOpensASecondBuffer`).
+- Eine auf der Platte geänderte Datei wird beim Zurückwechseln gemeldet
+  ("Datei auf der Platte geaendert, :reload laedt neu"), nicht still alt
+  gezeigt. mtime wird beim Laden gemerkt (`fileMod`).
+- Der Puffer-Name liegt getrennt von der Seite: `:ls`, `:sl` und `:help`
+  umbenennen den Puffer nicht (vorher hieß Puffer 2 nach `:ls` "Puffer").
+- `pageWidth()` lässt `openInNewBuffer` ohne Bildschirm laufen, damit Tests
+  ohne tcell gehen.
+
+Tests: `cmd/st/buffers_test.go`, sieben Fälle (Cursor je Puffer, Nummer
+außerhalb, Suchen nach Nummer/Name, geänderte Datei, `:ls`-Stern, Shift-Enter).
+In tmux belegt: `:onew` legt Puffer 2 an, `:ls` zeigt beide mit Stern, `:b 1`
+kehrt zurück, `:s 5` + `:onew` + `:b 1` + `j` ergibt 6/23 (Cursorzeile blieb).
+
+Nebenbefund als Ticket `suntoad-5k9` (P3): eine lokale HTML-Datei hat keinen
+Titel, deshalb zeigen Statuszeile, Verlauf und `:ls` nur die Adresse.
+
+Nächster Schritt: `suntoad-5ah.5` (Öffnen-Dialog mit Dateibaum, `:fzopen`).
+
+Was man nicht annehmen darf:
+
+- Shift-Enter kommt nur an, wenn das Terminal den Modifier meldet (kitty /
+  CSI-u). Sonst ist es ein normales Enter; `:onew` ist der verlässliche Weg.
+- Ein Puffer hält seine Seiten im Speicher; viele große PDFs kosten Speicher.
+  Ein Verwerfen (wie vannevars Buffer schließen) gibt es nicht.
+- `:ls`, `:sl` und `v` werden als Seite im aktuellen Puffer gezeigt (mit
+  B zurück); der Name des Puffers bleibt der des Dokuments.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
+`scripts/build.sh` exit 0.
