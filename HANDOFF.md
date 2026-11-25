@@ -655,3 +655,44 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-25, 23:15: Suche und Filteransicht (suntoad-5ah.6)
+
+Fertig und belegt (Commit 75e19ee), Ticket `.6` zu:
+
+- `/` und `?` suchen wörtlich wie bisher; Backslash und Pipe suchen als
+  regulären Ausdruck vorwärts und rückwärts; `:fzs <wort>` sucht fuzzy
+  (Buchstaben in Reihenfolge, unabhängig von Groß/Klein). n/N wiederholen die
+  letzte Suche in ihrer Art (`viewer.RepeatSearch`). Die Tastenbelegung steht
+  im Entwurf, weil die Tasten knapp sind.
+- `:fv [wort]` zeigt nur die Trefferzeilen mit drei Zeilen Kontext je Seite -
+  Martins Vorgabe. `:fvr` filtert nach Regex, `:fvf` fuzzy.
+- Der Kontext lässt sich WÄHREND der Ansicht ändern: `+` und `-` um eine Zeile,
+  `:fc <n>` setzt ihn fest. Beim Neuzeichnen bleibt die Quellzeile unter dem
+  Cursor.
+- Enter in der Ansicht springt zur Quellzeile zurück; die Ansicht bleibt über
+  B erreichbar.
+- Eine Suche IN der Ansicht läuft auf dem Quelldokument und baut die Ansicht
+  neu; sonst fände sie nur, was schon sichtbar ist. n/N wandern dort durch die
+  Trefferzeilen.
+
+Tests: `cmd/st/filter_test.go`, sechs Fälle. In tmux belegt: Regex findet
+`(?i)kapitel`, `:fzs Unterkapitel` springt, `:fv Absatz` zeigt zwei Treffer mit
+Kontext, `+`/`-` ändern ihn, Enter springt auf Zeile 3, `/Verweis` im Filter
+findet einen Treffer, der vorher nicht sichtbar war.
+
+Nächster Schritt: `suntoad-5ah.7` (Rohzeilen-Dokument für lokale Dateien,
+Voraussetzung für den Editor). Der Entwurf verlangt Quellzeile UND Anzeigezeile
+samt Zuordnung (Martins Hinweis vom 20:35).
+
+Was man nicht annehmen darf:
+
+- `:fv` und die Sucharten arbeiten auf dem, was auf dem Schirm steht
+  (`view.Lines`), nicht auf der Quelle einer Webseite. Für eine Seite aus HTML
+  ist das die Anzeigezeile; `.7` bringt die Quellzeile.
+- Der Filterkontext gilt auch für die nächste Ansicht (`a.filterCtx`).
+- Ohne Treffer entsteht keine Ansicht, nur eine Meldung.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
+`scripts/build.sh` exit 0.
