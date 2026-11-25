@@ -273,3 +273,24 @@ gemessen wird.
 Naechster Schritt: offen ist der Bildzweig des RTF-Lesers (Stufe 6), der
 Glyphenfall `suntoad-dkj`, und die Epics `suntoad-ihr` und `suntoad-6ao`.
 
+## Stand 2026-11-25, 14:20: Umwandlung unter st, OCR im Lesepfad
+
+Fertig und belegt (Commits 28c071f und 1bcab11):
+
+- `st any2html`, `st any2pdf`, `st any2md` (Epic suntoad-b23, alle Kinder zu).
+  Eingabeformat an den Bytes (`internal/docread`), Flags vor oder hinter dem
+  Dateinamen, Doku in `docs/design/convert-commands.md`.
+- any2md ist die eigentliche Arbeit davon: ein Schreiber statt vier, weil alle
+  Leser HTML geben - `internal/htmlmd` aus akmesh uebernommen.
+- OCR im Lesepfad (suntoad-o80): ein gescanntes PDF wird gelesen statt gemeldet,
+  Modelle werden beim ersten Lesen geholt, eine Statuszeile je Seite.
+
+Offen, benannt: gemischte PDFs (Textseiten plus Scans) werden als Textdokument
+gelesen; der aus einem PDF gelesene Text traegt die Kolumnentitel mit; Bilder
+gehen nur bei any2html mit.
+
+Naechster Schritt: nichts davon ist Pflicht. Die naechsten Kandidaten sind der
+Bildzweig des RTF-Lesers (Stufe 6 in docs/design/rtf2html.md), `suntoad-dkj`
+(Glyphen), `suntoad-2l0` (Sprachschaetzung) und die Epics suntoad-ihr und
+suntoad-6ao.
+

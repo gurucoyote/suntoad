@@ -39,6 +39,10 @@ keeps a one-line trace to this repository. The prose that led there stays in
   list starts, links, fields - and nothing else. Standard library only, no
   knowledge of the engine or of this browser's page type, so vannevar can take
   it over unchanged (Martin, 2026-11-19: build it to be moved, not rewritten).
+- `internal/docread/`: the one place that decides what a document is (bytes
+  first, name second) and which reader reads it; browser and `st any2*` share it.
+- `internal/htmlmd/`: HTML to Markdown, taken from akmesh 2026-11-25, the writer
+  behind `st any2md`.
 - `internal/browser/`: an address into display lines - fetch or read, lay out
   at the terminal width, attach links and form fields to their lines, submit
   a form with fetch (GET and POST).
@@ -52,7 +56,9 @@ keeps a one-line trace to this repository. The prose that led there stays in
   with checksums, `st -fetch-ocr-models`), `pdfpage` (count and raster pages in
   pure Go) and `textpdf` (the layer, pdfkit, embedded font with ToUnicode).
 - `cmd/st/`: the browser itself, w3m-style keys; the binary is `st`; `-plain`
-  prints the text instead, which is also what the tests read.
+  prints the text instead, which is also what the tests read. The same binary
+  converts documents: `st any2html`, `st any2pdf`, `st any2md`
+  (docs/design/convert-commands.md).
 - `textlayer/`: the text of a laid-out page as lines, blocks, headings,
   links and page cut candidates. It records the paint stream, because the
   engine gives no public way into the layout; the reason and its limits are
