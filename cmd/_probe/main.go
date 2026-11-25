@@ -72,8 +72,8 @@ func (p *probe) Glyphs(run *paint.GlyphRun) {
 				}
 			}
 		}
-		fmt.Printf("  %2d x=%7.2f gap=%6.2f size=%4.1f %-14q node=<%s class=%q> raw=%s %q\n",
-			p.n, run.X, run.X-p.last, run.Size, text, tag, class, rawType, rawText)
+		fmt.Printf("  %2d y=%7.2f x=%7.2f gap=%6.2f size=%4.1f %-14q node=<%s class=%q> raw=%s %q\n",
+			p.n, run.Y, run.X, run.X-p.last, run.Size, text, tag, class, rawType, rawText)
 	}
 	p.n++
 	p.last = right
@@ -95,7 +95,7 @@ func main() {
 	e := s.Engine()
 	d := &engine.Document{URL: doc.URL, Title: doc.Title, Root: root, HTML: doc.HTML}
 	lay := e.LayoutDocument(ctx, d, image.Rect(0, 0, 640, 20000))
-	p := &probe{last: -1, limit: 24}
+	p := &probe{last: -1, limit: 200}
 	lay.PaintVector(p)
 	fmt.Printf("runs=%d\n", p.n)
 }
