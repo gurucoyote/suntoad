@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"suntoad/internal/docread"
+	"suntoad/internal/htmlmd"
 	"suntoad/internal/pdfdoc"
 )
 
@@ -29,6 +30,8 @@ func convertCommand(args []string) bool {
 		return any2htmlCommand(args[1:])
 	case "any2pdf":
 		return any2pdfCommand(args[1:])
+	case "any2md":
+		return any2mdCommand(args[1:])
 	}
 	return false
 }
@@ -108,6 +111,89 @@ func splitFlags(args []string) (out string, rest []string) {
 		}
 	}
 	return out, rest
+}
+
+// any2mdCommand reads a document of any format and writes Markdown. Every
+// reader suntoad has gives HTML, so there is one writer and not four: the HTML
+// goes through internal/htmlmd, tables as GFM tables.
+func any2mdCommand(args []string) bool {
+	out, inputs := splitFlags(args)
+	if len(inputs) != 1 || hasOutFlag(args) && out == "" {
+		any2mdUsage()
+		os.Exit(2)
+	}
+	path := inputs[0]
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
+		os.Exit(1)
+	}
+	format, page, _, err := docread.ToHTML(path, raw, docread.BaseFor(path), "")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "st: %s: %v\n", path, err)
+		os.Exit(1)
+	}
+	md := htmlmd.ConvertGFM(bodyOf(page))
+	if strings.TrimSpace(md) == "" {
+		fmt.Fprintf(os.Stderr, "st: %s: the document gave no text\n", path)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "%s: %s -> Markdown\n", path, format.Name())
+	if out == "" {
+		fmt.Print(md)
+		if !strings.HasSuffix(md, "\n") {
+			fmt.Println()
+		}
+		return true
+	}
+	if err := os.WriteFile(out, []byte(md), 0o644); err != nil {
+		fmt.Fprintf(os.Stderr, "st: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "wrote %s\n", out)
+	return true
+}
+
+// bodyOf cuts the head off a full HTML document: a reader's output carries a
+// title and a language there, and neither belongs in the Markdown. Readers that
+// write no body at all (the RTF one names its title as the first element) lose
+// that title here too, and a fragment with neither is handed back as it is.
+func bodyOf(page string) string {
+	page = dropTitle(page)
+	lower := strings.ToLower(page)
+	start := strings.Index(lower, "<body")
+	if start < 0 {
+		return page
+	}
+	if end := strings.Index(lower[start:], ">"); end >= 0 {
+		start += end + 1
+	} else {
+		start = 0
+	}
+	end := strings.LastIndex(lower, "</body")
+	if end < start {
+		return page[start:]
+	}
+	return page[start:end]
+}
+
+// dropTitle removes a title element at the front. It is the document's name,
+// not its text, and a title inside the Markdown would read as a paragraph.
+func dropTitle(page string) string {
+	trimmed := strings.TrimSpace(page)
+	if !strings.HasPrefix(strings.ToLower(trimmed), "<title") {
+		return page
+	}
+	if end := strings.Index(strings.ToLower(trimmed), "</title>"); end >= 0 {
+		return trimmed[end+len("</title>"):]
+	}
+	return page
+}
+
+func any2mdUsage() {
+	fmt.Fprintln(os.Stderr, "usage: st any2md [-o FILE] DOCUMENT")
+	fmt.Fprintln(os.Stderr, "  DOCUMENT: PDF, EPUB, DOCX, RTF, Markdown or HTML; the format is read from the bytes")
+	fmt.Fprintln(os.Stderr, "  without -o the Markdown goes to stdout")
 }
 
 // any2pdfCommand reads a document of any format and writes a tagged PDF. The

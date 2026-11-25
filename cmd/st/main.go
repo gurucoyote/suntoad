@@ -65,6 +65,7 @@ func main() {
 
 	if flag.NArg() != 1 {
 		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] URL|FILE")
+		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		os.Exit(2)
 	}
 	target := flag.Arg(0)

@@ -84,3 +84,44 @@ func TestPDFFlags(t *testing.T) {
 		t.Errorf("options not read: %+v", opts)
 	}
 }
+
+// TestAny2MDGivesHeadingsListsLinksAndATable: the Markdown a person expects
+// from a page - the same shapes the readers produce for every format.
+func TestAny2MDGivesHeadingsListsLinksAndATable(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "probe.md")
+	if !any2mdCommand([]string{"../../testdata/probe.html", "-o", out}) {
+		t.Fatal("the command did not handle its own words")
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("no Markdown written: %v", err)
+	}
+	md := string(data)
+	for _, want := range []string{
+		"# Kapitel eins",
+		"## Unterkapitel",
+		"[Verweis](https://example.com/)",
+		"- Erster Punkt",
+		"--- | ---",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("the Markdown does not carry %q:\n%s", want, md)
+		}
+	}
+}
+
+// TestBodyOfDropsTheHeadAndTheTitle: a document's name is not its text. The
+// readers that write a full document put a title in the head; the RTF reader
+// writes the title as its first element and no body at all.
+func TestBodyOf(t *testing.T) {
+	cases := []struct{ page, want string }{
+		{"<html><head><title>T</title></head><body><h1>A</h1></body></html>", "<h1>A</h1>"},
+		{"<title>T</title>\n<h1>A</h1>", "\n<h1>A</h1>"},
+		{"<h1>A</h1>", "<h1>A</h1>"},
+	}
+	for _, c := range cases {
+		if got := bodyOf(c.page); got != c.want {
+			t.Errorf("bodyOf(%q) = %q, want %q", c.page, got, c.want)
+		}
+	}
+}
