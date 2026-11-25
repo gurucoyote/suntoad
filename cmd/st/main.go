@@ -132,9 +132,11 @@ type app struct {
 	scr  tcell.Screen
 	view *viewer.Viewer
 	page *browser.Page
-	hist []entry // pages behind the visitor
-	fwd  []entry // pages the visitor came back from
-	msg  string
+	// events is the one channel the terminal is read into (see pump).
+	events chan tcell.Event
+	hist   []entry // pages behind the visitor
+	fwd    []entry // pages the visitor came back from
+	msg    string
 	// fontNote says which font a save used, or why it fell back.
 	fontNote string
 	// pendingG is true after one g, waiting for the second: gg is the top.
@@ -162,14 +164,82 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	if w, _ := scr.Size(); w > 0 {
 		cols = w
 	}
-	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}}
+	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event)}
+	// One reader for the whole session: a key pressed while a page loads has to
+	// reach the wait, and two goroutines reading the terminal would race.
+	go a.pump()
 	a.placeholder(target)
-	page, err := browser.LoadWith(ctx, sess, target, cols, a.progress)
+	page, cancelled, err := a.load(ctx, target, cols)
 	if err != nil {
 		return err
 	}
+	if cancelled {
+		return nil
+	}
 	a.setPage(page)
 	return a.loop(ctx)
+}
+
+// pump is the only reader of the terminal. It ends when the screen does, and
+// closing the channel is what tells the waiters: a closed channel answers nil
+// instead of blocking, so no caller can hang on a dead terminal.
+func (a *app) pump() {
+	defer close(a.events)
+	for {
+		ev := a.scr.PollEvent()
+		if ev == nil {
+			return
+		}
+		a.events <- ev
+	}
+}
+
+// nextEvent waits for the next keystroke or resize; nil means the terminal is
+// gone.
+func (a *app) nextEvent() tcell.Event { return <-a.events }
+
+// load fetches and lays out the page while the keys stay readable: q and Ctrl+C
+// drop the wait instead of being answered after the layout. Nothing joins the
+// layout afterwards - the engine's own layout has no stop switch, and a page
+// nobody waits for costs nothing once the process ends.
+func (a *app) load(ctx context.Context, target string, cols int) (page *browser.Page, cancelled bool, err error) {
+	type result struct {
+		page *browser.Page
+		err  error
+	}
+	// The reporter runs in the loader's goroutine, so it hands the lines over
+	// instead of drawing: the screen belongs to this goroutine alone.
+	progress := make(chan string, 32)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan result, 1)
+	go func() {
+		p, err := browser.LoadWith(ctx, a.sess, target, cols, func(msg string) { progress <- msg })
+		done <- result{p, err}
+	}()
+	for {
+		select {
+		case r := <-done:
+			return r.page, false, r.err
+		case msg := <-progress:
+			a.progress(msg)
+		case ev := <-a.events:
+			if ev == nil {
+				cancel()
+				return nil, true, nil
+			}
+			switch ev := ev.(type) {
+			case *tcell.EventKey:
+				switch {
+				case ev.Key() == tcell.KeyCtrlC, ev.Rune() == 'q', ev.Rune() == 'Q':
+					cancel()
+					return nil, true, nil
+				}
+			case *tcell.EventResize:
+				a.scr.Sync()
+			}
+		}
+	}
 }
 
 // progress is the reporter the loader writes to: one line says what is
@@ -184,7 +254,9 @@ func (a *app) progress(msg string) {
 func (a *app) placeholder(target string) {
 	a.page = &browser.Page{URL: target, Lines: []browser.Line{{Text: "", Field: -1}}}
 	a.view.Lines = [][]rune{[]rune("")}
-	a.msg = "lade " + shorten(target, 60)
+	// The way out is said while it is still possible: the layout can take ten
+	// seconds, and a visitor who wants to leave needs to know the key now.
+	a.msg = "lade " + shorten(target, 44) + " - q bricht ab"
 	a.draw()
 }
 
@@ -192,7 +264,10 @@ func (a *app) placeholder(target string) {
 func (a *app) loop(ctx context.Context) error {
 	for {
 		a.draw()
-		ev := a.scr.PollEvent()
+		ev := a.nextEvent()
+		if ev == nil {
+			return nil
+		}
 		switch ev := ev.(type) {
 		case *tcell.EventResize:
 			a.scr.Sync()
@@ -298,7 +373,7 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 	switch {
 	case ev.Key() == tcell.KeyCtrlC:
 		return true, nil
-	case ev.Rune() == 'q':
+	case ev.Rune() == 'q' || ev.Rune() == 'Q':
 		return true, nil
 	case ev.Rune() == 'j' || ev.Key() == tcell.KeyDown || ev.Key() == tcell.KeyCtrlN:
 		a.view.MoveDown()
@@ -609,7 +684,11 @@ func (a *app) prompt(prefix string) string {
 	for {
 		a.msg = prefix + string(typed) + "_"
 		a.draw()
-		ev := a.scr.PollEvent()
+		ev := a.nextEvent()
+		if ev == nil {
+			a.msg = ""
+			return ""
+		}
 		key, ok := ev.(*tcell.EventKey)
 		if !ok {
 			if _, resize := ev.(*tcell.EventResize); resize {
@@ -795,7 +874,11 @@ func (a *app) promptValue(prefix, value string) (string, bool) {
 	for {
 		a.msg = prefix + string(typed) + "_"
 		a.draw()
-		ev := a.scr.PollEvent()
+		ev := a.nextEvent()
+		if ev == nil {
+			a.msg = ""
+			return "", false
+		}
 		key, ok := ev.(*tcell.EventKey)
 		if !ok {
 			if _, resize := ev.(*tcell.EventResize); resize {
