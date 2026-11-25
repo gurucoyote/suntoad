@@ -355,3 +355,34 @@ ausgelieferte Datei, die Sprungtasten und `:display`.
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (29 Pakete, jetzt alle mit
 Tests), staticcheck leer.
+
+## Stand 2026-11-25, 17:40: Laden lesbar und abbrechbar (Commit d2947be)
+
+Gemeldet: keine Fortschrittsanzeige, q/Ctrl+C brechen das Laden nicht ab,
+Beenden dauert lange. Zwei Ursachen, zwei Behebungen:
+
+- Das Binary im PATH war veraltet: `st` -> /usr/local/bin/st -> /root/bin/st,
+  gebaut 16:22, also vor suntoad-3yu. /root/bin/st ist jetzt ein SYMLINK auf
+  /root/suntoad/st, ein alter Einzelbau unter /tmp/st ist gelöscht. Der
+  Projektbau zeigt die Fortschrittszeilen seit jeher ("loading ...", "laying
+  out the page ...", "ready in 10.5 s: 257 lines"). Regel im Skill
+  suntoad-development: erst `command -v st && ls -l`, dann dem Code glauben.
+- Der Abbruch fehlte wirklich: `run()` lud im Hauptstrang, Tasten wurden erst
+  danach gelesen. Jetzt liest `pump` als EINZIGER die Tasten und legt sie in
+  `a.events`; `load()` lässt Holen und Satz in einer Goroutine laufen und wartet
+  auf Ergebnis, Fortschrittszeile oder Tastendruck. q, Q (neu) und Ctrl+C
+  verwerfen das Warten und beenden sofort; das Laden wird nicht abgewartet, weil
+  der Engine-Satz keinen Halteschalter hat. Fortschritt läuft über einen Kanal,
+  der Bildschirm gehört einer Goroutine; `pump` schließt den Kanal, damit
+  niemand an einem toten Terminal hängt. Die Statuszeile sagt während des
+  Ladens "q bricht ab".
+
+Belegt in tmux gegen den PATH-Befehl: Fortschrittszeile nach 2 s sichtbar, q
+beendet in 0 ms (vorher erst nach dem Satz), Q und Ctrl+C ebenso, Durchlauf
+ohne Abbruch liefert "ready in 9.5 s: 257 lines" und q schließt sauber.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (29 Pakete), staticcheck
+leer, `go test -race ./cmd/st` grün (neue Goroutine plus Kanal).
+
+Offen: suntoad-el4 bleibt für die übrige Bildschirmschicht (:save* mit cmp
+gegen die ausgelieferte Datei, Sprungtasten, :display).
