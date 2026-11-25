@@ -1522,5 +1522,6 @@ Offen geblieben: der interaktive Bildschirm. Ohne echtes Konsolenfenster (Start
 durch die WSL-Pipe) schreibt st nichts und wartet - beides null Bytes auf stdout
 und stderr nach 300 s. Das ist kein Windows-Fehler, sondern fehlende Pruefung;
 geprueft werden muss es in einem echten Fenster (Windows Terminal), und das
-Warten ohne Konsole ist ein eigenes Ticket (suntoad-?).
+Warten ohne Konsole ist ein eigenes Ticket (suntoad-0qg); die Pruefung im echten
+Fenster steht in suntoad-jil.
 
