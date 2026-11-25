@@ -106,6 +106,7 @@ type Page struct {
 	baseURL string
 	root    *dom.Node     // the tree the page rendered into
 	mdLinks []mdhtml.Link // links of a Markdown page, attached after layout
+	log     func(string)  // where a slow reader reports progress; may be nil
 	cols    int
 }
 
@@ -121,8 +122,15 @@ func IsURL(target string) bool {
 // A file is laid out from its own directory, so relative images and links
 // resolve; a URL is fetched with the session, which keeps the cookies.
 func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page, error) {
+	return LoadWith(ctx, s, target, cols, nil)
+}
+
+// LoadWith is Load with a place to report progress. Reading a scanned PDF takes
+// seconds per page; without a line on the way a terminal looks dead while it
+// works. log may be nil.
+func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, log func(string)) (*Page, error) {
 	target = WebAddress(target)
-	p := &Page{Target: target}
+	p := &Page{Target: target, log: log}
 	if IsURL(target) && isDOCXName(target) {
 		raw, final, err := s.GetRaw(ctx, target)
 		if err != nil {
@@ -164,7 +172,7 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		if err != nil {
 			return nil, err
 		}
-		page, title, err := pdfPage(raw)
+		page, title, err := pdfPage(ctx, raw, p.log)
 		if err != nil {
 			return nil, err
 		}
@@ -195,7 +203,7 @@ func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page
 		// The same for a document beside it: a PDF is read from its bytes, not
 		// laid out as text, and the name alone does not decide it.
 		if looksLikePDF(src) || isPDFName(path) {
-			page, title, err := pdfPage(src)
+			page, title, err := pdfPage(ctx, src, p.log)
 			if err != nil {
 				return nil, err
 			}

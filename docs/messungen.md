@@ -1475,3 +1475,18 @@ Engine richtig gebrochen.
 Die Textschicht ist bei Chrome entsprechend unauffaellig: ein Absatz, ein Satz,
 keine Wort-fuer-Wort-Zeilen.
 
+## OCR im Lesepfad gemessen (2026-11-25, suntoad-o80)
+
+Eine Karte als textfreies PDF (Bild auf einer Seite, keine Beschriftung,
+`st any2pdf -bare`), dann gelesen:
+
+    st -plain -cols 60 scan.pdf
+    st: the PDF has no text layer, reading its pages
+    st: page 1 of 1: 5 block(s) read
+    Hallo Welt Zweite Zeile . Dritte Zeile .
+    ...
+
+Eine Seite, 5 Bloecke, 1,8 s im Test (`TestScannedPDFIsReadWithoutAsking`), mit
+vorhandenen Modellen. Eine Seite mit eigener Textschicht geht nicht durch die
+Erkennung (`TestPageWithTextIsNotRead`, Statuszeilen: keine).
+

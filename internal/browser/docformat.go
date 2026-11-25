@@ -11,6 +11,7 @@ package browser
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strings"
 
@@ -57,15 +58,28 @@ func stripQuery(target string) string {
 }
 
 // pdfPage turns PDF bytes into the page the browser lays out. A scanned PDF has
-// no text layer, and saying so is the point: an empty page would look like a
-// broken reader. OCR is not wired in yet (suntoad-2g7.5).
-func pdfPage(raw []byte) (string, string, error) {
+// no text layer; its pages are read instead, so a person who opens a scan gets
+// the words and not a message about a missing text layer (suntoad-o80).
+func pdfPage(ctx context.Context, raw []byte, log func(string)) (string, string, error) {
 	page, err := pdfmd.HTML(raw)
 	if err != nil {
 		return "", "", err
 	}
+	if strings.TrimSpace(visibleText(page)) != "" {
+		return page, docTitle(page), nil
+	}
+	if !isScannedPDF(raw) {
+		return "", "", fmt.Errorf("PDF has no readable text")
+	}
+	if log != nil {
+		log("the PDF has no text layer, reading its pages")
+	}
+	page, err = pdfOCRPage(ctx, raw, log)
+	if err != nil {
+		return "", "", fmt.Errorf("PDF has no text layer and reading it failed: %w", err)
+	}
 	if strings.TrimSpace(visibleText(page)) == "" {
-		return "", "", fmt.Errorf("PDF has no text layer (scanned page), OCR is not built yet")
+		return "", "", fmt.Errorf("PDF has no text layer, and the pages held nothing to read")
 	}
 	return page, docTitle(page), nil
 }

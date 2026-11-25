@@ -65,9 +65,10 @@ func TestPDFFileIsReadAsAPage(t *testing.T) {
 	}
 }
 
-// TestScannedPDFSaysThereIsNoText: a scan has no text layer. Reporting that is
-// the point - an empty page would look like a broken reader, and OCR is not
-// wired in yet (suntoad-2g7.5).
+// TestScannedPDFSaysThereIsNoText: a page with nothing on it stays an error
+// even after the recognition - an empty page would look like a broken reader.
+// Since suntoad-o80 the pages of a scan are read first; what is left here is the
+// case where even that finds no word.
 func TestScannedPDFSaysThereIsNoText(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "leer.html")

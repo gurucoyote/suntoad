@@ -25,6 +25,12 @@ import (
 	"suntoad/profile"
 )
 
+// statusLine is where a slow reader may say what it is doing. One short line at
+// a time on stderr: a screenreader reads it, so it must not be a wall of text.
+func statusLine(msg string) {
+	fmt.Fprintln(os.Stderr, "st: "+msg)
+}
+
 func main() {
 	// The conversion commands come first: they take their own flags, so the
 	// browser's flags must not see them.
@@ -84,7 +90,7 @@ func main() {
 	if w == 0 {
 		w = 80
 	}
-	page, err := browser.Load(ctx, sess, target, w)
+	page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
@@ -468,7 +474,7 @@ func (a *app) follow(ctx context.Context) error {
 
 func (a *app) open(ctx context.Context, target string) error {
 	cols, _ := a.scr.Size()
-	page, err := browser.Load(ctx, a.sess, target, cols)
+	page, err := browser.LoadWith(ctx, a.sess, target, cols, statusLine)
 	if err != nil {
 		return err
 	}

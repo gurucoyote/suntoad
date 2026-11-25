@@ -186,3 +186,34 @@ Gemessen an `/root/ohkr/gohkr/testdata/pdf/karte-01.pdf` und
 pdftotext "Hallo Welt" und "Dritte Zeile", die Schrift steht
 eingebettet mit ToUnicode, und `st -plain` gibt den Text als Seite aus.
 
+## OCR im Lesepfad (2026-11-25, suntoad-o80)
+
+Ein gescanntes PDF ist fuer einen Leser kein Sonderfall mehr. `browser.Load`
+liest erst die Textschicht; ist keine da, werden die Seiten gerastert und
+erkannt, und die Woerter werden die Seite. Kein Handbefehl, kein zweiter
+Anzeigeweg: was herauskommt, ist HTML wie bei jedem anderen Leser.
+
+    st -plain bericht.pdf
+    st: the PDF has no text layer, reading its pages
+    st: page 1 of 3: 5 block(s) read
+    ...
+
+Entscheidungen dabei:
+
+- **Modelle werden geholt, nicht verlangt.** Fehlen sie, laedt `st` sie beim
+  ersten Lesen nach (31 MB, einmalig, Fortschritt auf stderr). Wer einen Scan
+  oeffnet, will lesen - nicht einen Hinweis auf einen Holbefehl.
+- **Statuszeilen auf stderr, eine je Seite.** 1,7 s je Seite sind lang genug,
+  dass ein stilles Terminal wie ein Absturz aussieht. Kein Watch-Ticker, nur
+  eine Zeile pro Seite (Martins Regel: nichts Dauerhaftes beobachten).
+- **Ein Block wird ein Absatz.** Die Zeilen eines Blocks werden mit einem
+  Leerzeichen verbunden: die Zeilen sind das Layout, der Absatz ist der Text,
+  und umbrechen tut der Browser.
+- **Nichts bleibt stillschweigend leer.** Findet auch die Erkennung nichts,
+  meldet der Leser "PDF has no text layer, and the pages held nothing to read".
+
+Grenze, die bleibt: hat ein PDF Text auf einer Seite und Scans auf anderen,
+wird es als Textdokument gelesen - die leeren Seiten bleiben leer. Die Erkennung
+greift nur, wenn das Dokument insgesamt keine Textschicht hat; das ist im Ticket
+als offener Punkt benannt, nicht als erledigt ausgegeben.
+
