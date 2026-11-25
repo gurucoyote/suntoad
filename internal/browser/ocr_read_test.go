@@ -1,11 +1,15 @@
 package browser
 
 import (
+	"bytes"
 	"context"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/go-pdfkit/pdfkit"
 
 	"suntoad/fetch"
 	ocrmodels "suntoad/internal/ocr/models"
@@ -36,6 +40,11 @@ func scannedPDF(t *testing.T) string {
 // (suntoad-o80). The models are 31 MB and not part of the repository, so the
 // test skips when they are not there - like the OCR engine's own tests.
 func TestScannedPDFIsReadWithoutAsking(t *testing.T) {
+	// The cache is off here on purpose: this test is about reading and about
+	// the warning, and a page that was read in an earlier run would answer from
+	// the cache instead.
+	NoOCRCache = true
+	defer func() { NoOCRCache = false }()
 	dir, err := ocrmodels.Dir()
 	if err != nil {
 		t.Skipf("no model folder: %v", err)
@@ -60,14 +69,158 @@ func TestScannedPDFIsReadWithoutAsking(t *testing.T) {
 	if len(said) == 0 {
 		t.Error("the reader said nothing while it worked")
 	}
+	// The warning names the cost before anything is read, so nobody sits in
+	// front of a terminal that seems dead for a minute (suntoad-ehc).
 	found := false
 	for _, s := range said {
-		if strings.Contains(s, "no text layer") {
+		if strings.Contains(s, "needs OCR, about") {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("no line about the missing text layer: %v", said)
+		t.Errorf("no warning with an estimate: %v", said)
+	}
+}
+
+// scannedPDFPages builds a scan of n pages: the same card on every page and no
+// text anywhere, which is what a scanner gives.
+func scannedPDFPages(t *testing.T, n int) string {
+	t.Helper()
+	f, err := os.Open("../../testdata/cards/card-01.png")
+	if err != nil {
+		t.Fatalf("card: %v", err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatalf("card: %v", err)
+	}
+	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
+	for i := 0; i < n; i++ {
+		page := doc.AddPage(pdfkit.PageSize{Width: 595, Height: 842})
+		page.DrawImage(img, pdfkit.Rect{X: 0, Y: 0, Width: 595, Height: 842})
+	}
+	out := filepath.Join(t.TempDir(), "scan.pdf")
+	var buf bytes.Buffer
+	if err := doc.Write(&buf); err != nil {
+		t.Fatalf("write the scan: %v", err)
+	}
+	if err := os.WriteFile(out, buf.Bytes(), 0o644); err != nil {
+		t.Fatalf("write the scan: %v", err)
+	}
+	return out
+}
+
+// TestOnlyTheFirstPagesAreRead: a long scan is not read while nobody looks at
+// it. The first pages come at once, the rest after the reader asks - and until
+// then the page says how much is left (suntoad-ehc).
+func TestOnlyTheFirstPagesAreRead(t *testing.T) {
+	requireModels(t)
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir())
+	NoOCRCache = false
+	path := scannedPDFPages(t, 4)
+	p, err := LoadWith(context.Background(), fetch.New(), path, 60, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if p.More == nil {
+		t.Fatal("nothing more to read although three pages are unread")
+	}
+	text := pageText(p)
+	if !strings.Contains(text, "not read yet") {
+		t.Errorf("the page does not say what is left:\n%s", text)
+	}
+	if !strings.Contains(text, "pages 3 to 4 of 4") {
+		t.Errorf("the note does not name the pages:\n%s", text)
+	}
+	// The second page was read as well: FirstPages is two.
+	if n := strings.Count(text, "Hallo Welt"); n != 2 {
+		t.Errorf("page 1 and 2 should both be there, found %d lines of that kind", n)
+	}
+	n, err := p.More(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("read more: %v", err)
+	}
+	if n != 2 {
+		t.Errorf("read %d page(s), want the two that were left", n)
+	}
+	if p.More != nil {
+		t.Error("More is still set although every page has been read")
+	}
+	// Reading more changes the HTML; the lines follow a layout, as they do in
+	// the browser after the key.
+	sess := fetch.New()
+	if err := p.Relayout(context.Background(), sess, 60); err != nil {
+		t.Fatalf("lay out again: %v", err)
+	}
+	if strings.Contains(pageText(p), "not read yet") {
+		t.Error("the note is still there although every page has been read")
+	}
+}
+
+// TestSecondReadComesFromTheCache: the same page read twice costs nothing the
+// second time - no OCR, no warning, no model load (suntoad-ehc).
+func TestSecondReadComesFromTheCache(t *testing.T) {
+	requireModels(t)
+	home := t.TempDir()
+	t.Setenv("SUNTOAD_STATE_HOME", home)
+	NoOCRCache = false
+	defer func() { NoOCRCache = false }()
+	path := scannedPDF(t)
+	first := 0
+	if _, err := LoadWith(context.Background(), fetch.New(), path, 60, func(string) { first++ }); err != nil {
+		t.Fatalf("first load: %v", err)
+	}
+	var said []string
+	p, err := LoadWith(context.Background(), fetch.New(), path, 60, func(msg string) { said = append(said, msg) })
+	if err != nil {
+		t.Fatalf("second load: %v", err)
+	}
+	if !strings.Contains(pageText(p), "Hallo Welt") {
+		t.Error("the cached text did not arrive")
+	}
+	for _, m := range said {
+		if strings.Contains(m, "needs OCR") {
+			t.Errorf("the second read warns about OCR again: %q", m)
+		}
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "from the cache") {
+		t.Errorf("the second read did not come from the cache: %v", said)
+	}
+}
+
+// TestNoCacheWhenSwitchedOff: the cache is a default, not a law. Switched off,
+// nothing is kept and the second read reads again.
+func TestNoCacheWhenSwitchedOff(t *testing.T) {
+	requireModels(t)
+	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir())
+	NoOCRCache = true
+	defer func() { NoOCRCache = false }()
+	path := scannedPDF(t)
+	if _, err := LoadWith(context.Background(), fetch.New(), path, 60, nil); err != nil {
+		t.Fatalf("first load: %v", err)
+	}
+	var said []string
+	if _, err := LoadWith(context.Background(), fetch.New(), path, 60, func(msg string) { said = append(said, msg) }); err != nil {
+		t.Fatalf("second load: %v", err)
+	}
+	for _, m := range said {
+		if strings.Contains(m, "from the cache") {
+			t.Errorf("something was cached although the cache is off: %q", m)
+		}
+	}
+}
+
+// requireModels skips a test when the OCR models are not in the profile: they
+// are 31 MB and not part of the repository.
+func requireModels(t *testing.T) {
+	t.Helper()
+	dir, err := ocrmodels.Dir()
+	if err != nil {
+		t.Skipf("no model folder: %v", err)
+	}
+	if err := ocrmodels.Check(dir); err != nil {
+		t.Skipf("models are missing: %v", err)
 	}
 }
 

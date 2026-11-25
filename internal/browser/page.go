@@ -101,6 +101,10 @@ type Page struct {
 	Target string    // what to load to get here again: a path or a URL
 	Nav    nav.Index // headings, list starts, links and fields by line
 	Built  bool      // made by the browser itself (the history), not fetched
+	// More reads the next pages of a scanned document and puts what has been
+	// read so far into the page's HTML. It is nil when nothing is left to read;
+	// the caller lays the page out again afterwards (suntoad-ehc).
+	More func(ctx context.Context, log func(string)) (int, error)
 
 	html    string
 	baseURL string
@@ -172,11 +176,12 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		if err != nil {
 			return nil, err
 		}
-		page, title, err := pdfPage(ctx, raw, p.log)
+		page, title, reader, err := pdfPage(ctx, raw, p.log)
 		if err != nil {
 			return nil, err
 		}
 		p.URL, p.baseURL, p.html, p.Title = final, final, page, title
+		p.More = moreOf(p, reader)
 	} else if IsURL(target) {
 		doc, err := s.Get(ctx, target)
 		if err != nil {
@@ -203,12 +208,13 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		// The same for a document beside it: a PDF is read from its bytes, not
 		// laid out as text, and the name alone does not decide it.
 		if looksLikePDF(src) || isPDFName(path) {
-			page, title, err := pdfPage(ctx, src, p.log)
+			page, title, reader, err := pdfPage(ctx, src, p.log)
 			if err != nil {
 				return nil, err
 			}
 			p.html = page
 			p.Title = title
+			p.More = moreOf(p, reader)
 		} else if looksLikeDOCX(src) || isDOCXName(path) {
 			page, title, err := docxPage(src)
 			if err != nil {
@@ -555,4 +561,23 @@ func (p *Page) collectStorage(s *fetch.Session, live *engine.LiveDocument) {
 		return
 	}
 	st.SetStorage(origin, values)
+}
+
+// moreOf ties a scan reader to a page: reading more replaces the page's HTML with
+// what has been read so far, and the reader disappears once nothing is left.
+func moreOf(p *Page, reader *scanReader) func(ctx context.Context, log func(string)) (int, error) {
+	if reader == nil {
+		return nil
+	}
+	return func(ctx context.Context, log func(string)) (int, error) {
+		n, err := reader.Read(ctx, NextPages, log)
+		if err != nil {
+			return n, err
+		}
+		p.html = reader.HTML()
+		if reader.Remaining() == 0 {
+			p.More = nil
+		}
+		return n, nil
+	}
 }

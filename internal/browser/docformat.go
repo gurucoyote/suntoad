@@ -60,28 +60,33 @@ func stripQuery(target string) string {
 // pdfPage turns PDF bytes into the page the browser lays out. A scanned PDF has
 // no text layer; its pages are read instead, so a person who opens a scan gets
 // the words and not a message about a missing text layer (suntoad-o80).
-func pdfPage(ctx context.Context, raw []byte, log func(string)) (string, string, error) {
+//
+// Only the first pages are read here. The rest comes from the reader it gives
+// back, which the caller keeps as Page.More: a 300-page scan is not read while
+// nobody looks at it (suntoad-ehc).
+func pdfPage(ctx context.Context, raw []byte, log func(string)) (string, string, *scanReader, error) {
 	page, err := pdfmd.HTML(raw)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	if strings.TrimSpace(visibleText(page)) != "" {
-		return page, docTitle(page), nil
+		return page, docTitle(page), nil, nil
 	}
 	if !isScannedPDF(raw) {
-		return "", "", fmt.Errorf("PDF has no readable text")
+		return "", "", nil, fmt.Errorf("PDF has no readable text")
 	}
-	if log != nil {
-		log("the PDF has no text layer, reading its pages")
-	}
-	page, err = pdfOCRPage(ctx, raw, log)
+	reader, err := newScanReader(raw)
 	if err != nil {
-		return "", "", fmt.Errorf("PDF has no text layer and reading it failed: %w", err)
+		return "", "", nil, fmt.Errorf("PDF has no text layer: %w", err)
 	}
+	if _, err := reader.Read(ctx, FirstPages, log); err != nil {
+		return "", "", nil, fmt.Errorf("PDF has no text layer and reading it failed: %w", err)
+	}
+	page = reader.HTML()
 	if strings.TrimSpace(visibleText(page)) == "" {
-		return "", "", fmt.Errorf("PDF has no text layer, and the pages held nothing to read")
+		return "", "", nil, fmt.Errorf("PDF has no text layer, and the pages held nothing to read")
 	}
-	return page, docTitle(page), nil
+	return page, docTitle(page), reader, nil
 }
 
 // looksLikeDOCX checks the ZIP container for the part every Word document has.

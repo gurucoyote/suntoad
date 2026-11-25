@@ -43,6 +43,7 @@ func main() {
 	profName := flag.String("profile", "default", "profile: keeps cookies, history and page storage")
 	ua := flag.String("ua", "", "User-Agent for every request (empty = the engine's default)")
 	fetchModels := flag.Bool("fetch-ocr-models", false, "download the OCR models into the profile and check them, then exit")
+	ocrCache := flag.Bool("ocr-cache", true, "keep the pages read of a scan, so a second visit costs nothing (-ocr-cache=false to switch off)")
 	flag.Parse()
 
 	// The model download is its own command: it can take minutes (31 MB), it
@@ -64,10 +65,14 @@ func main() {
 	}
 
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		os.Exit(2)
 	}
+	// Read pages of a scan are kept by default; switching that off is a
+	// decision the caller makes, not a default (suntoad-ehc).
+	browser.NoOCRCache = !*ocrCache
+
 	target := flag.Arg(0)
 
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
@@ -353,6 +358,44 @@ func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error
 		if !a.view.RepeatSearch(-1) {
 			a.msg = "kein frueherer Treffer"
 		}
+	case ev.Rune() == 'o':
+		// The picture on this line, read on request: a page can hide its words
+		// in an image (suntoad-rnj).
+		line := a.page.Lines[a.view.CursorRow]
+		if line.Image == "" {
+			a.msg = "hier ist kein Bild"
+			return false, nil
+		}
+		doc, err := browser.PictureText(ctx, a.sess, line.Image, statusLine)
+		if err != nil {
+			a.msg = err.Error()
+			return false, nil
+		}
+		w, _ := a.scr.Size()
+		page, err := browser.TextPage(ctx, a.sess, doc, line.Image, "Bildtext", w)
+		if err != nil {
+			a.msg = err.Error()
+			return false, nil
+		}
+		a.pushHist(entry{page: a.page, row: a.view.CursorRow})
+		a.fwd = nil
+		a.setPage(page)
+		a.msg = "Bild gelesen: B kommt zurück"
+	case ev.Rune() == 'r':
+		// A scan is read a few pages at a time; this is the key that asks for
+		// more (suntoad-ehc).
+		if a.page.More == nil {
+			a.msg = "nichts mehr zu lesen"
+			return false, nil
+		}
+		n, err := a.page.More(ctx, statusLine)
+		if err != nil {
+			a.msg = err.Error()
+			return false, nil
+		}
+		w, _ := a.scr.Size()
+		a.reflow(ctx, w)
+		a.msg = fmt.Sprintf("%d Seite(n) nachgelesen", n)
 	}
 	return false, nil
 }

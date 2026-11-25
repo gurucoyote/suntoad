@@ -171,6 +171,13 @@ seitenweise, gg und G, ? und / rückwärts und vorwärts suchen, n und N
 weiter. Am Dokumentrand sagt die Statuszeile, dass nichts mehr kommt, statt
 still stehenzubleiben.
 
+Zwei Tasten gehören zum Lesen von Gescanntem (suntoad-ehc, suntoad-rnj): `r`
+liest die nächsten Seiten eines gescannten PDFs nach — beim Öffnen werden nur
+zwei Seiten gelesen, damit ein 300-Seiten-Scan nicht sieben Minuten stumm
+bleibt —, und `o` liest das Bild, das auf der aktuellen Zeile steht, mit OCR und
+zeigt den Text als eigene Seite, `B` führt zurück. Beides auf Anfrage, nie im
+Voraus: OCR kostet ein bis zwei Sekunden je Seite.
+
 Die Sprunglogik liegt in `nav/`, einem eigenen Paket mit Standardbibliothek
 allein: der Aufrufer beschreibt seine Zeilen einmal (Überschrift mit Stufe,
 Listenanfang, Links, Feld), `nav.Build` macht daraus den Index, `nav.Seek`

@@ -1597,3 +1597,21 @@ Zwei Befunde aus dem Lauf: Arabisch und Hebraeisch kamen zuerst verkehrt heraus
 (logisch gesetzt, gespiegelt gelesen) - jetzt visuell gesetzt; und Leerzeichen
 zwischen japanischen Kana verschwinden bei pdftotext, die Zeichen selbst bleiben.
 
+## OCR im Lesepfad: Cache und Bildlesen (2026-11-25, suntoad-ehc, suntoad-rnj)
+
+Blatt `scan.pdf`, eine Seite, -plain, gleicher Profilordner:
+
+    Lauf 1: st: this PDF is a scan without a text layer: reading it needs OCR, about 2 seconds for 1 page(s)
+            st: page 1 of 1: 5 block(s) read, 0 page(s) to go
+    Lauf 2: st: page 1 of 1: 5 block(s) from the cache
+
+Kein zweiter Modellstart, keine Warnung beim zweiten Mal - der Cache-Treffer
+braucht die Modelle nicht. Cache-Datei:
+`ocr-cache/b31619dc3f6d03f3-p0001-300dpi.json` (Schluessel: 8 Byte des
+Dokument-Hash, Seite, dpi).
+
+Bildlesen (`PictureText`, testdata/cards/card-01.png): erster Lauf mit
+Modellstart 25 s im Test, zweiter Lauf aus dem Cache ohne Modellstart; eine
+Datei, die kein Bild ist, meldet sich in 0,00 s statt nach 17 s - die Decodierung
+laeuft jetzt vor dem Laden der Modelle.
+

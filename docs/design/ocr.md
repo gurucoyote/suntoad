@@ -308,3 +308,60 @@ Empfehlung: Nachladen als Standard, und fuer Maschinen ohne Netz ein Paket bauen
 das die Dateien aus `go-opentype/fonts` einbettet - dieselben Bytes, dieselbe
 Lizenz, nur eine Entscheidung ueber die Groesse.
 
+## Lesen, wenn es gebraucht wird - mit Vorwarnung und Cache (2026-11-25, suntoad-ehc)
+
+Drei Aenderungen an dem, was oben steht, nach Martins Entscheidung am 25.11.:
+
+**Seitenweise.** Beim Oeffnen werden `FirstPages` (2) Seiten gelesen, nicht das
+ganze Dokument; `Page.More` liest auf Taste `r` die naechsten `NextPages` (5)
+und legt die Seite neu aus. Bis dahin steht am Ende der Seite: "pages 3 to 12 of
+12 are not read yet: press r to read them". Ein 300-Seiten-Scan kostet beim
+Oeffnen also zwei Seiten, nicht sieben Minuten.
+
+Begruendung: OCR ist teuer (gemessen 1,7 s je Seite, 80 Seiten = 137 s). Nur das
+zu lesen, was angezeigt wird, ist die einzige Variante, die bei grossen Scans
+nicht in eine stumme Sitzung laeuft.
+
+**Vorwarnung.** Vor der ersten wirklich zu lesenden Seite eine Statuszeile:
+"this PDF is a scan without a text layer: reading it needs OCR, about 2 minutes
+for 71 page(s)". Die Schaetzung kommt aus der gemessenen Zeit je Seite
+(`secPerPage`), nicht aus einer Vermutung. Danach je Seite eine Zeile mit dem
+Stand. Kommt die Seite aus dem Cache, kommt keine Warnung - es gibt nichts zu
+warten.
+
+**Cache.** Jede gelesene Seite liegt als JSON im Profilordner (`ocr-cache/`),
+Schluessel: SHA-256 der Dokumentbytes + Seitenzahl + dpi. Ein anderes Dokument
+oder eine andere Aufloesung ist ein anderer Schluessel, ein veraendertes PDF
+also kein alter Text. Abschalten nur ausdruecklich: `st -ocr-cache=false`. Ein
+Cache-Treffer braucht die OCR-Modelle nicht einmal zu laden.
+
+Gemessen am Blatt `scan.pdf`: erster Lauf "5 block(s) read", zweiter Lauf
+"5 block(s) from the cache", ohne Warnung und ohne Modellstart.
+
+## Text in Bildern, auf Anfrage (2026-11-25, suntoad-rnj)
+
+Ein Bild kann die Woerter der Seite tragen - ein Foto eines Schildes, ein
+Diagramm, ein Screenshot. Ein Screenreader findet dort nichts, oder nur das
+alt-Attribut, das jemand geschrieben hat.
+
+Taste `o` liest das Bild der aktuellen Zeile: `browser.PictureText` holt die
+Bytes (URL ueber die Sitzung, Datei von der Platte), decodiert sie, erkennt die
+Bloecke und gibt HTML-Absaetze zurueck; `browser.TextPage` legt daraus eine
+eigene Seite, `B` fuehrt zurueck.
+
+Entscheidungen:
+
+- **Nicht automatisch.** Eine Seite mit zwanzig Bildern wuerde zwanzig Bilder
+  lesen, die niemand angefordert hat, fuer je ein bis zwei Sekunden. Die Taste
+  gehoert dem Leser.
+- **Erst decodieren, dann Modelle.** Wer eine Datei oeffnet, die kein Bild ist,
+  bekommt die Meldung sofort, nicht nach dem Laden von 31 MB Modellen.
+- **Gecacht wie eine Seite.** Schluessel sind die Bytes des Bildes selbst, also
+  dasselbe Bild beim zweiten Mal ohne Rechenzeit.
+- Grenze: nur Raster (PNG/JPEG/GIF). Ein Canvas ohne Rasterweg bleibt leer, wie
+  im Browser ohne Screenshot.
+
+Damit ist OCR an drei Stellen erreichbar: beim Lesen eines gescannten PDFs
+(automatisch, seitenweise), beim Nachlesen weiterer Seiten (`r`), und fuer ein
+einzelnes Bild (`o`).
+
