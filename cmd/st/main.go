@@ -185,6 +185,8 @@ type app struct {
 	// many lines around each hit it shows (default 3).
 	filter    *filterState
 	filterCtx int
+	// src is the source view (R) while it is in front.
+	src *srcView
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -378,6 +380,7 @@ func (a *app) setPage(p *browser.Page) {
 	a.bufferListPage = nil
 	a.dlg = nil
 	a.filter = nil
+	a.src = nil
 	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
 		a.bufs[a.cur].page = p
 		a.bufs[a.cur].mod = fileMod(p)
@@ -396,6 +399,19 @@ func (a *app) setPage(p *browser.Page) {
 }
 
 func (a *app) reflow(ctx context.Context, cols int) {
+	if a.srcActive() {
+		a.rebuildSource(cols)
+		return
+	}
+	if a.filterActive() {
+		// The filter view is already lines of text: nothing to wrap.
+		a.msg = fmt.Sprintf("%d Treffer, %d Zeilen Kontext", len(a.filter.rows), a.filter.ctx)
+		return
+	}
+	if a.dlg != nil && a.page == a.dlg.page {
+		// The dialog lists short names; a new width changes nothing in it.
+		return
+	}
 	if a.page.Built {
 		// A page the browser made itself has no source to lay out again:
 		// rebuild it from the profile, without touching the history stack.
@@ -931,7 +947,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"next", "onew", "open", "prev",
+	"next", "onew", "open", "prev", "raw",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }

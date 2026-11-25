@@ -126,6 +126,8 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Rune('-'), func() { a.changeFilterContext(-1) })
 
 	bind(keymap.Rune('v'), a.showHistory)
+	// R shows the file's own lines (source) and back again.
+	bind(keymap.Rune('R'), a.toggleSource)
 	// Ctrl-Z hands the terminal back and stops the process; fg brings it back.
 	bindErr(keymap.Key{Code: keymap.KeyRune, Rune: 'z', Mod: keymap.ModCtrl}, a.suspend)
 	bindErr(keymap.Rune('B'), func() error { return a.back(a.curCtx) })

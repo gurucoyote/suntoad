@@ -103,6 +103,9 @@ type Page struct {
 	Target string    // what to load to get here again: a path or a URL
 	Nav    nav.Index // headings, list starts, links and fields by line
 	Built  bool      // made by the browser itself (the history), not fetched
+	// Src is the source of a local text or Markdown file, line by line, for the
+	// editor; nil for everything else (a fetched page, a PDF, a DOCX).
+	Src *Source
 	// display is the view the page is shown in (read, md, html); the zero value
 	// is the read view.
 	display Display
@@ -217,6 +220,11 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 		src, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
+		}
+		// A text file keeps its lines, whatever the layout makes of them: the
+		// editor writes these lines back (suntoad-5ah.7).
+		if EditableName(path) {
+			p.Src = SplitSource(path, src)
 		}
 		dir := absPath(filepath.Dir(path))
 		p.URL = "file://" + filepath.Join(dir, filepath.Base(path))

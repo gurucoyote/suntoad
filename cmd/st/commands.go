@@ -129,6 +129,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		}
 		a.searchTerm(rest, 1, searchFuzzy)
 		return false, nil
+	case "raw", "quelle", "source":
+		a.toggleSource()
+		return false, nil
 	case "sl", "status", "meldungen":
 		a.showMessages()
 		return false, nil
@@ -457,7 +460,8 @@ func helpPage() *browser.Page {
 		":fv [wort]       Filteransicht: nur Trefferzeilen, 3 Zeilen Kontext",
 		":fvr [muster]    dasselbe mit regulaerem Ausdruck, :fvf fuzzy",
 		":fc <n>          Kontextzeilen der Filteransicht (auch + und - dort)",
-		":fzs [wort]      fuzzy im Dokument suchen (Taste \\ sucht Regex)",
+		":fzs [wort]      fuzzy im Dokument suchen (Backslash sucht Regex)",
+		":raw             Quelltext der Datei zeigen (auch R), :w schreibt ihn",
 		":reload           die Seite neu laden (auch: r)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

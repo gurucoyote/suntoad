@@ -89,6 +89,23 @@ Zähler kommen deshalb nur dort, wo die Ziffern frei sind: im Bearbeiten-Modus
 `SetCountDigits` ein (3dd, d2w), und der Wechsel zurück wieder aus. Nichts von
 der Lesetasten-Belegung geht dabei verloren.
 
+## Rohzeile und Anzeigezeile (gebaut in .7)
+
+`browser.Source` haelt die Zeilen einer Text- oder Markdown-Datei so, wie die
+Datei sie hat: `Lines` ohne Zeilenende, `Ends` mit dem Zeilenende jeder Zeile
+(`\n`, `\r\n` oder nichts am Dateiende). `Source.Bytes()` gibt genau die Bytes
+der Datei zurueck, ohne Normalisierung - auch bei gemischten Zeilenenden.
+`Source.View(cols)` legt sie fuer den Schirm aus und liefert zu jeder
+Anzeigezeile die Quellzeile; Umbrechen passiert nur dort. Tabs stehen auf dem
+Schirm als vier Leerzeichen, in der Quelle bleiben sie Tabs.
+
+Taste R (`:raw`) zeigt diese Ansicht, R oder B geht zurueck zur Leseansicht. Ein
+Resize legt die Ansicht neu aus und haelt die Quellzeile unter dem Cursor. Die
+Rohzeilen haengen an der Seite, also behaelt ein Pufferwechsel sie.
+
+Bearbeitbar sind nur Text- und Markdown-Dateien (`browser.EditableName`); PDF,
+DOCX und EPUB sagen "read only". `:w` schreibt erst der Editor (.8).
+
 ## Sucharten und Tasten (Entscheidung 2026-11-25, .6)
 
 Die Tasten sind belegt, deshalb ausdruecklich: `/` und `?` suchen woertlich
@@ -170,7 +187,7 @@ Editor und Schreiben
 
 | Funktion | Ort | st | Ticket |
 | --- | --- | --- | --- |
-| Rohzeilen als Dokument | viewer.Document | offen | .7 |
+| Rohzeilen als Dokument | viewer.Document | gebaut (browser.Source, Taste R) | .7 |
 | Edit-Modus i, Esc | run/run_edit.go | offen | .8 |
 | o/O/x/X, dd, diw/daw | run/keys.go | offen | .8 |
 | Undo u, Redo Ctrl-R | editor.go | offen | .8 |
