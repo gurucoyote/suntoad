@@ -18,7 +18,10 @@ cd "$(dirname "$0")/.."
 export GOTOOLCHAIN=auto
 GOOS=${GOOS:-windows}
 GOARCH=${GOARCH:-amd64}
-out=${1:-st.exe}
+# The binary does not belong into the repository (AGENTS.md, "Sicherheit"):
+# the default is beside it, not in it, and the path is printed.
+out=${1:-/tmp/win/st.exe}
+mkdir -p "$(dirname "$out")"
 GOOS=$GOOS GOARCH=$GOARCH go build -trimpath -ldflags "-s -w" -o "$out" ./cmd/st
 ls -l "$out"
 echo "built $out for $GOOS/$GOARCH"
