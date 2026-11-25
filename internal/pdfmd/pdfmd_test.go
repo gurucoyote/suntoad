@@ -414,3 +414,74 @@ func TestSingleColonLineStaysProse(t *testing.T) {
 		t.Errorf("einzelne Zeile mit Doppelpunkt wurde zur Tabelle:\n%q", got)
 	}
 }
+
+// TestToUnicodePairsWithoutSpaces: writers spell the pairs "<41> <00E4>" and
+// "<41><00E4>". The second form has no field boundary at all, and reading it
+// as nothing turned a whole book into control bytes (cnc.pdf, 484 pages,
+// 2026-11-25).
+func TestToUnicodePairsWithoutSpaces(t *testing.T) {
+	cmap := `<< /Length 150 >>
+stream
+/CIDInit /ProcSet findresource begin
+begincmap
+1 begincodespacerange
+<00><FF>
+endcodespacerange
+2 beginbfchar
+<41><00E4>
+<42><00F6>
+endbfchar
+endcmap
+endstream`
+	doc := pdf(
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Custom /Encoding /WinAnsiEncoding /ToUnicode 6 0 R >>",
+		"<< /Length 40 >>\nstream\nBT /F1 12 Tf 72 700 Td (AB) Tj ET\nendstream",
+		cmap,
+	)
+	got, err := Convert(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "äö") {
+		t.Errorf("the pairs without spaces were not read, got %q", got)
+	}
+}
+
+// TestObjectStreamHidesThePages: a modern writer packs catalog, page tree and
+// pages into one compressed object stream and leaves almost nothing in the
+// file itself. A reader that only follows "N 0 obj" answers "no pages found"
+// for a book with hundreds of them (cnc.pdf, 484 pages, 2026-11-25).
+func TestObjectStreamHidesThePages(t *testing.T) {
+	inner := []string{
+		"<< /Type /Catalog /Pages 4 0 R >>",
+		"<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 4 0 R /Resources << >> /Contents 2 0 R >>",
+	}
+	var head, body strings.Builder
+	for i, o := range inner {
+		head.WriteString(itoa(3+i) + " " + itoa(body.Len()) + " ")
+		body.WriteString(o + "\n")
+	}
+	first := head.Len()
+	var packed bytes.Buffer
+	zw := zlib.NewWriter(&packed)
+	zw.Write([]byte(head.String() + body.String()))
+	zw.Close()
+
+	objstm := "<< /Type /ObjStm /N " + itoa(len(inner)) + " /First " + itoa(first) +
+		" /Length " + itoa(packed.Len()) + " /Filter /FlateDecode >>\nstream\n" + packed.String() + "\nendstream"
+	doc := pdf(
+		objstm,
+		"<< /Length 38 >>\nstream\nBT 72 700 Td (Im Paket) Tj ET\nendstream",
+	)
+	got, err := Convert(doc)
+	if err != nil {
+		t.Fatalf("a document with its pages in an object stream: %v", err)
+	}
+	if !strings.Contains(got, "Im Paket") {
+		t.Errorf("the text inside the object stream is missing: %q", got)
+	}
+}

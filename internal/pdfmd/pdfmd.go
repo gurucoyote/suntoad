@@ -178,11 +178,15 @@ func expandObjectStreams(out map[string]*object) {
 		if raw := strings.TrimSpace(value(obj.dict, "N")); raw != "" {
 			n, _ = strconv.Atoi(strings.Fields(raw)[0])
 		}
-		if first <= 0 || first > len(obj.stream) {
+		// The stream is compressed in every real file: an object stream that
+		// was read raw gave no header, no objects and a document with "no
+		// pages found" (cnc.pdf, 484 pages, 2026-11-25).
+		data := decoded(obj)
+		if first <= 0 || first >= len(data) {
 			continue
 		}
 		// The header is "num offset num offset ...", one pair per object.
-		head := strings.Fields(string(obj.stream[:first]))
+		head := strings.Fields(string(data[:first]))
 		type entry struct {
 			key  string
 			from int
@@ -200,14 +204,14 @@ func expandObjectStreams(out map[string]*object) {
 			entries = entries[:n]
 		}
 		for i, e := range entries {
-			end := len(obj.stream)
+			end := len(data)
 			if i+1 < len(entries) {
 				end = entries[i+1].from
 			}
-			if e.from < 0 || e.from >= len(obj.stream) || end > len(obj.stream) || end < e.from {
+			if e.from < 0 || e.from >= len(data) || end > len(data) || end < e.from {
 				continue
 			}
-			body := strings.TrimSpace(string(obj.stream[e.from:end]))
+			body := strings.TrimSpace(string(data[e.from:end]))
 			if body == "" {
 				continue
 			}
@@ -692,6 +696,12 @@ func parseCMap(s string) map[uint32]rune {
 		}
 		return uint32(n), true
 	}
+	// Writers spell the pairs both ways: "<01> <0041>" and "<01><0041>". The
+	// second form has no field boundary at all and was read as nothing, which
+	// turned a whole book into control bytes (cnc.pdf, 2026-11-25).
+	s = strings.ReplaceAll(s, "><", "> <")
+	s = strings.ReplaceAll(s, ">[", "> [")
+	s = strings.ReplaceAll(s, "]<", "] <")
 	lines := strings.Split(s, "\n")
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
@@ -699,13 +709,13 @@ func parseCMap(s string) map[uint32]rune {
 		case strings.Contains(line, "beginbfchar"):
 			for i++; i < len(lines) && !strings.Contains(lines[i], "endbfchar"); i++ {
 				f := strings.Fields(strings.TrimSpace(lines[i]))
-				if len(f) < 2 {
-					continue
-				}
-				src, ok1 := readHex(f[0])
-				dst, ok2 := readHex(f[1])
-				if ok1 && ok2 {
-					out[src] = rune(dst)
+				// One line may carry several pairs; read all of them.
+				for k := 0; k+1 < len(f); k += 2 {
+					src, ok1 := readHex(f[k])
+					dst, ok2 := readHex(f[k+1])
+					if ok1 && ok2 {
+						out[src] = rune(dst)
+					}
 				}
 			}
 		case strings.Contains(line, "beginbfrange"):
