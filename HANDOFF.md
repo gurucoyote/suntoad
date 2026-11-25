@@ -574,7 +574,7 @@ Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 
 ## Stand 2026-11-25, 21:32: Puffer (suntoad-5ah.4)
 
-Fertig und belegt (Commit dd60680), Ticket `.4` zu:
+Fertig und belegt (Commit b7f161a), Ticket `.4` zu:
 
 - `cmd/st/buffers.go`: ein `buffer` hält Page, Name, Cursorzeile, Topzeile und
   die beiden Stapel (`hist`, `fwd`). Der Wechsel speichert den einen und lädt
