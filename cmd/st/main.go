@@ -181,6 +181,10 @@ type app struct {
 	// dlg is the page a dialog put in front (:open, :fzopen) with the target
 	// of every row.
 	dlg *dialog
+	// filter is the filter view (:fv) while it is in front; filterCtx is how
+	// many lines around each hit it shows (default 3).
+	filter    *filterState
+	filterCtx int
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -201,7 +205,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	if w, _ := scr.Size(); w > 0 {
 		cols = w
 	}
-	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op}
+	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
 	a.keys = a.buildKeymap()
 	a.disp = keymap.NewDispatcher(a.keys)
 	// One reader for the whole session: a key pressed while a page loads has to
@@ -373,6 +377,7 @@ func (a *app) setPage(p *browser.Page) {
 	// page other than the buffer list means Enter follows links again.
 	a.bufferListPage = nil
 	a.dlg = nil
+	a.filter = nil
 	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
 		a.bufs[a.cur].page = p
 		a.bufs[a.cur].mod = fileMod(p)
@@ -559,18 +564,73 @@ func (a *app) commandPrompt() {
 
 // searchPrompt asks for a term and searches the visible lines in dir's
 // direction. dir < 0 uses '?' and searches backwards.
-func (a *app) searchPrompt(dir int) {
-	kind, prefix := prompt.PromptSearchForward, "/"
-	if dir < 0 {
-		kind, prefix = prompt.PromptSearchBackward, "?"
+func (a *app) searchPrompt(dir int, mode searchMode) {
+	if a.filterActive() {
+		a.searchInFilter(dir, mode)
+		return
 	}
+	kind, prefix := promptKindFor(dir, mode)
 	term, ok := a.ask(kind, prefix, a.searchHist)
 	if !ok || term == "" {
 		return
 	}
 	a.searchHist = append(a.searchHist, term)
-	if !a.view.Search(term, dir) {
-		a.msg = "nicht gefunden: " + term
+	a.searchTerm(term, dir, mode)
+}
+
+// searchTerm runs one search on the page in front, in the kind asked for.
+func (a *app) searchTerm(term string, dir int, mode searchMode) {
+	switch mode {
+	case searchRegex:
+		found, err := a.view.SearchRegex(term, dir)
+		if err != nil {
+			a.msg = "Regex: " + err.Error()
+			return
+		}
+		if !found {
+			a.msg = "nicht gefunden: " + term
+		}
+	case searchFuzzy:
+		if !a.view.SearchFuzzy(term, dir) {
+			a.msg = "nicht gefunden: " + term
+		}
+	default:
+		if !a.view.Search(term, dir) {
+			a.msg = "nicht gefunden: " + term
+		}
+	}
+}
+
+// repeatSearch is n and N: the last search again, in the last kind. In the
+// filter view it moves through the rows on screen, because the rows already are
+// the hits of the source page.
+func (a *app) repeatSearch(dir int) {
+	if a.filterActive() {
+		a.moveFilterHit(dir)
+		return
+	}
+	if !a.view.RepeatSearch(dir) {
+		if a.view.LastSearch != "" {
+			a.msg = "nicht gefunden: " + a.view.LastSearch
+		}
+	}
+}
+
+// moveFilterHit steps to the next or previous row in the filter view.
+func (a *app) moveFilterHit(dir int) {
+	row := a.view.CursorRow + dir
+	for row >= 0 && row < len(a.filter.rows) {
+		if a.filter.rows[row] >= 0 {
+			a.view.CursorRow = row
+			a.view.EnsureBounds()
+			return
+		}
+		row += dir
+	}
+	if dir > 0 {
+		a.msg = "kein weiterer Treffer in der Ansicht - / sucht in der Quelldatei"
+	} else {
+		a.msg = "kein früherer Treffer in der Ansicht"
 	}
 }
 
@@ -721,6 +781,9 @@ func (a *app) nextLink(dir int) {
 
 // follow opens the link under the cursor.
 func (a *app) follow(ctx context.Context) error {
+	if a.filterActive() {
+		return a.filterEnter(ctx)
+	}
 	if a.dlg != nil && a.page == a.dlg.page {
 		return a.dialogEnter(ctx)
 	}
@@ -867,7 +930,8 @@ func (a *app) runPrompt() (string, bool) {
 // commandNames is what Tab offers after the colon. A new command belongs here
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
-	"bn", "bp", "buffers", "display", "fzopen", "help", "next", "onew", "open", "prev",
+	"bn", "bp", "buffers", "display", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
+	"next", "onew", "open", "prev",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }

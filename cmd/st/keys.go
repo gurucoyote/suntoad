@@ -114,18 +114,16 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	})
 
 	bind(keymap.Rune(':'), a.commandPrompt)
-	bind(keymap.Rune('/'), func() { a.searchPrompt(1) })
-	bind(keymap.Rune('?'), func() { a.searchPrompt(-1) })
-	bind(keymap.Rune('n'), func() {
-		if !a.view.RepeatSearch(1) {
-			a.msg = "kein weiterer Treffer"
-		}
-	})
-	bind(keymap.Rune('N'), func() {
-		if !a.view.RepeatSearch(-1) {
-			a.msg = "kein frueherer Treffer"
-		}
-	})
+	// / and ? search the word literally, \ and | as a regular expression.
+	bind(keymap.Rune('/'), func() { a.searchPrompt(1, searchLiteral) })
+	bind(keymap.Rune('?'), func() { a.searchPrompt(-1, searchLiteral) })
+	bind(keymap.Rune('\\'), func() { a.searchPrompt(1, searchRegex) })
+	bind(keymap.Rune('|'), func() { a.searchPrompt(-1, searchRegex) })
+	bind(keymap.Rune('n'), func() { a.repeatSearch(1) })
+	bind(keymap.Rune('N'), func() { a.repeatSearch(-1) })
+	// + and - widen or narrow the context of the filter view.
+	bind(keymap.Rune('+'), func() { a.changeFilterContext(1) })
+	bind(keymap.Rune('-'), func() { a.changeFilterContext(-1) })
 
 	bind(keymap.Rune('v'), a.showHistory)
 	// Ctrl-Z hands the terminal back and stops the process; fg brings it back.

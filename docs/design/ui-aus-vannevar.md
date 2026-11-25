@@ -89,6 +89,21 @@ Zähler kommen deshalb nur dort, wo die Ziffern frei sind: im Bearbeiten-Modus
 `SetCountDigits` ein (3dd, d2w), und der Wechsel zurück wieder aus. Nichts von
 der Lesetasten-Belegung geht dabei verloren.
 
+## Sucharten und Tasten (Entscheidung 2026-11-25, .6)
+
+Die Tasten sind belegt, deshalb ausdruecklich: `/` und `?` suchen woertlich
+wie bisher, Backslash und Pipe suchen als regulaerer Ausdruck vorwaerts und rueckwaerts,
+die Fuzzy-Suche haengt am Befehl `:fzs <wort>` (hart aufeinanderfolgende Buchstaben
+im Text, ohne Ruecksicht auf Gross/Klein). n und N wiederholen die letzte Suche in
+ihrer Art.
+
+Die Filteransicht `:fv [wort]` zeigt nur Trefferzeilen mit drei Zeilen Kontext
+(Martins Vorgabe 2026-11-25 23:02). Der Kontext laesst sich waehrend der Ansicht
+mit `+` und `-` aendern und mit `:fc <n>` setzen; er gilt fuer die naechste
+Ansicht. `:fvr` und `:fvf` filtern nach Regex bzw. fuzzy. Eine Suche IN der
+Filteransicht laeuft immer auf dem Quelldokument, nie auf dem Gefilterten -
+sonst faende sie nur, was schon zu sehen ist.
+
 ## Was aus .3 nicht kam: die shell-Kapselung
 
 vannevars `internal/ui/shell` (408 Zeilen) fuehrt den Ereignis-Loop und die
@@ -128,12 +143,12 @@ Suche
 
 | Funktion | Ort | st | Ticket |
 | --- | --- | --- | --- |
-| / wörtlich, n/N | shell, run/search_handlers.go | vorhanden | - |
-| Regex-Suche mit (?i) | viewer.SearchRegex | offen | .6 |
-| Fuzzy-Suche (fz/fZ) | viewer.SearchFuzzy | offen | .6 |
+| / wörtlich, n/N in der letzten Suchart | shell, run/search_handlers.go | vorhanden | - |
+| Regex-Suche mit (?i) | viewer.SearchRegex | gebaut (Tasten Backslash und Pipe) | .6 |
+| Fuzzy-Suche (fz/fZ) | viewer.SearchFuzzy | gebaut (:fzs) | .6 |
 | Eingabezeile mit Verlauf, Tab-Vervollständigung, Ctrl-W, Cursor | prompt, input, wordbreak | gebaut | .1 |
 | Suchverlauf im Prompt (Up/Down) | prompt, searchHistory | gebaut | .1 |
-| Filteransicht :fv, Suche im Quelldokument | run/filtered_view.go | offen | .6 |
+| Filteransicht :fv, Suche im Quelldokument | run/filtered_view.go | gebaut (3 Zeilen Kontext, +/-, :fc) | .6 |
 | :s Zeilennummer, :sl Statusmeldungen | run/run.go, status_view.go | gebaut | .3 |
 
 Dokumente

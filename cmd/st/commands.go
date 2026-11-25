@@ -105,6 +105,30 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			return false, nil
 		}
 		return false, a.openInNewBuffer(ctx, rest)
+	case "fv", "filter":
+		a.showFilter(rest, searchLiteral)
+		return false, nil
+	case "fvr":
+		a.showFilter(rest, searchRegex)
+		return false, nil
+	case "fvf":
+		a.showFilter(rest, searchFuzzy)
+		return false, nil
+	case "fc", "filterctx":
+		n, err := strconv.Atoi(rest)
+		if err != nil {
+			a.msg = "wie viele Zeilen? :fc <n>"
+			return false, nil
+		}
+		a.setFilterCtx(n)
+		return false, nil
+	case "fzs", "fuzzysearch":
+		if rest == "" {
+			a.searchPrompt(1, searchFuzzy)
+			return false, nil
+		}
+		a.searchTerm(rest, 1, searchFuzzy)
+		return false, nil
 	case "sl", "status", "meldungen":
 		a.showMessages()
 		return false, nil
@@ -430,6 +454,10 @@ func helpPage() *browser.Page {
 		":open <adresse>   oder einfach :<adresse> - eine Seite laden",
 		":open            ohne Adresse der Dateibaum; Enter oeffnet, Esc schliesst",
 		":fzopen <wort>   Dateien unter dem Verzeichnis fuzzy suchen und oeffnen",
+		":fv [wort]       Filteransicht: nur Trefferzeilen, 3 Zeilen Kontext",
+		":fvr [muster]    dasselbe mit regulaerem Ausdruck, :fvf fuzzy",
+		":fc <n>          Kontextzeilen der Filteransicht (auch + und - dort)",
+		":fzs [wort]      fuzzy im Dokument suchen (Taste \\ sucht Regex)",
 		":reload           die Seite neu laden (auch: r)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",
