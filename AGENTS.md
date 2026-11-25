@@ -163,6 +163,30 @@ A PDF is only "tagged" when a probe says so. The acceptance is in
 nothing, which is why `TestUntaggedHasNoStructure` exists and is checked by
 mutation.
 
+## Lauffähiges Binary im Wurzelverzeichnis
+
+Nach JEDEM Entwicklungsschritt, der den Code berührt, liegt im Wurzelverzeichnis
+ein lauffähiges, zum Quelltext passendes Binary. Kein `go run`, kein Pfad unter
+`/tmp`, kein Stand von gestern:
+
+    scripts/build.sh          # baut st, html2pdf, stocr in das Wurzelverzeichnis
+
+Die drei Dateien `st`, `html2pdf` und `stocr` stehen in `.gitignore`
+(verankert, siehe dort) - sie gehören niemandem ins Repository, aber ein
+Leser, der den Baum kopiert, soll das Programm starten können, ohne erst zu
+bauen. Ein Binary, das älter ist als der letzte Commit, ist ein Fehler, kein
+Schönheitsfehler: es zeigt Verhalten, das im Quelltext nicht mehr steht.
+
+Auf Anruf ("installier das global") geht dasselbe in den PATH:
+
+    scripts/install.sh            # nach /usr/local/bin
+    scripts/install.sh ~/bin      # oder in ein eigenes Verzeichnis
+
+Das Skript baut vorher neu, streift die Pfade ab (-trimpath) und sagt es, wenn
+das Zielverzeichnis nicht im PATH steht. Nicht von Hand nach `/root/bin`
+kopieren und dann glauben, `st` sei global: `/root/bin` steht in keiner
+PATH-Zeile, und die Shell antwortet `st: not found`.
+
 ## Tickets
 
 Tickets are kept with bd in `.beads/`, prefix `suntoad`, config has
@@ -198,7 +222,10 @@ deren Lizenz automatisch dabei.
 
 No secrets, tokens or personal data in the repository. Copied logs are
 cleaned before they are stored. Large binaries (PDFs, builds, models) stay
-out; the tests build their own PDFs into a temporary directory.
+out; the tests build their own PDFs into a temporary directory. Exception, and
+the only one: the three build binaries in the root (`st`, `html2pdf`,
+`stocr`) are expected to be there and are gitignored - "Lauffähiges Binary im
+Wurzelverzeichnis" above says why.
 
 ## Session completion
 
@@ -210,4 +237,5 @@ clone. A session ends when:
    is staged and committed, so a reader without the SQLite file sees the tickets.
 3. `HANDOFF.md` states the real state: what is done and verified, what is
    decided but not built, and the next step.
-4. The working tree is clean or the remaining files are named in the handoff.
+4. `scripts/build.sh` ran, so the binary in the root matches the tree.
+5. The working tree is clean or the remaining files are named in the handoff.

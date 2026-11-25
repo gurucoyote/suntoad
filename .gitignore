@@ -3,5 +3,6 @@
 # sources out of git (suntoad-gc6).
 /html2pdf
 /st
+/stocr
 *.pdf
 *.log
