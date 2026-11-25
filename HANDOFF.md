@@ -424,3 +424,20 @@ Engine-Bericht fehlt weiterhin).
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (29 Pakete), staticcheck
 leer.
+
+## Stand 2026-11-25, 20:05: RTF-Parser aus akmesh übernommen (suntoad-ahy zu)
+
+parse.go ist neu aus akmesh/internal/rtfmd kopiert (akmesh 6cee189,
+acmesh-crc9), der HTML-Schreiber blieb unverändert. Damit sind die vier Fehler
+weg: leere dritte Zelle (jetzt schließt nur \cell), Tabelle am Dokumentende
+(jetzt an ihrer Stelle), \ucN-Ersatzzeichen im Textlauf, verlorener Zelltext
+bei Absatzende in einer Zelle. Die Liste trägt ihr Merkmal jetzt bis zum
+Absatz.
+
+Belegt an /root/.hermes/cache/scratch/tab.rtf mit st any2html, vorher und
+nachher im Commit-Text; neuer Test TestTableStaysWhereItIs mit Rotbeweis gegen
+den alten Parser. Neun bestehende Tests bleiben grün, go fix sauber,
+staticcheck leer nach Entfernen des ungenutzten Felds cellStart (steht in
+akmesh genauso ungenutzt - ein Kandidat für den Rückfluss dorthin).
+
+Prüfkette: build, vet, test ./... grün (29 Pakete), gofmt leer.
