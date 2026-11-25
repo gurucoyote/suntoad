@@ -517,7 +517,7 @@ func (a *app) nextLink(dir int) {
 		return
 	}
 	for step := 1; step <= n; step++ {
-		row := (a.view.CursorRow + dir*step%n + n) % n
+		var row int
 		if dir > 0 {
 			row = (a.view.CursorRow + step) % n
 		} else {

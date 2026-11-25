@@ -46,7 +46,7 @@ func (p *Page) PressField(ctx context.Context, s *fetch.Session, f *Field, value
 		// The page's own handler decides what Enter means; this is the key it
 		// listens for.
 		if _, _, _, err := live.KeyDown(ctx, node, "Enter"); err != nil {
-			return fmt.Errorf("Enter in %q: %w", f.Label, err)
+			return fmt.Errorf("enter in %q: %w", f.Label, err)
 		}
 		return nil
 	})

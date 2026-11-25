@@ -112,10 +112,6 @@ func unescape(s string) string {
 	return r.Replace(s)
 }
 
-func (n *node) escape(s string) {
-	_ = s
-}
-
 // scan splits an XML part into nodes without interpreting it.
 func scan(src []byte) ([]*node, error) {
 	var (
@@ -232,22 +228,6 @@ func tagName(raw string) string {
 	return s[:end]
 }
 
-func emit(nodes []*node, w *bytes.Buffer) {
-	for _, n := range nodes {
-		switch n.kind {
-		case kElement:
-			w.WriteString(n.raw)
-			if n.selfClose {
-				continue
-			}
-			emit(n.children, w)
-			w.WriteString("</" + n.name + ">")
-		default:
-			w.WriteString(n.raw)
-		}
-	}
-}
-
 func walk(n *node, f func(*node) bool) bool {
 	if !f(n) {
 		return false
@@ -258,41 +238,4 @@ func walk(n *node, f func(*node) bool) bool {
 		}
 	}
 	return true
-}
-
-// ancestor returns the closest ancestor with that element name.
-func ancestor(n *node, name string) *node {
-	for p := n.parent; p != nil; p = p.parent {
-		if p.isElement(name) {
-			return p
-		}
-	}
-	return nil
-}
-
-func deepCopy(n *node) *node {
-	if n == nil {
-		return nil
-	}
-	c := &node{kind: n.kind, raw: n.raw, name: n.name, selfClose: n.selfClose}
-	for _, ch := range n.children {
-		cc := deepCopy(ch)
-		cc.parent = c
-		c.children = append(c.children, cc)
-	}
-	return c
-}
-
-// findAll collects text nodes whose content contains the given string.
-func findAll(nodes []*node, s string) []*node {
-	var out []*node
-	for _, n := range nodes {
-		walk(n, func(x *node) bool {
-			if x.kind == kText && strings.Contains(unescape(x.raw), s) {
-				out = append(out, x)
-			}
-			return true
-		})
-	}
-	return out
 }

@@ -25,7 +25,6 @@ func normalizeHeadingLevels(src string) string {
 	// nests in another one, but the stack keeps the closing tag honest.
 	type openHead struct {
 		level int
-		n     byte
 	}
 	var stack []openHead
 	// depth is the normalized level of the heading before: orig levels that

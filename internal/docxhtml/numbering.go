@@ -7,25 +7,11 @@ package docxhtml
 // numbers.
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
 	"strconv"
 	"strings"
 )
-
-var lvlOrder = []string{
-	"w:start", "w:numFmt", "w:lvlRestart", "w:pStyle", "w:isLgl", "w:suff",
-	"w:lvlText", "w:lvlPicBulletId", "w:legacy", "w:lvlJc", "w:pPr", "w:rPr",
-}
-
-var numOrder = []string{"w:abstractNumId", "w:lvlOverride"}
-
-var absOrder = []string{
-	"w:nsid", "w:multiLevelType", "w:tmpl", "w:name", "w:styleLink",
-	"w:numStyleLink", "w:lvl",
-}
 
 type listLevel struct {
 	Ilvl  int    `json:"level"`
@@ -332,137 +318,6 @@ func (d *doc) labels() map[int]string {
 		out[p.Index] = formatNumber(an, ilvl, counts)
 	}
 	return out
-}
-
-// bulletChar renders the private-use characters Word stores for bullets, which
-// come from the Symbol or Wingdings font and look like garbage outside Word.
-func bulletChar(s string) string {
-	switch s {
-	case "\uf0b7", "\u2022":
-		return "\u2022"
-	case "\uf0a7", "\u25aa":
-		return "\u25aa"
-	case "\uf06e":
-		return "\u25a0"
-	case "\uf0d8", "\u25ca":
-		return "\u25ca"
-	case "\uf0fc":
-		return "\u2713"
-	case "":
-		return "(none)"
-	}
-	if r := []rune(s); len(r) == 1 && r[0] >= 0xF000 && r[0] <= 0xF0FF {
-		return fmt.Sprintf("(Symbol 0x%02X)", r[0]-0xF000)
-	}
-	return s
-}
-
-func trunc(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
-}
-
-// showList prints the numbering of one paragraph, with the label it renders to.
-func (d *doc) showList(a address, p *para, asJSON bool) error {
-	numID, ilvl, ok := paraNumbering(p)
-	if !ok {
-		if asJSON {
-			fmt.Printf("{\"address\": %q, \"numbering\": false}\n", a.String())
-			return nil
-		}
-		fmt.Printf("%s\thas no numbering\n", a)
-		return nil
-	}
-	nd := d.numByID(numID)
-	an := absNumbering{}
-	if nd != nil {
-		if x := d.abstractByID(nd.AbsID); x != nil {
-			an = *x
-		}
-	}
-	var lv *listLevel
-	for i := range an.Levels {
-		if an.Levels[i].Ilvl == ilvl {
-			lv = &an.Levels[i]
-		}
-	}
-	label := d.labels()[p.Index]
-	if asJSON {
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		return enc.Encode(map[string]any{
-			"address": a.String(), "numbering": true, "numId": numID,
-			"abstractId": an.ID, "level": ilvl, "levelDef": lv, "label": label,
-		})
-	}
-	name := an.Name
-	if name == "" {
-		name = "unnamed"
-	}
-	fmt.Printf("%s\tnumId %d, abstract %d (%s), level %d\n", a, numID, an.ID, name, ilvl)
-	if lv != nil {
-		if lv.Fmt == "bullet" {
-			fmt.Printf("format\tbullet %s\n", bulletChar(lv.Text))
-			fmt.Printf("renders\t%s\n", bulletChar(lv.Text))
-		} else {
-			fmt.Printf("format\t%s %s\n", lv.Fmt, lv.Text)
-			fmt.Printf("renders\t%s\n", label)
-		}
-		if lv.Left != 0 || lv.Hang != 0 {
-			fmt.Printf("indent\tleft %d twips, hanging %d twips\n", lv.Left, lv.Hang)
-		}
-	}
-	return nil
-}
-
-// setNumbering writes numPr into a paragraph, in schema order.
-func setNumbering(p *para, numID, ilvl int) {
-	pPr := p.Node.child("w:pPr")
-	if pPr == nil {
-		pPr = &node{kind: kElement, raw: "<w:pPr>", name: "w:pPr", parent: p.Node}
-		p.Node.children = append([]*node{pPr}, p.Node.children...)
-	}
-	np := pPr.child("w:numPr")
-	if np == nil {
-		np = putOrdered(pPr, "w:numPr", "<w:numPr>", pPrOrder)
-	}
-	putOrdered(np, "w:ilvl", `<w:ilvl w:val="`+strconv.Itoa(ilvl)+`"/>`, numPrOrder)
-	putOrdered(np, "w:numId", `<w:numId w:val="`+strconv.Itoa(numID)+`"/>`, numPrOrder)
-}
-
-var numPrOrder = []string{"w:ilvl", "w:numId", "w:numberingChange", "w:ins"}
-
-func removeNumbering(p *para) {
-	pPr := p.Node.child("w:pPr")
-	if pPr == nil {
-		return
-	}
-	dropChild(pPr, "w:numPr")
-}
-
-// addNumInstance adds a w:num that points at the same abstract definition but
-// starts fresh - the way Word restarts a list without touching the definition.
-func (d *doc) addNumInstance(absID, ilvl, start int) int {
-	root := d.numberingRoot()
-	maxID := 0
-	for _, nd := range d.numDefs() {
-		if nd.ID > maxID {
-			maxID = nd.ID
-		}
-	}
-	id := maxID + 1
-	n := &node{kind: kElement, raw: `<w:num w:numId="` + strconv.Itoa(id) + `">`, name: "w:num", parent: root}
-	putOrdered(n, "w:abstractNumId", `<w:abstractNumId w:val="`+strconv.Itoa(absID)+`"/>`, numOrder)
-	ov := &node{kind: kElement, raw: `<w:lvlOverride w:ilvl="` + strconv.Itoa(ilvl) + `">`, name: "w:lvlOverride", parent: n}
-	so := &node{kind: kElement, raw: `<w:startOverride w:val="` + strconv.Itoa(start) + `"/>`, name: "w:startOverride", selfClose: true, parent: ov}
-	ov.children = append(ov.children, so)
-	n.children = append(n.children, ov)
-	openUp(root)
-	root.children = append(root.children, n)
-	return id
 }
 
 // newNumbering creates an abstract definition plus a matching instance.

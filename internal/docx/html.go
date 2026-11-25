@@ -57,11 +57,8 @@ func (d *Doc) HTML(source []byte, baseURL string) error {
 type htmlWriter struct {
 	doc  *Doc
 	base string
-	// listDepth tracks how deep the current list is nested; numID is the
-	// numbering instance of every list on that level, so a new list starts at
-	// one again instead of continuing the last one.
+	// listDepth tracks how deep the current list is nested.
 	listDepth int
-	numIDs    []int
 	// space says a space is owed before the next word, start says nothing has
 	// been written in this paragraph yet. Together they keep the source's
 	// newlines and indentation out of the document without gluing two words.

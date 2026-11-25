@@ -67,7 +67,6 @@ func normalizeLangTags(src string) string {
 		end := strings.IndexByte(src[k:], quote)
 		if end < 0 {
 			b.WriteString(src[k:])
-			i = len(src)
 			break
 		}
 		value := src[k : k+end]

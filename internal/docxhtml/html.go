@@ -271,21 +271,3 @@ func htmlTextWithBreaks(s string) string {
 func htmlEsc(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
 }
-
-const htmlUsage = `usage: notker html FILE [--out FILE.html]
-
-Prints the document as one HTML page, or writes it with --out.
-
-What the document knows about itself is used: a heading becomes h1 to h6, a run
-keeps bold, italic, underline and its monospace font (as code), a list paragraph
-becomes a list item in a bulleted or numbered list depending on the label Word
-renders, a table becomes a table with its first row as the head row, and a
-picture stands as an image with the description "Bild".
-
-Limits, plainly: pictures are not written as data, so the page names them without
-bytes; a hyperlink keeps its text but not its target (the target lives in the
-package's relationships); colours, sizes and text boxes are not part of the page.
-HTML is for structure and for reading, not for reproducing the layout.
-`
-
-// runHTML is the command line of "notker html".

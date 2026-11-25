@@ -2,7 +2,6 @@ package pdfdoc
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/go-opentype/opentype"
 
@@ -97,7 +96,3 @@ func drawChrome(c *sheet, f *opentype.Font, title string, page, of int, draw Chr
 		c.c.Glyphs(run)
 	}
 }
-
-// ruleWidth is how wide the page is, for the right-aligned footer; kept next to
-// the drawing so both use the same number.
-func headerText(title string) string { return strings.TrimSpace(title) }

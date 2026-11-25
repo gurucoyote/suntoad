@@ -501,11 +501,11 @@ func loadImage(client *http.Client, userAgent, raw string) ([]byte, error) {
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("Bild %s: %s", raw, resp.Status)
+			return nil, fmt.Errorf("image %s: %s", raw, resp.Status)
 		}
 		return io.ReadAll(io.LimitReader(resp.Body, 20<<20))
 	default:
-		return nil, fmt.Errorf("Bild %s: unbekanntes Schema %q", raw, u.Scheme)
+		return nil, fmt.Errorf("image %s: unknown scheme %q", raw, u.Scheme)
 	}
 }
 

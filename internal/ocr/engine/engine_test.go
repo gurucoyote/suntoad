@@ -116,7 +116,6 @@ func TestOwnPostProcessMatchesIngot(t *testing.T) {
 }
 
 func iou(a, b [4]cv.Pt) float64 {
-	inter := polyArea(a) + polyArea(b)
 	// Cheap approximation: compare bounding boxes, then require the corners
 	// to be within a fifth of the smaller box diagonal.
 	ax0, ay0, ax1, ay1 := bbox(a)
@@ -126,7 +125,7 @@ func iou(a, b [4]cv.Pt) float64 {
 	if iw <= 0 || ih <= 0 {
 		return 0
 	}
-	inter = iw * ih
+	inter := iw * ih
 	union := polyArea(a) + polyArea(b) - inter
 	if union <= 0 {
 		return 0
