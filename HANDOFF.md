@@ -294,3 +294,33 @@ Bildzweig des RTF-Lesers (Stufe 6 in docs/design/rtf2html.md), `suntoad-dkj`
 (Glyphen), `suntoad-2l0` (Sprachschaetzung) und die Epics suntoad-ihr und
 suntoad-6ao.
 
+
+## Stand 2026-11-25, 17:30: Go-Modernisierung, toter Code, Binary im Wurzelverzeichnis
+
+Fertig und belegt (Commits 2c6da35, 154f092, 1d0f453):
+
+- `go fix` in zwei Durchläufen bis zum Leerlauf: strings.Cut, slices.Backward,
+  `for range n`, maps.Copy, SplitSeq, eingebaute min/max, any, errors.AsType.
+  Eine Stelle von Hand: `storedCookie.Expires` nutzt `omitzero` statt des von
+  go fix gestrichenen omitempty, damit das Cookie-Dateiformat gleich bleibt
+  (TestJarRoundTrip deckt den Sitzungscookie ab).
+- staticcheck ist leer. Es fand 818 Zeilen toten Portcode aus notker in
+  `internal/docxhtml` (Bearbeitungsbefehle, Adressparser, JSON-Ausgabe) - das
+  Paket ist von 2366 auf 1208 Zeilen geschrumpft, `style.go`, `errors.go` und
+  `helpers.go` sind weg. Dazu drei Fehlertexte klein und englisch (ST1005),
+  zwei ungenutzte Zuweisungen (SA4006).
+- `scripts/build.sh` legt `st`, `html2pdf` und `stocr` ins Wurzelverzeichnis
+  (gitignoriert, AGENTS.md-Abschnitt "Lauffähiges Binary im
+  Wurzelverzeichnis"). `scripts/install.sh` baut und installiert in den PATH,
+  warnt wenn das Ziel nicht im PATH steht; belegt an einem Testverzeichnis.
+- govulncheck: keine erreichte Schwachstelle.
+
+Prüfkette am Ende: gofmt -l leer, build, vet, test ./... grün (25 Pakete ok),
+staticcheck leer, govulncheck leer.
+
+Entschieden, nicht gebaut: Ticket `suntoad-re5` nennt die Einstiegspunkte ohne
+eigene Tests (cmd/st/commands.go und docxhtml.HTML zuerst).
+
+Nächster Schritt: unverändert die Kandidaten von 14:20 (RTF-Bildzweig,
+suntoad-dkj, suntoad-2l0, Epics ihr/6ao) - der Aufräumschritt hat daran
+nichts verschoben.
