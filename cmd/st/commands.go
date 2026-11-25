@@ -334,6 +334,24 @@ func (a *app) suggestName() string {
 			base = base[i+3:]
 		}
 	}
+	return safeFileName(base)
+}
+
+// safeFileName makes the page's own words usable as a file name. A title like
+// "TCP/IP" otherwise writes into a directory called TCP and leaves the file
+// named "IP.pdf" somewhere else - the reader sees a saved page and finds it
+// nowhere. Only the characters a file system refuses are replaced; the rest of
+// the title stays as the page wrote it.
+func safeFileName(base string) string {
+	base = strings.NewReplacer(
+		"/", "-", `\`, "-", ":", "-",
+		`<`, "-", `>`, "-", `"`, "-", `|`, "-", "?", "-", "*", "-",
+	).Replace(base)
+	base = strings.Trim(base, " .")
+	// A name of nothing but separators still has to be a name.
+	if base == "" || base == strings.Repeat("-", len(base)) {
+		return "seite"
+	}
 	return base
 }
 

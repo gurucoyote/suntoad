@@ -1,6 +1,13 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"suntoad/internal/browser"
+)
 
 // TestSplitCommand is the shape of a colon line: the command word, then the
 // rest untouched - an address must survive intact.
@@ -64,6 +71,77 @@ func TestSaveName(t *testing.T) {
 	}
 	if got != dir+"/seite.htm" {
 		t.Errorf("got %q, want %q", got, dir+"/seite.htm")
+	}
+}
+
+// TestSaveNameExpandsTheHomeShortcut: "~/x.pdf" lands in the home directory,
+// not in a directory literally named "~" next to where the browser started.
+func TestSaveNameExpandsTheHomeShortcut(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	got, err := saveName("~/unter/seite", "Titel", ".pdf")
+	if err != nil {
+		t.Fatalf("saveName: %v", err)
+	}
+	if want := filepath.Join(home, "unter", "seite.pdf"); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	// The directory has to exist, or the write fails with a message that
+	// points at the file and not at the missing directory.
+	if fi, err := os.Stat(filepath.Join(home, "unter")); err != nil || !fi.IsDir() {
+		t.Errorf("the target directory was not created: %v", err)
+	}
+}
+
+// TestSaveNameKeepsAnExtensionInAnyCase: "Seite.PDF" is already named; adding
+// ".pdf" would leave Seite.PDF.pdf, which no reader expects.
+func TestSaveNameKeepsAnExtensionInAnyCase(t *testing.T) {
+	dir := t.TempDir()
+	got, err := saveName(dir+"/Seite.PDF", "Titel", ".pdf")
+	if err != nil {
+		t.Fatalf("saveName: %v", err)
+	}
+	if want := dir + "/Seite.PDF"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestSaveNameCreatesTheDirectoriesOnTheWay: a path with a directory that does
+// not exist yet is made, not refused.
+func TestSaveNameCreatesTheDirectoriesOnTheWay(t *testing.T) {
+	dir := t.TempDir()
+	got, err := saveName(dir+"/a/b/c/seite", "Titel", ".html")
+	if err != nil {
+		t.Fatalf("saveName: %v", err)
+	}
+	if want := dir + "/a/b/c/seite.html"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if fi, err := os.Stat(dir + "/a/b/c"); err != nil || !fi.IsDir() {
+		t.Errorf("the nested directory was not created: %v", err)
+	}
+}
+
+// TestSuggestNameIsUsableAsAFileName: the page's own words become a name in
+// one directory. A title with a separator ("TCP/IP" is a common one) used to
+// write into a subdirectory and leave the file elsewhere.
+func TestSuggestNameIsUsableAsAFileName(t *testing.T) {
+	cases := []struct{ title, url, want string }{
+		{"TCP/IP", "https://example.com/", "TCP-IP"},
+		{"Kapitel: eins", "https://example.com/", "Kapitel- eins"},
+		{"", "https://example.com/pfad", "example.com-pfad"},
+		{"", "", "seite"},
+		{"..", "", "seite"},
+	}
+	for _, c := range cases {
+		a := &app{page: &browser.Page{Title: c.title, URL: c.url}}
+		got := a.suggestName()
+		if got != c.want {
+			t.Errorf("suggestName(title %q, url %q) = %q, want %q", c.title, c.url, got, c.want)
+		}
+		if strings.ContainsAny(got, `/\`) {
+			t.Errorf("suggestName(%q) still carries a path separator: %q", c.title, got)
+		}
 	}
 }
 
