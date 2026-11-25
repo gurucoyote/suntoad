@@ -182,3 +182,37 @@ func TestStarDestinationStaysOffThePage(t *testing.T) {
 		t.Errorf("the heading is missing or carries a span:\n%s", got)
 	}
 }
+
+// TestTableStaysWhereItIs: a table belongs between the paragraphs around it,
+// and a row has as many cells as \cellx columns - no empty cell from \row
+// closing a cell that \cell already closed. Both went wrong in the copy from
+// akmesh before acmesh-crc9 (suntoad-ahy).
+func TestTableStaysWhereItIs(t *testing.T) {
+	src := `{\rtf1\ansi\deff0
+Vor der Tabelle.\par
+\trowd\trhdr\cellx2000\cellx4000
+\intbl Kopf A\cell Kopf B\cell\row
+\trowd\cellx2000\cellx4000
+\intbl Zelle 1\cell Zelle 2\cell\row
+\pard Nach der Tabelle.\par
+}`
+	got, err := HTML([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := strings.Index(got, "<table>")
+	before := strings.Index(got, "Vor der Tabelle.")
+	after := strings.Index(got, "Nach der Tabelle.")
+	if table < before || table > after || before < 0 || after < 0 {
+		t.Fatalf("table not between the paragraphs: %q", got)
+	}
+	if n := strings.Count(got, "<th>"); n != 2 {
+		t.Errorf("header has %d cells, want 2: %q", n, got)
+	}
+	if n := strings.Count(got, "<td>"); n != 2 {
+		t.Errorf("body row has %d cells, want 2: %q", n, got)
+	}
+	if strings.Contains(got, "<th></th>") || strings.Contains(got, "<td></td>") {
+		t.Errorf("empty cell in the table: %q", got)
+	}
+}

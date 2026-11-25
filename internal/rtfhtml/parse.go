@@ -7,14 +7,16 @@ package rtfhtml
 // docxhtml). Without one, the browser would show the markup itself.
 //
 // The reader has two stages, so each can be tested on its own: parse turns the
-// markup into blocks, html turns the blocks into HTML. A later Markdown target
-// would be a third writer over the same blocks, not a second parser
-// (docs/design/rtf2html.md).
+// markup into blocks, html turns the blocks into HTML.
 //
-// The tokenizer is taken from akmesh/internal/rtfmd, unchanged in what it does:
-// groups, control words with a parameter, \'hh in cp1252, \uN with a \ucN
-// fallback. The plan is that the improvements made here flow back there
-// (acmesh-crc9); the parser belongs to akmesh, the HTML writer to suntoad.
+// parse.go is a copy of akmesh/internal/rtfmd/parse.go at acmesh-crc9 (akmesh
+// 6cee189, 2026-11-25), taken over unchanged in what it does: the parser and
+// the block model belong to akmesh, the HTML writer to suntoad
+// (docs/design/rtf2html.md). The four fixes made there travel with the copy -
+// the cell that was closed twice, the table that waited for the end of the
+// document, the \ucN fallback inside a text run and the paragraph mark in a
+// cell. Changes to the tokenizer or the block structure go to akmesh first,
+// then into this copy.
 
 import (
 	"fmt"
@@ -22,6 +24,15 @@ import (
 	"strconv"
 	"strings"
 )
+
+// token is one piece of the markup.
+type token struct {
+	kind  int // tokText, tokControl, tokOpen, tokClose, tokChar
+	name  string
+	param int
+	hasP  bool
+	text  string
+}
 
 // Kind is what a block is.
 type Kind int
@@ -67,15 +78,6 @@ type Block struct {
 	Head bool
 	// Widths are the column edges in twips from \cellx; empty when unknown.
 	Widths []int
-}
-
-// token is one piece of the markup.
-type token struct {
-	kind  int // tokText, tokControl, tokOpen, tokClose, tokChar
-	name  string
-	param int
-	hasP  bool
-	text  string
 }
 
 const (
@@ -224,33 +226,6 @@ func headingLevel(name string) int {
 	return 0
 }
 
-// HTML reads an RTF document and gives a page. The first heading becomes the
-// page title, the way the docx and pdf readers do it: a screenreader hears what
-// the document is without reading the first paragraph.
-func HTML(data []byte) (string, error) {
-	blocks, err := Parse(data)
-	if err != nil {
-		return "", err
-	}
-	var title string
-	for _, b := range blocks {
-		if b.Kind == Heading {
-			var t strings.Builder
-			for _, r := range b.Runs {
-				t.WriteString(r.Text)
-			}
-			title = strings.TrimSpace(t.String())
-			break
-		}
-	}
-	var out strings.Builder
-	if title != "" {
-		out.WriteString("<title>" + html.EscapeString(title) + "</title>\n")
-	}
-	out.WriteString(Render(blocks))
-	return out.String(), nil
-}
-
 // Parse reads the markup into blocks.
 func Parse(data []byte) ([]Block, error) {
 	text := string(data)
@@ -309,12 +284,20 @@ type parser struct {
 	pendingSki int
 	ucSkip     int
 
+	// pendingList and pendingLevel carry a list marker to the paragraph it
+	// belongs to. Word writes the marker in a group of its own before the
+	// text ({\*\pn\pnlvlblt...}), so a marker inside a frame would be thrown
+	// away when that group closes; it lives on the parser for that reason.
+	pendingList  ListKind
+	pendingLevel int
+
 	// table under construction
-	rows   [][][]Run
-	row    [][]Run
-	cell   []Run
-	widths []int
-	head   bool
+	rows     [][][]Run
+	row      [][]Run
+	cell     []Run
+	cellOpen bool // a cell is being written into
+	widths   []int
+	head     bool
 }
 
 func (p *parser) cur() *frame {
@@ -324,7 +307,7 @@ func (p *parser) cur() *frame {
 	return &p.frames[len(p.frames)-1]
 }
 
-func (p *parser) inTable() bool { return p.rows != nil || p.row != nil || p.cell != nil }
+func (p *parser) inTable() bool { return p.rows != nil || p.row != nil || p.cellOpen }
 
 func (p *parser) skip() bool { return p.cur().skip }
 
@@ -346,10 +329,6 @@ func (p *parser) walk(text string) {
 				depth--
 			}
 		case tokChar:
-			if p.pendingSki > 0 {
-				p.pendingSki--
-				continue
-			}
 			p.write(tok.text)
 		case tokText:
 			p.write(tok.text)
@@ -365,6 +344,17 @@ func (p *parser) walk(text string) {
 func (p *parser) write(s string) {
 	if s == "" || p.skip() {
 		return
+	}
+	// Characters that follow \uN are the fallback for readers without Unicode;
+	// they have to go, and they can arrive as text as well as one by one.
+	if p.pendingSki > 0 {
+		runes := []rune(s)
+		n := min(p.pendingSki, len(runes))
+		p.pendingSki -= n
+		s = string(runes[n:])
+		if s == "" {
+			return
+		}
 	}
 	if p.cur().field == 1 {
 		// The instruction of a field is not visible; it says where a link goes.
@@ -398,14 +388,14 @@ func (p *parser) write(s string) {
 // current is where a run goes: the cell while a table is open, else the
 // paragraph being collected.
 func (p *parser) current() []Run {
-	if p.cell != nil {
+	if p.cellOpen {
 		return p.cell
 	}
 	return p.run
 }
 
 func (p *parser) currentAppend(r Run) {
-	if p.cell != nil {
+	if p.cellOpen {
 		p.cell = append(p.cell, r)
 		return
 	}
@@ -470,6 +460,8 @@ func (p *parser) control(t token) {
 	case "pard":
 		f := p.cur()
 		f.align, f.styleNo, f.level, f.list = "", 0, 0, NoList
+		// The list marker of the previous paragraph does not reach this one.
+		p.pendingList, p.pendingLevel = NoList, 0
 	case "fs":
 		if t.hasP {
 			p.cur().size = t.param
@@ -494,11 +486,16 @@ func (p *parser) control(t token) {
 			if t.param > 0 {
 				f.level = t.param
 			}
+			p.pendingLevel = f.level
 		}
 	case "pnlvlblt":
 		p.cur().list = Bullet
+		p.pendingList = Bullet
 	case "pnlvlbody":
 		p.cur().list = Numbered
+		p.pendingList = Numbered
+	case "bullet":
+		p.pendingList = Bullet
 	case "line":
 		// A line break inside the paragraph: the text goes on, on a new line.
 		p.write("\n")
@@ -568,9 +565,34 @@ func hyperlinkTarget(inst string) string {
 
 // endParagraph closes the runs collected so far into a block.
 func (p *parser) endParagraph() {
+	// A table without an open row or cell is finished, and its block belongs
+	// before this paragraph: otherwise the whole table would be appended at the
+	// end of the document.
+	if len(p.rows) > 0 && p.row == nil && !p.cellOpen {
+		p.endTable()
+	}
+	if p.cellOpen {
+		// A paragraph mark inside a cell: the text belongs to the cell, which
+		// ends with \cell, so it must not be dropped as an empty paragraph.
+		p.cell = append(p.cell, p.run...)
+		p.run = nil
+		return
+	}
 	f := p.cur()
 	level := headingLevel(p.styles[f.styleNo])
 	listLevel, listKind := f.level, f.list
+	if listKind == NoList {
+		listKind = p.pendingList
+	}
+	if listLevel == 0 {
+		listLevel = p.pendingLevel
+	}
+	if listKind != NoList && listLevel == 0 {
+		// The document says "list item" but not how deep: that is the first
+		// level, the same assumption the old reader made for \pntext bullets.
+		listLevel = 720
+	}
+	p.pendingList, p.pendingLevel = NoList, 0
 	if listLevel > 0 && listKind != NoList {
 		listLevel = min(max((listLevel+719)/720, 1), 6)
 	} else {
@@ -613,19 +635,21 @@ func (p *parser) startRow() {
 		p.row = [][]Run{}
 		p.widths = nil
 	}
-	p.cell = []Run{}
+	p.cell = nil
+	p.cellOpen = true
 }
 
 func (p *parser) endCell() {
-	if p.cell == nil {
-		p.cell = []Run{}
-	}
 	p.row = append(p.row, trimRuns(p.cell))
-	p.cell = []Run{}
+	// \cell closes the cell, and the next text belongs to the next cell of the
+	// same row - RTF has no opening control word for a cell.
+	p.cell = nil
+	p.cellOpen = true
 }
 
 func (p *parser) endRow() {
-	if p.cell != nil {
+	// A row whose last cell was not closed by \cell ends here.
+	if p.cellOpen && len(p.cell) > 0 {
 		p.endCell()
 	}
 	if len(p.row) > 0 {
@@ -633,11 +657,12 @@ func (p *parser) endRow() {
 	}
 	p.row = nil
 	p.cell = nil
+	p.cellOpen = false
 }
 
 func (p *parser) endTable() {
 	if len(p.rows) == 0 {
-		p.rows, p.row, p.cell, p.widths, p.head = nil, nil, nil, nil, false
+		p.rows, p.row, p.cell, p.cellOpen, p.widths, p.head = nil, nil, nil, false, nil, false
 		return
 	}
 	p.blocks = append(p.blocks, Block{
@@ -646,7 +671,7 @@ func (p *parser) endTable() {
 		Head:   p.head,
 		Widths: p.widths,
 	})
-	p.rows, p.row, p.cell, p.widths, p.head = nil, nil, nil, nil, false
+	p.rows, p.row, p.cell, p.cellOpen, p.widths, p.head = nil, nil, nil, false, nil, false
 }
 
 // stylesheet collects the style names, so "\s1" can become a heading.
@@ -695,4 +720,31 @@ func stylesheet(text string) map[int]string {
 		}
 	}
 	return out
+}
+
+// HTML reads an RTF document and gives a page. The first heading becomes the
+// page title, the way the docx and pdf readers do it: a screenreader hears what
+// the document is without reading the first paragraph.
+func HTML(data []byte) (string, error) {
+	blocks, err := Parse(data)
+	if err != nil {
+		return "", err
+	}
+	var title string
+	for _, b := range blocks {
+		if b.Kind == Heading {
+			var t strings.Builder
+			for _, r := range b.Runs {
+				t.WriteString(r.Text)
+			}
+			title = strings.TrimSpace(t.String())
+			break
+		}
+	}
+	var out strings.Builder
+	if title != "" {
+		out.WriteString("<title>" + html.EscapeString(title) + "</title>\n")
+	}
+	out.WriteString(Render(blocks))
+	return out.String(), nil
 }
