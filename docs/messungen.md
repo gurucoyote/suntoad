@@ -1490,3 +1490,37 @@ Eine Seite, 5 Bloecke, 1,8 s im Test (`TestScannedPDFIsReadWithoutAsking`), mit
 vorhandenen Modellen. Eine Seite mit eigener Textschicht geht nicht durch die
 Erkennung (`TestPageWithTextIsNotRead`, Statuszeilen: keine).
 
+## st als Windows-Programm (2026-11-25, suntoad-0v4)
+
+Bau:
+
+    sh scripts/build-windows.sh /tmp/st.exe
+    -rwxr-xr-x 47327232 st.exe    (PE32+ console, x86-64, ohne cgo, gestrippt)
+    GOOS=windows GOARCH=amd64 go vet ./...   ohne Befund
+
+Lauf, so wie akmesh es macht - die .exe direkt aus WSL ueber die Interop, vor
+jedem Lauf als frische Kopie (`/tmp/win/st-under-test.exe`):
+
+| was                                    | Ergebnis |
+|----------------------------------------|----------|
+| `-plain` auf `testdata/probe.html`     | Ueberschriften, Absaetze, Liste, exit 0 |
+| `-plain https://example.com/`          | Seite geholt und gelesen (Netz ueber Windows) |
+| `-plain` auf DOCX, Pfad mit Leerzeichen und Umlauten | "Ein Probedokument", Ueberschriften |
+| `any2html`, `any2md`, `any2pdf` auf dieselbe DOCX | HTML mit h1/h2, Markdown, PDF 105.225 Bytes, getaggt, 40 ms |
+| `any2md -o plan.md`                    | Datei neben dem Programm, 4.369 Bytes |
+| gescanntes PDF (OCR)                   | Modelle geholt (Pruefsummen ok), 1 Seite, 5 Bloecke, 16,5 s mit Download |
+
+Profilordner auf echter Windows-Seite:
+
+    /mnt/c/Users/Spernau/AppData/Local/suntoad/ocr/
+      det_small.onnx 9.880.512   rec_small.onnx 21.159.378   dict_small.txt 74.948
+
+Damit ist `profile.stateHomeFor` fuer Windows nicht mehr nur mit goos-Parameter
+geprueft, sondern mit einem laufenden Programm.
+
+Offen geblieben: der interaktive Bildschirm. Ohne echtes Konsolenfenster (Start
+durch die WSL-Pipe) schreibt st nichts und wartet - beides null Bytes auf stdout
+und stderr nach 300 s. Das ist kein Windows-Fehler, sondern fehlende Pruefung;
+geprueft werden muss es in einem echten Fenster (Windows Terminal), und das
+Warten ohne Konsole ist ein eigenes Ticket (suntoad-?).
+
