@@ -28,6 +28,8 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Convert returns the text of a PDF, one paragraph per line.
@@ -773,7 +775,32 @@ func textOfPage(d map[string]*object, content []byte, fonts map[string]*font, re
 		r.flushLine()
 		lines, rects = r.lines, r.rects
 	}
-	return composePage(lines, rects)
+	return joinHyphens(composePage(lines, rects))
+}
+
+// joinHyphens heals a word that a line break split: a single hyphen at the end
+// of a line and a lowercase word on the next line are one word - "Wey-" and
+// "odi" on the line below is "Weyodi" (measured on cnc.pdf, 2026-11-25). A
+// capital after the hyphen keeps it, because "E-Mail" split at the hyphen is
+// still "E-Mail"; a double hyphen is a dash and stays.
+func joinHyphens(s string) string {
+	if !strings.Contains(s, "-") {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if n := len(out); n > 0 && strings.TrimSpace(line) != "" {
+			prev := strings.TrimRight(out[n-1], " \t")
+			first, _ := utf8.DecodeRuneInString(strings.TrimLeft(line, " \t"))
+			if strings.HasSuffix(prev, "-") && !strings.HasSuffix(prev, "--") && unicode.IsLower(first) {
+				out[n-1] = strings.TrimSuffix(prev, "-") + strings.TrimLeft(line, " \t")
+				continue
+			}
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
 }
 
 // composePage turns the text and the drawn cells of one page into Markdown.

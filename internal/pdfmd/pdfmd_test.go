@@ -485,3 +485,25 @@ func TestObjectStreamHidesThePages(t *testing.T) {
 		t.Errorf("the text inside the object stream is missing: %q", got)
 	}
 }
+
+// TestJoinHyphens: a line that ends in a single hyphen and a lowercase word on
+// the next line are one word - the writer broke it there. A capital keeps the
+// hyphen ("E-Mail" is still "E-Mail"), a double hyphen is a dash, and a line
+// that ends in a period keeps its break. Measured on cnc.pdf (2026-11-25):
+// "Wey-" and "odi" on the next line.
+func TestJoinHyphens(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"Wey-\nodi Oldbear", "Weyodi Oldbear"},
+		{"Eine Zeile endet mit-\nwort", "Eine Zeile endet mitwort"},
+		{"Die E-\nMail kam an", "Die E-\nMail kam an"},
+		{"Ein Ge-\nDanke", "Ein Ge-\nDanke"},
+		{"kein--\nDoppelstrich", "kein--\nDoppelstrich"},
+		{"Ende des Satzes.\nNaechste Zeile", "Ende des Satzes.\nNaechste Zeile"},
+		{"ohne Bindestrich\neinfach", "ohne Bindestrich\neinfach"},
+	}
+	for _, c := range cases {
+		if got := joinHyphens(c.in); got != c.want {
+			t.Errorf("joinHyphens(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
