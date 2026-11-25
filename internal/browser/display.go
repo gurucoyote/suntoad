@@ -98,7 +98,7 @@ var (
 func markdownLines(page, base string, cols int) []Line {
 	md := htmlmd.ConvertGFM(bodyOnly(page))
 	var out []Line
-	for _, text := range strings.Split(md, "\n") {
+	for text := range strings.SplitSeq(md, "\n") {
 		text = strings.TrimRight(text, " \t")
 		for _, part := range wrapRunes(text, cols) {
 			l := Line{Text: part, Field: -1}
@@ -128,7 +128,7 @@ func markdownLines(page, base string, cols int) []Line {
 // line, a link line, a list item, a field.
 func sourceLines(page, base string, cols int) []Line {
 	var out []Line
-	for _, text := range strings.Split(page, "\n") {
+	for text := range strings.SplitSeq(page, "\n") {
 		text = strings.TrimRight(text, " \t\r")
 		for _, part := range wrapRunes(text, cols) {
 			l := Line{Text: part, Field: -1}

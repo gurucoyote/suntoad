@@ -16,8 +16,8 @@ import (
 func pngData(t *testing.T) string {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 60, 30))
-	for x := 0; x < 60; x++ {
-		for y := 0; y < 30; y++ {
+	for x := range 60 {
+		for y := range 30 {
 			img.Set(x, y, color.RGBA{R: 200, A: 255})
 		}
 	}

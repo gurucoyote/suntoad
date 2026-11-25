@@ -32,10 +32,7 @@ func (p *Page) withLive(ctx context.Context, s *fetch.Session, fn func(live *eng
 		return nil, false, err
 	}
 	e := s.Engine()
-	cols := p.cols
-	if cols < 20 {
-		cols = 20
-	}
+	cols := max(p.cols, 20)
 	vp := image.Rect(0, 0, int(float64(cols)*pxPerCol+0.5), int(layoutHeight+0.5))
 	doc := &engine.Document{URL: p.baseURL, Title: p.Title, Root: root, HTML: source}
 

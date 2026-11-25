@@ -108,7 +108,7 @@ func MinAreaRect(contour []Pt) (Rect, error) {
 	var best Rect
 	found := false
 	n := len(hull)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		p1, p2 := hull[i], hull[(i+1)%n]
 		ex, ey := p2.X-p1.X, p2.Y-p1.Y
 		el := math.Sqrt(ex*ex + ey*ey)
@@ -164,7 +164,7 @@ func BoxPoints(r Rect) [4]Pt {
 // perimeter, with the corners pushed along the angle bisectors.
 func Unclip(box [4]Pt, ratio float64) [4]Pt {
 	var signedArea, length float64
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		j := (i + 1) % 4
 		dx, dy := box[j].X-box[i].X, box[j].Y-box[i].Y
 		signedArea += box[i].X*box[j].Y - box[j].X*box[i].Y
@@ -178,7 +178,7 @@ func Unclip(box [4]Pt, ratio float64) [4]Pt {
 	}
 
 	var normals [4]Pt
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		j := (i + 1) % 4
 		dx, dy := box[j].X-box[i].X, box[j].Y-box[i].Y
 		edge := math.Max(math.Sqrt(dx*dx+dy*dy), 1e-6)
@@ -186,7 +186,7 @@ func Unclip(box [4]Pt, ratio float64) [4]Pt {
 	}
 
 	var out [4]Pt
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		prev := (i + 3) % 4
 		dot := normals[prev].X*normals[i].X + normals[prev].Y*normals[i].Y
 		denom := math.Max(1+dot, 1e-4)
@@ -201,7 +201,7 @@ func Unclip(box [4]Pt, ratio float64) [4]Pt {
 func PointInPolygon(x, y float64, box [4]Pt) bool {
 	inside := false
 	j := 3
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		xi, yi := box[i].X, box[i].Y
 		xj, yj := box[j].X, box[j].Y
 		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {

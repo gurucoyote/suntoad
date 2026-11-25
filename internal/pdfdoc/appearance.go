@@ -69,10 +69,7 @@ func drawValue(c *strings.Builder, ff *formFont, f textlayer.Field, w, h float64
 	// A field one line high has no room for a second: the rest is cut, which is
 	// what the box does anyway.
 	lineH := size * 1.25
-	maxLines := int((h - 2*fieldPadding) / lineH)
-	if maxLines < 1 {
-		maxLines = 1
-	}
+	maxLines := max(int((h-2*fieldPadding)/lineH), 1)
 	if len(lines) > maxLines {
 		lines = lines[:maxLines]
 	}

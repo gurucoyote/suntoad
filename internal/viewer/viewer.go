@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/term"
@@ -932,7 +933,7 @@ func fuzzyMatchFoldIndex(haystack string, needle string) int {
 	}
 	hay := []rune(strings.ToLower(haystack))
 	need := []rune(strings.ToLower(needle))
-	for start := 0; start < len(hay); start++ {
+	for start := range hay {
 		if hay[start] != need[0] {
 			continue
 		}
@@ -957,8 +958,8 @@ func fuzzyMatchFoldLastIndex(haystack string, needle string) int {
 	}
 	hay := []rune(strings.ToLower(haystack))
 	need := []rune(strings.ToLower(needle))
-	for start := len(hay) - 1; start >= 0; start-- {
-		if hay[start] != need[0] {
+	for start, h := range slices.Backward(hay) {
+		if h != need[0] {
 			continue
 		}
 		hi := start + 1
@@ -1024,10 +1025,7 @@ func (v *Viewer) RenderWithOptions(out io.Writer, opts RenderOptions) error {
 	if err != nil || width <= 0 || height <= 0 {
 		width, height = 80, 24
 	}
-	contentHeight := height - 1
-	if contentHeight < 1 {
-		contentHeight = 1
-	}
+	contentHeight := max(height-1, 1)
 	v.ensureVisible(width, contentHeight)
 	v.EnsureBounds()
 
@@ -1119,10 +1117,7 @@ func (v *Viewer) currentLineSnippet(width int) string {
 	if line == "" {
 		return "(blank)"
 	}
-	limit := width - 12
-	if limit < 10 {
-		limit = 10
-	}
+	limit := max(width-12, 10)
 	runes := []rune(line)
 	if len(runes) > limit {
 		return string(runes[:limit]) + "…"
@@ -1131,7 +1126,7 @@ func (v *Viewer) currentLineSnippet(width int) string {
 }
 
 func renderLine(w *bytes.Buffer, line []rune, width, leftCol int) {
-	for i := 0; i < width; i++ {
+	for i := range width {
 		idx := leftCol + i
 		if idx >= 0 && idx < len(line) {
 			w.WriteRune(line[idx])
@@ -1144,7 +1139,7 @@ func renderLine(w *bytes.Buffer, line []rune, width, leftCol int) {
 
 func renderCursorLine(w *bytes.Buffer, line []rune, width, leftCol, cursorCol int) {
 	cursorIdx := cursorCol - leftCol
-	for i := 0; i < width; i++ {
+	for i := range width {
 		idx := leftCol + i
 		isCursor := i == cursorIdx
 		var r rune
@@ -1161,20 +1156,6 @@ func renderCursorLine(w *bytes.Buffer, line []rune, width, leftCol, cursorCol in
 			w.WriteRune(r)
 		}
 	}
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 // Ensure bufio is used so callers can keep a single writer if desired.

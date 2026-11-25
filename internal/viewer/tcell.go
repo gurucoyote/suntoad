@@ -17,10 +17,7 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("invalid terminal size")
 	}
-	contentHeight := height - 1
-	if contentHeight < 1 {
-		contentHeight = 1
-	}
+	contentHeight := max(height-1, 1)
 
 	v.ensureVisible(width, contentHeight)
 	v.EnsureBounds()
@@ -34,7 +31,7 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	endRow := min(v.TopRow+contentHeight, len(v.Lines))
 	for row := endRow; row < v.TopRow+contentHeight; row++ {
 		targetRow := row - v.TopRow
-		for col := 0; col < width; col++ {
+		for col := range width {
 			screen.SetContent(col, targetRow, ' ', nil, tcell.StyleDefault)
 		}
 	}
@@ -42,7 +39,7 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	for row := v.TopRow; row < endRow; row++ {
 		line := v.Lines[row]
 		targetRow := row - v.TopRow
-		for col := 0; col < width; col++ {
+		for col := range width {
 			idx := v.LeftCol + col
 			ch := rune(' ')
 			style := tcell.StyleDefault

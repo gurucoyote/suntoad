@@ -96,7 +96,7 @@ func scannedPDFPages(t *testing.T, n int) string {
 		t.Fatalf("card: %v", err)
 	}
 	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
-	for i := 0; i < n; i++ {
+	for range n {
 		page := doc.AddPage(pdfkit.PageSize{Width: 595, Height: 842})
 		page.DrawImage(img, pdfkit.Rect{X: 0, Y: 0, Width: 595, Height: 842})
 	}

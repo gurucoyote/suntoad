@@ -7,8 +7,8 @@ import (
 
 func solid(w, h int, v uint8) *Mat {
 	m := New(w, h)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			m.SetGray(x, y, v)
 		}
 	}
@@ -17,8 +17,8 @@ func solid(w, h int, v uint8) *Mat {
 
 func TestRotate90FourTimesIsIdentity(t *testing.T) {
 	src := New(7, 3)
-	for y := 0; y < 3; y++ {
-		for x := 0; x < 7; x++ {
+	for y := range 3 {
+		for x := range 7 {
 			src.Set(x, y, uint8(x*30), uint8(y*60), uint8(x+y), 255)
 		}
 	}
@@ -26,8 +26,8 @@ func TestRotate90FourTimesIsIdentity(t *testing.T) {
 	if got.W != src.W || got.H != src.H {
 		t.Fatalf("size %dx%d, want %dx%d", got.W, got.H, src.W, src.H)
 	}
-	for y := 0; y < 3; y++ {
-		for x := 0; x < 7; x++ {
+	for y := range 3 {
+		for x := range 7 {
 			r1, g1, b1, _ := src.At(x, y)
 			r2, g2, b2, _ := got.At(x, y)
 			if r1 != r2 || g1 != g2 || b1 != b2 {
@@ -102,8 +102,8 @@ func TestPerspectiveInverseRoundTrips(t *testing.T) {
 
 func TestWarpIdentityIsCopy(t *testing.T) {
 	src := New(6, 4)
-	for y := 0; y < 4; y++ {
-		for x := 0; x < 6; x++ {
+	for y := range 4 {
+		for x := range 6 {
 			src.SetGray(x, y, uint8(10*x+y))
 		}
 	}
@@ -112,8 +112,8 @@ func TestWarpIdentityIsCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for y := 0; y < 4; y++ {
-		for x := 0; x < 6; x++ {
+	for y := range 4 {
+		for x := range 6 {
 			if got.Gray(x, y) != src.Gray(x, y) {
 				t.Fatalf("pixel %d,%d = %d, want %d", x, y, got.Gray(x, y), src.Gray(x, y))
 			}
@@ -138,8 +138,8 @@ func TestCropQuadUnwarpsSkewedRegion(t *testing.T) {
 		t.Fatal(err)
 	}
 	empty := 0
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			if _, _, _, a := crop.At(x, y); a == 0 {
 				empty++
 			}
@@ -166,7 +166,7 @@ func insideQuad(q [4]Point, p Point) bool {
 		return (b.X-a.X)*(c.Y-a.Y) - (b.Y-a.Y)*(c.X-a.X)
 	}
 	var pos, neg bool
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		s := sign(q[i], q[(i+1)%4], p)
 		if s > 0 {
 			pos = true

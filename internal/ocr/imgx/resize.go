@@ -11,9 +11,9 @@ func ResizeBilinear(src *Mat, w, h int) *Mat {
 	dst := New(w, h)
 	sx := float64(src.W) / float64(w)
 	sy := float64(src.H) / float64(h)
-	for y := 0; y < h; y++ {
+	for y := range h {
 		fy := (float64(y)+0.5)*sy - 0.5
-		for x := 0; x < w; x++ {
+		for x := range w {
 			fx := (float64(x)+0.5)*sx - 0.5
 			r, g, b, a := src.SampleBilinear(fx, fy)
 			dst.Set(x, y, r, g, b, a)
@@ -29,9 +29,9 @@ func ResizeNearest(src *Mat, w, h int) *Mat {
 		return New(0, 0)
 	}
 	dst := New(w, h)
-	for y := 0; y < h; y++ {
+	for y := range h {
 		sy := y * src.H / h
-		for x := 0; x < w; x++ {
+		for x := range w {
 			sx := x * src.W / w
 			r, g, b, a := src.At(sx, sy)
 			dst.Set(x, y, r, g, b, a)

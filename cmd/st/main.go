@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -736,8 +737,7 @@ func (a *app) historyPage() (*browser.Page, int) {
 		return nil, 0
 	}
 	items := make([]browser.ListItem, 0, len(entries))
-	for i := len(entries) - 1; i >= 0; i-- {
-		e := entries[i]
+	for _, e := range slices.Backward(entries) {
 		title := strings.TrimSpace(e.Title)
 		if title == "" {
 			title = "(ohne Titel)"

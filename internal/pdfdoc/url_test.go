@@ -57,8 +57,8 @@ func urlServerUA(t *testing.T, ua func(string)) *httptest.Server {
 	// A real PNG: the engine decodes what it fetches, and an empty file would
 	// quietly become no image at all.
 	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
-	for x := 0; x < 8; x++ {
-		for y := 0; y < 8; y++ {
+	for x := range 8 {
+		for y := range 8 {
 			img.Set(x, y, color.RGBA{R: 30, G: 120, B: 200, A: 255})
 		}
 	}

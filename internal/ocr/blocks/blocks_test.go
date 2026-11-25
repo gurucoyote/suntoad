@@ -13,13 +13,13 @@ import (
 // a reader can tell upright from upside down.
 func markerPage(w, h int) *imgx.Mat {
 	m := imgx.New(w, h)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			m.SetGray(x, y, 255)
 		}
 	}
-	for y := 0; y < 4; y++ {
-		for x := 0; x < 4; x++ {
+	for y := range 4 {
+		for x := range 4 {
 			m.SetGray(x, y, 0)
 		}
 	}

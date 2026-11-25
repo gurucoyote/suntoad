@@ -13,14 +13,14 @@ type Perspective [9]float64
 // an error instead of a matrix with NaN entries hidden inside.
 func GetPerspectiveTransform(src, dst [4]Point) (Perspective, error) {
 	var a [8][9]float64
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		x, y := src[i].X, src[i].Y
 		u, v := dst[i].X, dst[i].Y
 		a[2*i] = [9]float64{x, y, 1, 0, 0, 0, -u * x, -u * y, u}
 		a[2*i+1] = [9]float64{0, 0, 0, x, y, 1, -v * x, -v * y, v}
 	}
 	// Gaussian elimination with partial pivoting.
-	for col := 0; col < 8; col++ {
+	for col := range 8 {
 		pivot := col
 		for r := col + 1; r < 8; r++ {
 			if abs(a[r][col]) > abs(a[pivot][col]) {
@@ -35,7 +35,7 @@ func GetPerspectiveTransform(src, dst [4]Point) (Perspective, error) {
 		for c := col; c < 9; c++ {
 			a[col][c] *= inv
 		}
-		for r := 0; r < 8; r++ {
+		for r := range 8 {
 			if r == col || a[r][col] == 0 {
 				continue
 			}
@@ -46,7 +46,7 @@ func GetPerspectiveTransform(src, dst [4]Point) (Perspective, error) {
 		}
 	}
 	var m Perspective
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		m[i] = a[i][8]
 	}
 	m[8] = 1
@@ -94,8 +94,8 @@ func WarpPerspective(src *Mat, m Perspective, w, h int) (*Mat, error) {
 		return nil, err
 	}
 	dst := New(w, h)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			s, ok := inv.Apply(Point{X: float64(x), Y: float64(y)})
 			if !ok || s.X < 0 || s.Y < 0 || s.X >= float64(src.W) || s.Y >= float64(src.H) {
 				continue

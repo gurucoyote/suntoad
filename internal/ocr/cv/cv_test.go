@@ -10,7 +10,7 @@ func TestMinAreaRectOfRotatedRectangle(t *testing.T) {
 	pts := BoxPoints(want)
 	// Dense sample along the edges, like boundary pixels would be.
 	var contour []Pt
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		a, b := pts[i], pts[(i+1)%4]
 		for s := 0.0; s < 1; s += 0.05 {
 			contour = append(contour, Pt{a.X + (b.X-a.X)*s, a.Y + (b.Y-a.Y)*s})
@@ -38,7 +38,7 @@ func TestUnclipGrowsTheArea(t *testing.T) {
 	box := BoxPoints(Rect{Center: Pt{50, 50}, W: 40, H: 10})
 	area := func(q [4]Pt) float64 {
 		var a float64
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			j := (i + 1) % 4
 			a += q[i].X*q[j].Y - q[j].X*q[i].Y
 		}
@@ -120,8 +120,8 @@ func TestDecodeKeepsRotatedLineRotated(t *testing.T) {
 	w, h := 200, 120
 	prob := make([]float32, w*h)
 	line := BoxPoints(Rect{Center: Pt{100, 60}, W: 120, H: 16, Angle: 25})
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			if PointInPolygon(float64(x)+0.5, float64(y)+0.5, line) {
 				prob[y*w+x] = 0.95
 			}

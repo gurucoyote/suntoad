@@ -96,10 +96,7 @@ func (r *scanReader) Read(ctx context.Context, pages int, log func(string)) (int
 				estimate(r.Remaining()), r.Remaining()))
 		}
 	}
-	end := r.next + pages - 1
-	if end > r.count {
-		end = r.count
-	}
+	end := min(r.next+pages-1, r.count)
 	read := 0
 	for page := r.next; page <= end; page++ {
 		if err := ctx.Err(); err != nil {

@@ -17,7 +17,7 @@ type storedCookie struct {
 	Path     string    `json:"path"`
 	Secure   bool      `json:"secure,omitempty"`
 	HTTPOnly bool      `json:"httpOnly,omitempty"`
-	Expires  time.Time `json:"expires,omitempty"`
+	Expires  time.Time `json:"expires,omitzero"`
 }
 
 // Jar is an http.CookieJar that keeps cookies in memory and can write them to

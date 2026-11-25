@@ -42,8 +42,8 @@ func open(t *testing.T, data []byte) (map[string]string, []*zip.File) {
 func pngDataURL(t *testing.T) (string, []byte) {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 30, 20))
-	for x := 0; x < 30; x++ {
-		for y := 0; y < 20; y++ {
+	for x := range 30 {
+		for y := range 20 {
 			img.Set(x, y, color.RGBA{G: 180, A: 255})
 		}
 	}

@@ -65,7 +65,7 @@ func fontGUID(n int) string {
 	var b strings.Builder
 	b.WriteByte('{')
 	seed := uint32(0x4A4F5348) + uint32(n)*0x9E3779B9 // "JOSH"
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		seed = seed*1664525 + 1013904223
 		b.WriteByte(hex[(seed>>16)&0xF])
 		if i == 7 || i == 11 || i == 15 || i == 19 {
@@ -86,7 +86,7 @@ func obfuscate(ttf []byte, guid string) []byte {
 	}
 	out := make([]byte, len(ttf))
 	copy(out, ttf)
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		out[i] ^= key[i%16]
 	}
 	return out
@@ -110,7 +110,7 @@ func guidKey(guid string) []byte {
 		return nil
 	}
 	key := make([]byte, 16)
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		hi := unhex(s[2*i])
 		lo := unhex(s[2*i+1])
 		if hi < 0 || lo < 0 {

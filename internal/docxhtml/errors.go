@@ -24,8 +24,7 @@ func exitCode(err error) int {
 	if err == nil {
 		return 0
 	}
-	var r refused
-	if errors.As(err, &r) {
+	if _, ok := errors.AsType[refused](err); ok {
 		return 3
 	}
 	if strings.HasPrefix(err.Error(), "usage:") || strings.Contains(err.Error(), "unknown command") ||

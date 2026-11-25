@@ -422,10 +422,7 @@ func similarText(a, b string) bool {
 		return false
 	}
 	ra, rb := []rune(a), []rune(b)
-	longest := len(ra)
-	if len(rb) > longest {
-		longest = len(rb)
-	}
+	longest := max(len(rb), len(ra))
 	if float64(absInt(len(ra)-len(rb)))/float64(longest) > 0.3 {
 		return false
 	}

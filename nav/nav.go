@@ -10,6 +10,8 @@
 // over rather than rewritten.
 package nav
 
+import "slices"
+
 // Kind is what a line can be for the navigation keys.
 type Kind int
 
@@ -117,8 +119,8 @@ func (ix Index) Seek(from int, k Kind, level, dir int) (int, bool) {
 		}
 		return 0, false
 	}
-	for i := len(ix.entries) - 1; i >= 0; i-- {
-		e := ix.entries[i]
+	for _, e := range slices.Backward(ix.entries) {
+
 		if e.Line >= from || e.Kind != k {
 			continue
 		}

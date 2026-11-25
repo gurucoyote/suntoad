@@ -13,6 +13,7 @@ package profile
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -196,7 +197,7 @@ func (p *Profile) Save() error {
 	return nil
 }
 
-func (p *Profile) writeJSON(file string, v interface{}) error {
+func (p *Profile) writeJSON(file string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -273,9 +274,7 @@ func (p *Profile) Storage(origin string) map[string]string {
 	defer p.mu.Unlock()
 	m := p.storage[origin]
 	out := make(map[string]string, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 

@@ -114,7 +114,7 @@ func (m *Mat) Sub(r Rect) *Mat {
 		return New(0, 0)
 	}
 	out := New(w, h)
-	for y := 0; y < h; y++ {
+	for y := range h {
 		src := (r.Y0+y)*m.Stride + r.X0*4
 		copy(out.Pix[y*out.Stride:y*out.Stride+w*4], m.Pix[src:src+w*4])
 	}

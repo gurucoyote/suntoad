@@ -16,8 +16,8 @@ func FindContours(mask []uint8, w, h int) []Contour {
 	var label int32
 	stack := make([]int, 0, 256)
 
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			idx := y*w + x
 			if mask[idx] <= 127 || labels[idx] != 0 {
 				continue
@@ -52,8 +52,8 @@ func FindContours(mask []uint8, w, h int) []Contour {
 				continue
 			}
 			points := make([]Pt, 0, 64)
-			for yy := 0; yy < h; yy++ {
-				for xx := 0; xx < w; xx++ {
+			for yy := range h {
+				for xx := range w {
 					i := yy*w + xx
 					if labels[i] != label || !isBoundary(labels, xx, yy, label, w, h) {
 						continue
@@ -73,8 +73,8 @@ func FindContours(mask []uint8, w, h int) []Contour {
 // one pixel gaps between letter fragments before the components are built.
 func Dilate2x2(mask []uint8, w, h int) []uint8 {
 	out := make([]uint8, len(mask))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			idx := y*w + x
 			if mask[idx] > 127 {
 				out[idx] = 255

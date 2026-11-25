@@ -9,6 +9,7 @@ package docxhtml
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -210,9 +211,7 @@ func (c *counter) step(numID, ilvl, start int) map[int]int {
 	}
 	c.last[numID] = ilvl
 	cp := map[int]int{}
-	for k, v := range lv {
-		cp[k] = v
-	}
+	maps.Copy(cp, lv)
 	return cp
 }
 
@@ -234,7 +233,7 @@ func formatNumber(an *absNumbering, ilvl int, counts map[int]int) string {
 		return lv.Text
 	}
 	out := lv.Text
-	for i := 0; i < 9; i++ {
+	for i := range 9 {
 		token := "%" + strconv.Itoa(i+1)
 		if !strings.Contains(out, token) {
 			continue

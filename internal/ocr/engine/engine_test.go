@@ -146,7 +146,7 @@ func bbox(q [4]cv.Pt) (x0, y0, x1, y1 float64) {
 
 func polyArea(q [4]cv.Pt) float64 {
 	var a float64
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		j := (i + 1) % 4
 		a += q[i].X*q[j].Y - q[j].X*q[i].Y
 	}

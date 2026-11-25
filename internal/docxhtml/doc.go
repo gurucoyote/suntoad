@@ -483,11 +483,11 @@ func parseAddress(s string) (address, error) {
 	}
 	if strings.HasPrefix(s, "tbx") {
 		rest := s[3:]
-		colon := strings.IndexByte(rest, ':')
-		if colon < 0 {
+		before, after, ok := strings.Cut(rest, ":")
+		if !ok {
 			return a, fmt.Errorf("want tbxN:pN in %q", s)
 		}
-		tail := rest[colon+1:]
+		tail := after
 		if !strings.HasPrefix(tail, "p") {
 			return a, fmt.Errorf("want tbxN:pN in %q", s)
 		}
@@ -496,7 +496,7 @@ func parseAddress(s string) (address, error) {
 		if i := strings.IndexByte(paraTxt, ':'); i >= 0 {
 			paraTxt, rngTxt = paraTxt[:i], paraTxt[i+1:]
 		}
-		box, err1 := strconv.Atoi(rest[:colon])
+		box, err1 := strconv.Atoi(before)
 		para, err2 := strconv.Atoi(paraTxt)
 		if err1 != nil || err2 != nil {
 			return a, fmt.Errorf("bad text box address %q", s)
@@ -504,12 +504,12 @@ func parseAddress(s string) (address, error) {
 		a.Kind, a.Box, a.Para, a.Index = 'x', box, para, box
 		if rngTxt != "" {
 			rng := rngTxt
-			dash := strings.IndexByte(rng, '-')
-			if dash < 0 {
+			before, after, ok := strings.Cut(rng, "-")
+			if !ok {
 				return a, fmt.Errorf("want a range like 5-20 after the paragraph in %q", s)
 			}
-			from, err1 := strconv.Atoi(rng[:dash])
-			to, err2 := strconv.Atoi(rng[dash+1:])
+			from, err1 := strconv.Atoi(before)
+			to, err2 := strconv.Atoi(after)
 			if err1 != nil || err2 != nil || from < 0 || to < from {
 				return a, fmt.Errorf("bad range in %q", s)
 			}
@@ -520,18 +520,18 @@ func parseAddress(s string) (address, error) {
 	switch s[0] {
 	case 'p':
 		rest := s[1:]
-		if i := strings.IndexByte(rest, ':'); i >= 0 {
-			head, tail := rest[:i], rest[i+1:]
+		if before, after, ok := strings.Cut(rest, ":"); ok {
+			head, tail := before, after
 			n, err := strconv.Atoi(head)
 			if err != nil {
 				return a, fmt.Errorf("bad paragraph number in %q", s)
 			}
-			dash := strings.IndexByte(tail, '-')
-			if dash < 0 {
+			before, after, ok := strings.Cut(tail, "-")
+			if !ok {
 				return a, fmt.Errorf("want a range like 5-20 in %q", s)
 			}
-			from, err1 := strconv.Atoi(tail[:dash])
-			to, err2 := strconv.Atoi(tail[dash+1:])
+			from, err1 := strconv.Atoi(before)
+			to, err2 := strconv.Atoi(after)
 			if err1 != nil || err2 != nil || from < 0 || to < from {
 				return a, fmt.Errorf("bad range in %q", s)
 			}
@@ -608,12 +608,12 @@ func parseAddress(s string) (address, error) {
 		a.Kind, a.Index, a.Row, a.Col = 't', n, row, col
 		if rngTxt != "" {
 			rng := rngTxt
-			dash := strings.IndexByte(rng, '-')
-			if dash < 0 {
+			before, after, ok := strings.Cut(rng, "-")
+			if !ok {
 				return a, fmt.Errorf("want a range like 5-20 after the cell in %q", s)
 			}
-			from, err1 := strconv.Atoi(rng[:dash])
-			to, err2 := strconv.Atoi(rng[dash+1:])
+			from, err1 := strconv.Atoi(before)
+			to, err2 := strconv.Atoi(after)
 			if err1 != nil || err2 != nil || from < 0 || to < from {
 				return a, fmt.Errorf("bad range in %q", s)
 			}

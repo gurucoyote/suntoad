@@ -156,7 +156,7 @@ func TestHistoryIsBoundedAndDeduped(t *testing.T) {
 	if h := p.History(); len(h) != 1 || h[0].Title != "A neu" {
 		t.Errorf("the same page twice: %+v", h)
 	}
-	for i := 0; i < historyLimit+20; i++ {
+	for i := range historyLimit + 20 {
 		p.Visit("https://b.example/"+string(rune('a'+i%26)), "B")
 	}
 	if n := len(p.History()); n > historyLimit {

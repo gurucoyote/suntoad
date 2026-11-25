@@ -168,10 +168,7 @@ func toUnicodeCMap(fontName string) string {
 	b.WriteString("1 begincodespacerange\n<00> <FF>\nendcodespacerange\n")
 	// 100 entries per block is the format's limit.
 	for start := 32; start <= 255; start += 100 {
-		end := start + 99
-		if end > 255 {
-			end = 255
-		}
+		end := min(start+99, 255)
 		fmt.Fprintf(&b, "%d beginbfchar\n", end-start+1)
 		for code := start; code <= end; code++ {
 			r, ok := winAnsiRune(byte(code))

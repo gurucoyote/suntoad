@@ -205,7 +205,7 @@ func scan(src []byte) ([]*node, error) {
 // tagEnd finds the '>' that closes a start tag, skipping quoted attribute values.
 func tagEnd(b []byte) int {
 	var quote byte
-	for i := 0; i < len(b); i++ {
+	for i := range b {
 		switch c := b[i]; {
 		case quote != 0:
 			if c == quote {

@@ -145,7 +145,7 @@ func longDoc(paragraphs int) string {
 	sb.WriteString(`<!doctype html><html lang="de"><head><meta charset="utf-8"><style>
 body { font-family: sans-serif; margin: 40px; font-size: 16px; }
 p { margin: 12px 0; }</style></head><body><h1>Lang</h1>`)
-	for i := 0; i < paragraphs; i++ {
+	for i := range paragraphs {
 		fmt.Fprintf(&sb, "<p>Absatz %d. %s</p>\n", i, strings.Repeat("Wort ", 40))
 	}
 	sb.WriteString("</body></html>")

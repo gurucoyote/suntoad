@@ -22,8 +22,8 @@ import (
 func pngBytes(t *testing.T) string {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 40, 20))
-	for x := 0; x < 40; x++ {
-		for y := 0; y < 20; y++ {
+	for x := range 40 {
+		for y := range 20 {
 			img.Set(x, y, color.RGBA{R: 200, A: 255})
 		}
 	}
@@ -88,8 +88,8 @@ func TestImageShowsItsAltText(t *testing.T) {
 func TestLocalPageLoadsItsOwnImage(t *testing.T) {
 	dir := t.TempDir()
 	img := image.NewRGBA(image.Rect(0, 0, 4, 2))
-	for x := 0; x < 4; x++ {
-		for y := 0; y < 2; y++ {
+	for x := range 4 {
+		for y := range 2 {
 			img.Set(x, y, color.RGBA{B: 200, A: 255})
 		}
 	}

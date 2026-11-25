@@ -15,7 +15,7 @@ import (
 func longPage() string {
 	var b strings.Builder
 	b.WriteString(`<html lang="de"><head><meta charset="utf-8"><title>Lange Seite</title></head><body>`)
-	for i := 0; i < 60; i++ {
+	for i := range 60 {
 		b.WriteString("<p>Absatz Nummer " + string(rune('A'+i%26)) + " mit Text, der eine Zeile füllt.</p>")
 	}
 	b.WriteString(`</body></html>`)
@@ -61,7 +61,7 @@ func TestPageCarriesTitleAndNumber(t *testing.T) {
 		t.Errorf("the first page has no page number")
 	}
 	// The count has to be the real one: every number says the same total.
-	first := strings.SplitN(text[strings.Index(text, "Seite 1 von "):], "\n", 2)[0]
+	first, _, _ := strings.Cut(text[strings.Index(text, "Seite 1 von "):], "\n")
 	total := strings.TrimSpace(strings.TrimPrefix(first, "Seite 1 von "))
 	if strings.Count(text, "von "+total) != strings.Count(text, "Seite ") {
 		t.Errorf("page numbers disagree about the total %q", total)

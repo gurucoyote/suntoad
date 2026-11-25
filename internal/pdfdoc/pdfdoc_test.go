@@ -252,7 +252,7 @@ func TestLinkAnnotationLandsOnItsPage(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Lang</title>
 <style>body { font-family: sans-serif; margin: 40px; font-size: 16px; }</style></head><body>`)
-	for i := 0; i < 30; i++ {
+	for i := range 30 {
 		fmt.Fprintf(&sb, "<p>Absatz %d. %s</p>\n", i, strings.Repeat("Wort ", 40))
 	}
 	sb.WriteString(`<p>Zuletzt ein <a href="https://example.com/">Verweis</a>.</p></body></html>`)
@@ -319,9 +319,9 @@ func longDoc() string {
 	sb.WriteString(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Lang</title>
 <style>body { font-family: sans-serif; margin: 40px; font-size: 16px; } p { margin: 12px 0; }</style>
 </head><body><h1>Kapitel eins</h1>`)
-	for i := 0; i < 30; i++ {
+	for i := range 30 {
 		fmt.Fprintf(&sb, "<p>Absatz %d.", i)
-		for j := 0; j < 60; j++ {
+		for j := range 60 {
 			fmt.Fprintf(&sb, " a%02dw%02d", i, j)
 		}
 		sb.WriteString("</p>\n")

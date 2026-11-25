@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -386,11 +387,11 @@ func (p *Page) linkPresent(lk mdhtml.Link) bool {
 
 // runeIndex is strings.Index in runes, which is what a column is here.
 func runeIndex(line, sub string) int {
-	byteAt := strings.Index(line, sub)
-	if byteAt < 0 {
+	before, _, ok := strings.Cut(line, sub)
+	if !ok {
 		return -1
 	}
-	return len([]rune(line[:byteAt]))
+	return len([]rune(before))
 }
 
 // Submit sends the form that holds f, with f's current value in it, and
@@ -446,9 +447,7 @@ func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, e
 			return nil, perr
 		}
 		q := u.Query()
-		for k, v := range vals {
-			q[k] = v
-		}
+		maps.Copy(q, vals)
 		u.RawQuery = q.Encode()
 		doc, err = s.Get(ctx, u.String())
 	}

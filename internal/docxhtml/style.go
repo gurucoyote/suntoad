@@ -8,6 +8,7 @@ package docxhtml
 // on one paragraph reaches only that paragraph.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -279,8 +280,8 @@ func (d *doc) effectiveStyle(st *styleInfo) *props {
 		}
 		cur = d.styleByID(cur.BasedOn)
 	}
-	for i := len(chain) - 1; i >= 0; i-- {
-		p.apply(chain[i].Node.child("w:rPr"), chain[i].ID)
+	for _, c := range slices.Backward(chain) {
+		p.apply(c.Node.child("w:rPr"), c.ID)
 	}
 	return p
 }

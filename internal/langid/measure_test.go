@@ -127,7 +127,7 @@ func TestMeasureLanguageGuess(t *testing.T) {
 // same guess - a document must not change its language between two runs.
 func TestSameTextSameAnswer(t *testing.T) {
 	a := Detect(longEnglish)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if b := Detect(longEnglish); b != a {
 			t.Fatalf("run %d differs: %+v vs %+v", i, b, a)
 		}

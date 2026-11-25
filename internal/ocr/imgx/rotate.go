@@ -51,8 +51,8 @@ func Rotate(src *Mat, deg float64) *Mat {
 	dst := New(w, h)
 	cx, cy := float64(src.W)/2, float64(src.H)/2
 	dx, dy := float64(w)/2, float64(h)/2
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			// Inverse rotation around the centre.
 			px := float64(x) - dx
 			py := float64(y) - dy

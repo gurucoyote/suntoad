@@ -142,7 +142,7 @@ func buildLines(t *textlayer.Doc, fields []Field, els map[*dom.Node]layout.Rect,
 		return fields[order[a]].node != nil && fields[order[b]].node != nil &&
 			els[fields[order[a]].node].X < els[fields[order[b]].node].X
 	}
-	for a := 0; a < len(order); a++ {
+	for a := range order {
 		for b := a + 1; b < len(order); b++ {
 			if less(b, a) {
 				order[a], order[b] = order[b], order[a]

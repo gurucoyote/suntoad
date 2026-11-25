@@ -3,6 +3,7 @@ package docx
 import (
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/go-webengine/engine/dom"
@@ -157,12 +158,7 @@ func (h *htmlWriter) hasText(n *dom.Node) bool {
 	if n.Type == dom.Element && n.Tag == "img" {
 		return n.Attr["alt"] != ""
 	}
-	for _, c := range n.Children {
-		if h.hasText(c) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(n.Children, h.hasText)
 }
 
 // list writes a list, its items on the level they belong to.

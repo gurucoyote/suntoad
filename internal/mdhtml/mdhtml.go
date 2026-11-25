@@ -138,7 +138,7 @@ func IsMarkdownFile(target string) bool {
 
 // FirstHeading is the text of the first ATX heading, without its marks.
 func FirstHeading(src []byte) string {
-	for _, line := range strings.Split(string(src), "\n") {
+	for line := range strings.SplitSeq(string(src), "\n") {
 		t := strings.TrimSpace(line)
 		if !strings.HasPrefix(t, "#") {
 			continue
