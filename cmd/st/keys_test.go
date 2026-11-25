@@ -1,0 +1,176 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"suntoad/internal/browser"
+	"suntoad/internal/viewer"
+	"suntoad/keymap"
+	"suntoad/nav"
+)
+
+// newTestApp is the smallest app the key table needs: a view with lines and a
+// page that is not built by the browser. Nothing here touches the network.
+func newTestApp(t *testing.T, lines []browser.Line) *app {
+	t.Helper()
+	navLines := make([]nav.Line, len(lines))
+	for i, l := range lines {
+		navLines[i] = nav.Line{Heading: l.Heading, ListStart: l.ListStart, Links: len(l.Links), Field: l.Field >= 0}
+	}
+	a := &app{
+		view: &viewer.Viewer{},
+		page: &browser.Page{Lines: lines, Nav: nav.Build(navLines), Fields: nil},
+	}
+	a.view.Lines = make([][]rune, len(lines))
+	for i, l := range lines {
+		a.view.Lines[i] = []rune(l.Text)
+	}
+	a.keys = a.buildKeymap()
+	a.disp = keymap.NewDispatcher(a.keys)
+	return a
+}
+
+// press sends one rune key through the table, the way the event loop does.
+func press(a *app, r rune) {
+	a.dispatch(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
+}
+
+func textLines(n int) []browser.Line {
+	lines := make([]browser.Line, n)
+	for i := range lines {
+		lines[i] = browser.Line{Text: "zeile", Field: -1}
+	}
+	return lines
+}
+
+// TestKeysGGJumpsToTop: the first g only asks, the second jumps. The pair is a
+// sequence in the table, not a flag on the app.
+func TestKeysGGJumpsToTop(t *testing.T) {
+	a := newTestApp(t, textLines(10))
+	a.view.CursorRow = 7
+	press(a, 'g')
+	if a.view.CursorRow != 7 {
+		t.Fatalf("after the first g the cursor moved to %d", a.view.CursorRow)
+	}
+	if !strings.Contains(a.msg, "noch einmal g") {
+		t.Fatalf("first g said %q", a.msg)
+	}
+	press(a, 'g')
+	if a.view.CursorRow != 0 {
+		t.Fatalf("gg left the cursor on %d, want 0", a.view.CursorRow)
+	}
+}
+
+// TestKeysEscDropsTheFirstG: any other key is looked up again at the root, and
+// Esc also clears the asking message.
+func TestKeysEscDropsTheFirstG(t *testing.T) {
+	a := newTestApp(t, textLines(10))
+	press(a, 'g')
+	a.dispatch(tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone))
+	if a.msg != "" {
+		t.Fatalf("Esc left %q on the status line", a.msg)
+	}
+	press(a, 'j')
+	if a.view.CursorRow != 1 {
+		t.Fatalf("j after a dropped g moved to %d, want 1", a.view.CursorRow)
+	}
+}
+
+// TestKeysDDOnlyInTheHistory: on a fetched page d says where it works and does
+// not arm a delete.
+func TestKeysDDOnlyInTheHistory(t *testing.T) {
+	a := newTestApp(t, textLines(3))
+	press(a, 'd')
+	if !strings.Contains(a.msg, "Verlauf") {
+		t.Fatalf("d on a fetched page said %q", a.msg)
+	}
+	press(a, 'd')
+	if a.prof != nil {
+		t.Fatal("dd ran without a profile")
+	}
+	if !strings.Contains(a.msg, "Verlauf") {
+		t.Fatalf("dd on a fetched page said %q", a.msg)
+	}
+}
+
+// TestKeysHeadingLevel: 2 jumps to the next level-2 heading, the shifted
+// character back. The digits are single presses here, not counts.
+func TestKeysHeadingLevel(t *testing.T) {
+	lines := textLines(6)
+	lines[0].Heading = 1
+	lines[2].Heading = 2
+	lines[4].Heading = 2
+	a := newTestApp(t, lines)
+
+	press(a, '2')
+	if a.view.CursorRow != 2 {
+		t.Fatalf("2 landed on %d, want 2", a.view.CursorRow)
+	}
+	press(a, '2')
+	if a.view.CursorRow != 4 {
+		t.Fatalf("second 2 landed on %d, want 4", a.view.CursorRow)
+	}
+	press(a, '"')
+	if a.view.CursorRow != 2 {
+		t.Fatalf("\" landed on %d, want 2", a.view.CursorRow)
+	}
+	press(a, '!')
+	if a.view.CursorRow != 0 {
+		t.Fatalf("! landed on %d, want 0", a.view.CursorRow)
+	}
+}
+
+// TestKeysQuitSetsTheFlag: q, Q and Ctrl-C leave through the quit flag the loop
+// reads, instead of a done return value threaded through every command.
+func TestKeysQuitSetsTheFlag(t *testing.T) {
+	for _, ev := range []*tcell.EventKey{
+		tcell.NewEventKey(tcell.KeyRune, 'q', tcell.ModNone),
+		tcell.NewEventKey(tcell.KeyRune, 'Q', tcell.ModNone),
+		tcell.NewEventKey(tcell.KeyCtrlC, 0, tcell.ModCtrl),
+	} {
+		a := newTestApp(t, textLines(2))
+		a.dispatch(ev)
+		if !a.quit {
+			t.Errorf("%v did not set quit", ev.Key())
+		}
+	}
+}
+
+// TestProgressUsesTheStatusRow: once the screen is up, a reader's progress
+// message belongs in the status row. Written to the terminal instead it leaves
+// tcell's model stale, and the next frame keeps the stale cells.
+func TestProgressUsesTheStatusRow(t *testing.T) {
+	a := newTestApp(t, textLines(3))
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatalf("init simulation screen: %v", err)
+	}
+	defer scr.Fini()
+	a.scr = scr
+	a.progress("lade")
+	w, h := scr.Size()
+	row := make([]rune, w)
+	for x := range row {
+		r, _, _, _ := scr.GetContent(x, h-1)
+		row[x] = r
+	}
+	if got := string(row); !strings.HasPrefix(got, "st: lade") {
+		t.Fatalf("status row reads %q", strings.TrimRight(got, " "))
+	}
+}
+
+// TestKeysUnboundIsSilent: a key with no command is unhandled and says nothing,
+// as before the table existed.
+func TestKeysUnboundIsSilent(t *testing.T) {
+	a := newTestApp(t, textLines(3))
+	res, err := a.disp.Feed(toKey(tcell.NewEventKey(tcell.KeyRune, 'z', tcell.ModNone)))
+	if err != nil || res != keymap.ResultUnhandled {
+		t.Fatalf("z gave %v, %v", res, err)
+	}
+	if a.msg != "" {
+		t.Fatalf("unbound key left %q", a.msg)
+	}
+}

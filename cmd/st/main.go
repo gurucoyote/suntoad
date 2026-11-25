@@ -25,6 +25,7 @@ import (
 	"suntoad/internal/ui/input"
 	"suntoad/internal/ui/prompt"
 	"suntoad/internal/viewer"
+	"suntoad/keymap"
 	"suntoad/nav"
 	"suntoad/profile"
 )
@@ -155,11 +156,17 @@ type app struct {
 	msg       string
 	// fontNote says which font a save used, or why it fell back.
 	fontNote string
-	// pendingG is true after one g, waiting for the second: gg is the top.
-	pendingG bool
-	// pendingD is true after one d in the history, waiting for the second:
-	// dd drops that line, as in vim.
-	pendingD bool
+	// keys and disp are the key table of the reading view and its pending
+	// state: gg, dd and the first d of dd live in the dispatcher now, not in a
+	// flag on the app (suntoad-5ah.2).
+	keys *keymap.Keymap
+	disp *keymap.Dispatcher
+	// curCtx is the deadline of the key being handled. The key table runs
+	// commands as closures, so the context travels through the app instead of
+	// a parameter.
+	curCtx context.Context
+	// quit is set by q, Q and Ctrl-C; the loop returns after the key.
+	quit bool
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -181,6 +188,8 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		cols = w
 	}
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op}
+	a.keys = a.buildKeymap()
+	a.disp = keymap.NewDispatcher(a.keys)
 	// One reader for the whole session: a key pressed while a page loads has to
 	// reach the wait, and two goroutines reading the terminal would race.
 	go a.pump()
@@ -263,7 +272,11 @@ func (a *app) load(ctx context.Context, target string, cols int) (page *browser.
 // progress is the reporter the loader writes to: one line says what is
 // happening, and the screen shows it at once.
 func (a *app) progress(msg string) {
-	a.msg = msg
+	a.msg = "st: " + msg
+	if a.page == nil {
+		// First page still loading: the message waits in msg for the first draw.
+		return
+	}
 	a.draw()
 }
 
@@ -302,12 +315,11 @@ func (a *app) loop(ctx context.Context) error {
 			a.reflow(ctx, newCols)
 		case *tcell.EventKey:
 			opCtx, cancel := a.opContext(ctx)
-			done, err := a.key(opCtx, ev)
+			a.curCtx = opCtx
+			a.msg = ""
+			a.dispatch(ev)
 			cancel()
-			if err != nil {
-				a.msg = err.Error()
-			}
-			if done {
+			if a.quit {
 				return nil
 			}
 		}
@@ -393,153 +405,153 @@ func (a *app) draw() {
 	a.scr.Show()
 }
 
-// key handles one keystroke. done means the visitor asked to leave.
-func (a *app) key(ctx context.Context, ev *tcell.EventKey) (done bool, err error) {
-	a.msg = ""
-	// gg is two keys: remember the first one, drop it on anything else.
-	gg := a.pendingG
-	a.pendingG = false
-	// dd is two keys as well; any other key cancels the first d.
-	dd := a.pendingD
-	if ev.Rune() != 'd' {
-		a.pendingD = false
+// dispatch hands one key press to the key table and reports what came back. A
+// command that fails leaves its message on the status line; Esc cancels an open
+// sequence (a first d or g) and clears the message.
+func (a *app) dispatch(ev *tcell.EventKey) {
+	res, err := a.disp.Feed(toKey(ev))
+	if err != nil {
+		a.msg = err.Error()
+		return
 	}
-	hl, hd, isHeading := headingJump(ev.Rune())
-	switch {
-	case ev.Key() == tcell.KeyCtrlC:
-		return true, nil
-	case ev.Rune() == 'q' || ev.Rune() == 'Q':
-		return true, nil
-	case ev.Rune() == 'j' || ev.Key() == tcell.KeyDown || ev.Key() == tcell.KeyCtrlN:
-		a.view.MoveDown()
-	case ev.Rune() == 'k' || ev.Key() == tcell.KeyUp || ev.Key() == tcell.KeyCtrlP:
-		a.view.MoveUp()
-	case ev.Rune() == ' ' || ev.Key() == tcell.KeyPgDn:
-		a.view.CursorRow += a.height()
-		a.view.EnsureBounds()
-	case ev.Rune() == 'b' || ev.Key() == tcell.KeyPgUp:
-		a.view.CursorRow -= a.height()
-		a.view.EnsureBounds()
-	case ev.Rune() == 'g':
-		if gg {
-			a.view.MoveTop()
-		} else {
-			a.pendingG = true
-			a.msg = "g: noch einmal g springt an den Anfang"
-		}
-	case ev.Rune() == 'h':
-		a.jump(nav.Heading, 0, 1)
-	case ev.Rune() == 'H':
-		a.jump(nav.Heading, 0, -1)
-	case ev.Rune() == 'l':
-		a.jump(nav.List, 0, 1)
-	case ev.Rune() == 'L':
-		a.jump(nav.List, 0, -1)
-	case ev.Rune() == 'e':
-		a.jump(nav.Field, 0, 1)
-	case ev.Rune() == 'E':
-		a.jump(nav.Field, 0, -1)
-	case isHeading:
-		a.jump(nav.Heading, hl, hd)
-	case ev.Rune() == 'G':
-		a.view.MoveBottom()
-	case ev.Key() == tcell.KeyTab:
-		a.nextLink(1)
-	case ev.Key() == tcell.KeyBacktab:
-		a.nextLink(-1)
-	case ev.Key() == tcell.KeyEnter:
-		if f := a.page.FieldAt(a.view.CursorRow); f != nil {
-			return false, a.activateField(ctx, f)
-		}
-		return false, a.follow(ctx)
-	case ev.Rune() == ':':
-		line, ok := a.ask(prompt.PromptCommand, ":", a.cmdHist)
-		if !ok || strings.TrimSpace(line) == "" {
-			return false, nil
-		}
-		a.cmdHist = append(a.cmdHist, line)
-		return a.command(ctx, line)
-	case ev.Rune() == 'd':
-		return false, a.dropVisit(dd)
-	case ev.Rune() == 'v':
-		a.showHistory()
-	case ev.Rune() == 'S':
-		// submit without editing: for a checkbox just toggled, or a search
-		// box whose value the visitor already typed
-		if f := a.fieldHere(); f != nil {
-			return false, a.submit(ctx, f)
-		}
-		a.msg = "hier ist kein Feld"
-	case ev.Rune() == 'B':
-		return false, a.back(ctx)
-	case ev.Rune() == 'F':
-		return false, a.forward(ctx)
-	case ev.Rune() == '/':
-		term, ok := a.ask(prompt.PromptSearchForward, "/", a.searchHist)
-		if !ok || term == "" {
-			return false, nil
-		}
-		a.searchHist = append(a.searchHist, term)
-		if !a.view.Search(term, 1) {
-			a.msg = "nicht gefunden: " + term
-		}
-	case ev.Rune() == '?':
-		term, ok := a.ask(prompt.PromptSearchBackward, "?", a.searchHist)
-		if !ok || term == "" {
-			return false, nil
-		}
-		a.searchHist = append(a.searchHist, term)
-		if !a.view.Search(term, -1) {
-			a.msg = "nicht gefunden: " + term
-		}
-	case ev.Rune() == 'n':
-		if !a.view.RepeatSearch(1) {
-			a.msg = "kein weiterer Treffer"
-		}
-	case ev.Rune() == 'N':
-		if !a.view.RepeatSearch(-1) {
-			a.msg = "kein frueherer Treffer"
-		}
-	case ev.Rune() == 'o':
-		// The picture on this line, read on request: a page can hide its words
-		// in an image (suntoad-rnj).
-		line := a.page.Lines[a.view.CursorRow]
-		if line.Image == "" {
-			a.msg = "hier ist kein Bild"
-			return false, nil
-		}
-		doc, err := browser.PictureText(ctx, a.sess, line.Image, statusLine)
-		if err != nil {
-			a.msg = err.Error()
-			return false, nil
-		}
-		w, _ := a.scr.Size()
-		page, err := browser.TextPage(ctx, a.sess, doc, line.Image, "Bildtext", w)
-		if err != nil {
-			a.msg = err.Error()
-			return false, nil
-		}
-		a.pushHist(entry{page: a.page, row: a.view.CursorRow})
-		a.fwd = nil
-		a.setPage(page)
-		a.msg = "Bild gelesen: B kommt zurück"
-	case ev.Rune() == 'r':
-		// A scan is read a few pages at a time; this is the key that asks for
-		// more (suntoad-ehc).
-		if a.page.More == nil {
-			a.msg = "nichts mehr zu lesen"
-			return false, nil
-		}
-		n, err := a.page.More(ctx, statusLine)
-		if err != nil {
-			a.msg = err.Error()
-			return false, nil
-		}
-		w, _ := a.scr.Size()
-		a.reflow(ctx, w)
-		a.msg = fmt.Sprintf("%d Seite(n) nachgelesen", n)
+	if res == keymap.ResultCancelled {
+		a.msg = ""
 	}
-	return false, nil
+}
+
+// toKey translates a tcell event into the terminal-free key of the keymap
+// package. Shift+Tab counts as Tab with Shift; Ctrl+letter becomes the rune with
+// Ctrl, which is how tcell reports it. Shift is dropped from a printable rune:
+// the character already carries the case, and binding 'S' must not need a
+// shift flag a terminal may or may not send.
+func toKey(ev *tcell.EventKey) keymap.Key {
+	mod := keymap.ModNone
+	if ev.Modifiers()&tcell.ModShift != 0 {
+		mod |= keymap.ModShift
+	}
+	if ev.Modifiers()&tcell.ModCtrl != 0 {
+		mod |= keymap.ModCtrl
+	}
+	if ev.Modifiers()&tcell.ModAlt != 0 {
+		mod |= keymap.ModAlt
+	}
+
+	switch ev.Key() {
+	case tcell.KeyRune:
+		return keymap.Key{Code: keymap.KeyRune, Rune: ev.Rune(), Mod: mod &^ keymap.ModShift}
+	case tcell.KeyEscape:
+		return keymap.KeyOf(keymap.KeyEsc)
+	case tcell.KeyEnter:
+		return keymap.Key{Code: keymap.KeyEnter, Mod: mod}
+	case tcell.KeyTab:
+		return keymap.Key{Code: keymap.KeyTab, Mod: mod}
+	case tcell.KeyBacktab:
+		return keymap.Key{Code: keymap.KeyTab, Mod: mod | keymap.ModShift}
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		return keymap.KeyOf(keymap.KeyBackspace)
+	case tcell.KeyDelete:
+		return keymap.KeyOf(keymap.KeyDelete)
+	case tcell.KeyUp:
+		return keymap.KeyOf(keymap.KeyUp)
+	case tcell.KeyDown:
+		return keymap.KeyOf(keymap.KeyDown)
+	case tcell.KeyLeft:
+		return keymap.KeyOf(keymap.KeyLeft)
+	case tcell.KeyRight:
+		return keymap.KeyOf(keymap.KeyRight)
+	case tcell.KeyHome:
+		return keymap.KeyOf(keymap.KeyHome)
+	case tcell.KeyEnd:
+		return keymap.KeyOf(keymap.KeyEnd)
+	case tcell.KeyPgUp:
+		return keymap.KeyOf(keymap.KeyPgUp)
+	case tcell.KeyPgDn:
+		return keymap.KeyOf(keymap.KeyPgDn)
+	default:
+		if ev.Key() >= tcell.KeyCtrlA && ev.Key() <= tcell.KeyCtrlZ {
+			return keymap.Key{
+				Code: keymap.KeyRune,
+				Rune: rune('a' + (ev.Key() - tcell.KeyCtrlA)),
+				Mod:  mod | keymap.ModCtrl,
+			}
+		}
+	}
+	return keymap.KeyOf(keymap.KeyNone)
+}
+
+// commandPrompt opens the colon line and runs what was typed.
+func (a *app) commandPrompt() {
+	line, ok := a.ask(prompt.PromptCommand, ":", a.cmdHist)
+	if !ok || strings.TrimSpace(line) == "" {
+		return
+	}
+	a.cmdHist = append(a.cmdHist, line)
+	done, err := a.command(a.curCtx, line)
+	if err != nil {
+		a.msg = err.Error()
+	}
+	if done {
+		a.quit = true
+	}
+}
+
+// searchPrompt asks for a term and searches the visible lines in dir's
+// direction. dir < 0 uses '?' and searches backwards.
+func (a *app) searchPrompt(dir int) {
+	kind, prefix := prompt.PromptSearchForward, "/"
+	if dir < 0 {
+		kind, prefix = prompt.PromptSearchBackward, "?"
+	}
+	term, ok := a.ask(kind, prefix, a.searchHist)
+	if !ok || term == "" {
+		return
+	}
+	a.searchHist = append(a.searchHist, term)
+	if !a.view.Search(term, dir) {
+		a.msg = "nicht gefunden: " + term
+	}
+}
+
+// readImage reads the picture on the current line on request: a page can hide
+// its words in an image (suntoad-rnj). Never automatic - every picture is an
+// OCR run.
+func (a *app) readImage() error {
+	line := a.page.Lines[a.view.CursorRow]
+	if line.Image == "" {
+		a.msg = "hier ist kein Bild"
+		return nil
+	}
+	doc, err := browser.PictureText(a.curCtx, a.sess, line.Image, a.progress)
+	if err != nil {
+		return err
+	}
+	w, _ := a.scr.Size()
+	page, err := browser.TextPage(a.curCtx, a.sess, doc, line.Image, "Bildtext", w)
+	if err != nil {
+		return err
+	}
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
+	a.fwd = nil
+	a.setPage(page)
+	a.msg = "Bild gelesen: B kommt zurück"
+	return nil
+}
+
+// morePages reads the next pages of a scan; the page says so in its text until
+// the visitor asks (suntoad-ehc).
+func (a *app) morePages() error {
+	if a.page.More == nil {
+		a.msg = "nichts mehr zu lesen"
+		return nil
+	}
+	n, err := a.page.More(a.curCtx, a.progress)
+	if err != nil {
+		return err
+	}
+	w, _ := a.scr.Size()
+	a.reflow(a.curCtx, w)
+	a.msg = fmt.Sprintf("%d Seite(n) nachgelesen", n)
+	return nil
 }
 
 // jump moves the cursor to the next target of a kind, or says why it cannot.
@@ -660,7 +672,7 @@ func (a *app) follow(ctx context.Context) error {
 
 func (a *app) open(ctx context.Context, target string) error {
 	cols, _ := a.scr.Size()
-	page, err := browser.LoadWith(ctx, a.sess, target, cols, statusLine)
+	page, err := browser.LoadWith(ctx, a.sess, target, cols, a.progress)
 	if err != nil {
 		return err
 	}
@@ -810,17 +822,13 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	return a.submit(ctx, f)
 }
 
-// dropVisit is dd in the history: the first d asks for the second, the second
-// removes that visit from the profile and leaves the cursor on the next line.
-// On a fetched page it says where it works instead of doing nothing.
-func (a *app) dropVisit(second bool) error {
+// dropVisit is the second d in the history: it removes that visit from the
+// profile and leaves the cursor on the next line. The first d only asks; that
+// half lives in the key table (keys.go), so this command is the delete alone.
+// On a page that is not the history it does nothing and says so.
+func (a *app) dropVisit() error {
 	if !a.page.Built {
 		a.msg = "dd löscht nur im Verlauf (v)"
-		return nil
-	}
-	if !second {
-		a.pendingD = true
-		a.msg = "d noch einmal drücken löscht diese Zeile"
 		return nil
 	}
 	entries := a.prof.History()

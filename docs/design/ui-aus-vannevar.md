@@ -1,6 +1,7 @@
 # UI-Ausbau: vannevar-Funktionen nach st
 
-Status: entschieden 2026-11-25 (Martin), Umsetzung offen. Epic `suntoad-5ah`.
+Status: entschieden 2026-11-25 (Martin), Umsetzung läuft. Epic `suntoad-5ah`.
+Gebaut: `.1` (Eingabezeile), `.2` (keymap-Dispatcher ohne Zählpräfixe).
 
 ## Die Entscheidung
 
@@ -31,7 +32,7 @@ hat heute nur HTML-Quelltext und ausgelegte Zeilen.
 ## Reihenfolge (Tickets)
 
 1. `suntoad-5ah.1` Eingabezeile und Prompt (Verlauf, Vervollständigung, Ctrl-W)
-2. `suntoad-5ah.2` keymap-Dispatcher (Sequenzen, Zählpräfixe, Esc setzt zurück)
+2. `suntoad-5ah.2` keymap-Dispatcher (Sequenzen, Esc setzt zurück; Zählpräfixe offen, siehe unten)
 3. `suntoad-5ah.3` shell-Kapselung, Ctrl-Z-Suspend, Statusmeldungsliste `:sl`
 4. `suntoad-5ah.4` Puffer (mehrere Dokumente, `:ls`, `:b`, Shift-Enter)
 5. `suntoad-5ah.5` Listenansichten: Öffnen-Dialog, `:fzopen`
@@ -51,6 +52,43 @@ hat heute nur HTML-Quelltext und ausgelegte Zeilen.
   `input.FromTcell` Ctrl-C als Rune mit ModCtrl liefert und der Prompt nur
   Ctrl-W kennt. Übernommen wird das Verhalten von suntoad.
 
+## Sichtbare Zeile und gespeicherte Zeile (Martins Hinweis, 2026-11-25 20:35)
+
+vannevar trennt im Betrachter zwei Dinge, die in suntoad heute halb zusammenfallen:
+
+- die Zeile im Speicher: `viewer.Document.RawLines`, `[][]rune`. Das ist der
+  Satz, aus dem `:w` die Datei schreibt, samt Link-Ziel im Text.
+- die sichtbare Zeile: `FormatLines` trennt Link-Segmente ab und bricht an der
+  Terminalbreite um. Das ist, was auf dem Schirm steht und was Suche und Cursor
+  zählen.
+
+suntoad hat den zweiten Teil sauber: `browser.Line` trägt `Text` (angezeigt) und
+daneben `Links` mit `Col` und `Href` - das Ziel wird nicht gezeigt, bleibt aber
+an der Zeile -, dazu `Heading`, `Field`, `ListStart`, `Image`. Was fehlt, ist
+die Quellzeile: der HTML- oder Markdown-Satz, aus dem die Zeile entstand.
+
+Folgen für den Ausbau:
+
+- `.7` muss beide Ebenen liefern: Quellzeile (schreibbar) und Anzeigezeile
+  (lesbar), mit einer Zuordnung Zeile -> Quellzeile, die Umbrüche übersteht.
+- `.8` schreibt die Quellzeile, nie die Anzeigezeile. Sonst geht beim `:w` jedes
+  Link-Ziel verloren, das nie auf dem Schirm stand.
+- `.6` (Filteransicht) sucht in der Quellzeile und zeigt die Treffer in der
+  Anzeige - dieselbe Zuordnung.
+- `.9` kopiert die Anzeigezeile, also das, was der Leser hört, nicht die Quelle.
+
+## Ziffern: Stufen, nicht Zähler (Martins Entscheidung, 2026-11-25 20:46)
+
+In der Lesensicht bleiben 1 bis 6 die Überschriftstufen. Zähler wären dort
+ohnehin fast nur für j, Tab und b zu gebrauchen, und dafür liest man nicht
+ab: h, l, e, Tab und die Stufen springen nach Struktur, die Statuszeile nennt
+ohnehin "7/23".
+
+Zähler kommen deshalb nur dort, wo die Ziffern frei sind: im Bearbeiten-Modus
+(`.8`). Dort sind Überschriftensprünge sinnlos, also schaltet der Wechsel dorthin
+`SetCountDigits` ein (3dd, d2w), und der Wechsel zurück wieder aus. Nichts von
+der Lesetasten-Belegung geht dabei verloren.
+
 ## Funktionsliste für die Abnahme (suntoad-5ah.10)
 
 Spalte "st" bleibt leer, bis das Abnahme-Ticket sie füllt. "Ort" ist die Datei
@@ -60,7 +98,8 @@ Bewegung und Lesen
 
 | Funktion | Ort | st | Ticket |
 | --- | --- | --- | --- |
-| h/j/k/l mit Zählpräfix, Pfeile | keymap/, run/keys.go | offen | .2 |
+| h/j/k/l, Pfeile, Ctrl-N/Ctrl-P | keymap/, cmd/st/keys.go | gebaut | .2 |
+| Zählpräfixe (3j, d2d) | keymap.SetCountDigits | nur im Edit-Modus, ab .8 | .8 |
 | Leertaste/b, Bild auf/ab | shell/shell.go | vorhanden | - |
 | 0/^/$ Zeilenanfang/-ende (nur im Editor) | editor.go | offen | .8 |
 | gg/G | run/keys.go | vorhanden | - |
