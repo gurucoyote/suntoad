@@ -184,8 +184,15 @@ func TestSecondReadComesFromTheCache(t *testing.T) {
 			t.Errorf("the second read warns about OCR again: %q", m)
 		}
 	}
-	if len(said) != 1 || !strings.Contains(said[0], "from the cache") {
+	// The phases of the load are reported as well, so the cache line is one of
+	// several; what matters is that it is there and that nothing warns about
+	// OCR work (suntoad-3yu).
+	joined := strings.Join(said, "\n")
+	if !strings.Contains(joined, "from the cache") {
 		t.Errorf("the second read did not come from the cache: %v", said)
+	}
+	if strings.Contains(joined, "needs OCR") {
+		t.Errorf("the second read warns about OCR: %v", said)
 	}
 }
 
@@ -235,12 +242,16 @@ func TestPageWithTextIsNotRead(t *testing.T) {
 	if _, _, err := pdfdoc.BuildHTML(p, "file://"+absOf(t, "../../testdata")+"/", absOf(t, "../../testdata"), "probe.pdf", out, pdfdoc.Options{Tagged: true}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	said := 0
-	if _, err := LoadWith(context.Background(), fetch.New(), out, 60, func(string) { said++ }); err != nil {
+	// The load reports its phases (suntoad-3yu); what must not appear is a word
+	// about OCR, because a PDF with its own text has nothing to recognise.
+	var said []string
+	if _, err := LoadWith(context.Background(), fetch.New(), out, 60, func(msg string) { said = append(said, msg) }); err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if said != 0 {
-		t.Errorf("the reader spoke %d time(s) about a page that has text", said)
+	for _, m := range said {
+		if strings.Contains(m, "OCR") || strings.Contains(m, "no text layer") {
+			t.Errorf("the reader spoke about OCR for a page that has text: %q", m)
+		}
 	}
 }
 
