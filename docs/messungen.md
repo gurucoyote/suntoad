@@ -1448,3 +1448,30 @@ Scans - deren Datei fehlt.
 Was im gohkr-Bericht steht, bleibt als Vergleich: 147 s mit dem Go-Rasterer
 gegen 387 s mit poppler, 94,9 ausgeglichen bei jener Messung.
 
+## Chrome gegen Engine beim Zeilenbau (2026-11-25, suntoad-cp4)
+
+Frage Martins: was macht Chrome (der CDP-Weg) aus den Zeilen, die bei uns
+zerfallen? Gemessen mit echtem Chrome ueber CDP, dieselbe Seite, dieselbe Breite
+(794 px, das ist die A4-Seite aus dem Ticket):
+
+    Emulation.setDeviceMetricsOverride width=794 height=1123 deviceScaleFactor=1
+    https://vuejs.org/  ->  Absatz "An approachable, performant and versatile
+                            framework for building web user interfaces."
+    Chrome: Absatzbreite 960 px (bei 1280 px Fenster) bzw. 794 px Viewport,
+            Zeilenkaesten ueber Range.getClientRects: 1 Zeile, 11 Woerter
+    Body gesamt: 136 Zeilenkaesten
+
+Suntoad, gleiche Seite, 100 Spalten (entspricht 794 px):
+
+    vuejs.org: 111 Zeilen, 230 Woerter, 46 Ein-Wort-Zeilen (41 Prozent)
+
+Chrome bricht denselben Absatz also in EINE Zeile, die Engine in vier, davon
+drei mit einem einzigen Wort ("An", "approachable,", "performant" auf
+y=362,5 / 389,5 / 416,5, je 27 px auseinander). Der Unterschied liegt damit im
+Layout der Engine, nicht in unserem Zeilenbau: textlayer gibt weiter, was gemalt
+wird, und ein einfacher Absatz - auch in einem Flex-Container - wird von der
+Engine richtig gebrochen.
+
+Die Textschicht ist bei Chrome entsprechend unauffaellig: ein Absatz, ein Satz,
+keine Wort-fuer-Wort-Zeilen.
+
