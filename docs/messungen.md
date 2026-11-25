@@ -1405,3 +1405,46 @@ Eintrag war ein Leerzeichen statt des Zeichens U+3000, weil beim Erzeugen eine
 Escapesequenz verloren ging. Das Wörterbuch wird deshalb jetzt aus der
 Konfiguration geschnitten und gegen die Prüfsumme gehalten.
 
+## Abnahme gegen gohkr (2026-11-25, suntoad-2g7.8)
+
+Die Uebernahme soll bewiesen sein, nicht behauptet. Befehl fuer die Karten:
+
+    python3 scripts/abnahme-cards.py
+
+Dahinter: `/tmp/gohkr` (der alte Go-Port, mit denselben Gewichten) und
+`/tmp/stocr` auf `testdata/cards/card-01..03.png`; gezaehlt wird, wie viele der
+gohkr-Zeilen in suntoads PDF-Text wieder auftauchen.
+
+    card-01: gohkr 10 Zeilen, davon 10 in suntoads Text (100%)
+    card-02: gohkr 14 Zeilen, davon 13 in suntoads Text (93%)
+       fehlt: '冰'
+    card-03: gohkr 10 Zeilen, davon 10 in suntoads Text (100%)
+    zusammen: 33 von 34 Zeilen (97,1%)
+
+Die Abweichung ist erklaert, nicht offen: die Erkennung ist gleich (Blockliste
+und Zeilen sind auf allen drei Karten identisch), nur das Schreiben verliert das
+Zeichen 冰 - die eingebettete Schrift Lora hat dafuer keinen Glyphen, und ein
+Zeichen ohne Glyphe kann kein PDF-Textlayer tragen. Fuer lateinische Scans ist das
+ohne Wirkung; ein Ticket fuer einen Rueckfall auf eine Schrift mit groesserer
+Abdeckung ist notiert.
+
+Die 80-Seiten-Messung aus gohkr (`FrontAll2511_80_klein.pdf`, 1.8 GB, kein
+Textlayer) ist nicht wiederholbar: die Datei lag in einem temporaeren Ordner und
+ist von der Platte. Statt eine Zahl zu erfinden, ein Ersatz mit gleicher Form:
+`testdata/probe.html` bei 200 dpi gerastert, 80 Seiten daraus gebaut, dann
+
+    SUNTOAD_OCR_MODELS=... stocr /tmp/80-seiten.pdf /tmp/80-seiten-text.pdf
+
+    GESAMT 137,37 s, RSS 6.519.972 KB, 80 von 80 Seiten geschrieben
+    je Seite 1,72 s bei 200 dpi
+
+Trefferquote gegen den bekannten Seitentext (acht erwartete Zeichenketten je
+Seite: "Kapitel eins", beide Absaetze, "Unterkapitel", beide Listenpunkte,
+"Name", "Wert"): 640 von 640, also 100 Prozent auf allen 80 Seiten. Das ist
+scharfer als gohkrs eigene Messung, weil die Vorlage hier bekannt ist und nicht
+selbst wieder als Referenz dient; es ersetzt aber nicht die 80 Seiten echter
+Scans - deren Datei fehlt.
+
+Was im gohkr-Bericht steht, bleibt als Vergleich: 147 s mit dem Go-Rasterer
+gegen 387 s mit poppler, 94,9 ausgeglichen bei jener Messung.
+

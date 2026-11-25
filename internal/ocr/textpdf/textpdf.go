@@ -98,22 +98,19 @@ func writeBlock(page *pdfkit.Page, font *pdfkit.Font, b blocks.Block, h int, sca
 		if i < len(boxes) {
 			box = boxes[i]
 		}
-		size := float64(box[3]-box[1]) * scale * 0.8
-		if size < 1 {
-			size = 1
-		}
-		// PDF counts from the bottom of the page, the picture from the top, and
-		// the baseline sits a little above the line's lower edge.
-		x := float64(box[0]) * scale
-		y := float64(h-box[3])*scale + size*0.2
+		size := lineSize(box, scale, b.Rotation)
+		x, y, angle := anchor(box, h, scale, size, b.Rotation)
 
 		page.Save()
-		if b.Rotation != 0 {
-			cx := float64(box[0]+box[2]) / 2 * scale
-			cy := float64(h-(box[1]+box[3])/2) * scale
-			page.Translate(cx, cy)
-			page.Rotate(-float64(b.Rotation))
-			page.Translate(-cx, -cy)
+		if angle != 0 {
+			// The line is drawn along its own direction: the origin moves to the
+			// corner the text starts from, then the frame turns. Turning around
+			// the page instead puts the words beside the page, and a reader finds
+			// nothing there - that is how the first version lost exactly the
+			// lines read sideways and upside down.
+			page.Translate(x, y)
+			page.Rotate(angle)
+			x, y = 0, 0
 		}
 		page.SetFont(font, size)
 		if !visible {
@@ -125,6 +122,42 @@ func writeBlock(page *pdfkit.Page, font *pdfkit.Font, b blocks.Block, h int, sca
 		_ = page.Text(x, y, line)
 		page.Restore()
 	}
+}
+
+// lineSize is the height of the letters. A line read sideways is as tall as its
+// box is wide: taking the box height there gives a font many times too large,
+// and the words run off the page.
+func lineSize(box [4]int, scale float64, rotation int) float64 {
+	var px int
+	if rotation == 90 || rotation == 270 {
+		px = box[2] - box[0]
+	} else {
+		px = box[3] - box[1]
+	}
+	size := float64(px) * scale * 0.8
+	if size < 1 {
+		return 1
+	}
+	return size
+}
+
+// anchor is where a line starts and which way it runs. The picture counts from
+// the top left, the page from the bottom left; a line read at an angle starts at
+// the corner the turn leaves it with, so it covers its box and not the paper
+// beside it.
+func anchor(box [4]int, h int, scale, size float64, rotation int) (x, y, angle float64) {
+	left, top := float64(box[0])*scale, float64(h-box[1])*scale
+	right, bottom := float64(box[2])*scale, float64(h-box[3])*scale
+	switch rotation {
+	case 90: // read upwards: from the lower left corner
+		return left + size*0.2, bottom, 90
+	case 180: // upside down: from the upper right corner
+		return right, top, 180
+	case 270: // read downwards: from the upper right corner
+		return right, top, -90
+	}
+	// Level text sits a little above the line's lower edge, on its baseline.
+	return left, bottom + size*0.2, 0
 }
 
 // textFont loads the face this repository embeds. One face is enough: the text
