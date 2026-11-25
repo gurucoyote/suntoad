@@ -89,6 +89,23 @@ Zähler kommen deshalb nur dort, wo die Ziffern frei sind: im Bearbeiten-Modus
 `SetCountDigits` ein (3dd, d2w), und der Wechsel zurück wieder aus. Nichts von
 der Lesetasten-Belegung geht dabei verloren.
 
+## Was aus .3 nicht kam: die shell-Kapselung
+
+vannevars `internal/ui/shell` (408 Zeilen) fuehrt den Ereignis-Loop und die
+Tastenverteilung zusammen: Prompt-Handling, Edit-Modus, Esc, dann die Tabelle,
+dann der eigene Rest-Switch. In suntoad liegt die Verteilung seit `.2` in
+`cmd/st/keys.go` (keymap), der Prompt in `internal/ui/prompt`, und der Loop in
+`cmd/st/main.go` ist rund 40 Zeilen.
+
+Ein Uebernehmen der shell haette die Verteilung wieder aus der keymap
+herausgezogen und suntoads Eigenheiten gekostet: `pump` als einziger Leser,
+Abbruch von Holen und Satz mit q, Fortschrittszeile waehrend des Ladens,
+Relayout bei Resize. Diese vier sind aelter und besser als vannevars Loop, der
+waehrend des Ladens keine Taste liest.
+
+Deshalb: Loop bleibt in cmd/st, kein shell-Paket. Gebaut wurden die zwei
+fehlenden Bedienungen selbst (Ctrl-Z, `:sl`) plus `:s`.
+
 ## Funktionsliste für die Abnahme (suntoad-5ah.10)
 
 Spalte "st" bleibt leer, bis das Abnahme-Ticket sie füllt. "Ort" ist die Datei
@@ -117,7 +134,7 @@ Suche
 | Eingabezeile mit Verlauf, Tab-Vervollständigung, Ctrl-W, Cursor | prompt, input, wordbreak | gebaut | .1 |
 | Suchverlauf im Prompt (Up/Down) | prompt, searchHistory | gebaut | .1 |
 | Filteransicht :fv, Suche im Quelldokument | run/filtered_view.go | offen | .6 |
-| :s Position, :sl Statusmeldungen | run/run.go, status_view.go | offen | .3 |
+| :s Zeilennummer, :sl Statusmeldungen | run/run.go, status_view.go | gebaut | .3 |
 
 Dokumente
 
@@ -131,8 +148,8 @@ Dokumente
 | Öffnen-Dialog (Dateibaum) | run/open_view.go | offen | .5 |
 | Fuzzy-Öffnen über den Baum | run/fzopen.go | offen | .5 |
 | Verlauf als Liste, Cursorzeile | run/showHistory | teilweise (v) | - |
-| Esc schließt Dialoge | shell, handleEscape | offen | .3 |
-| Ctrl-Z suspendieren | run/suspendApp | offen | .3 |
+| Esc verwirft offene Sequenzen | shell, handleEscape | gebaut | .2 |
+| Ctrl-Z suspendieren | run/suspendApp | gebaut | .3 |
 
 Editor und Schreiben
 

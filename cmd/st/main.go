@@ -14,7 +14,9 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -167,6 +169,9 @@ type app struct {
 	curCtx context.Context
 	// quit is set by q, Q and Ctrl-C; the loop returns after the key.
 	quit bool
+	// suspending is true while Ctrl-Z holds the terminal. The pump must not
+	// read a Fini'd screen as a closed terminal in that time.
+	suspending atomic.Bool
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -213,8 +218,17 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 func (a *app) pump() {
 	defer close(a.events)
 	for {
+		// While Ctrl-Z holds the terminal the screen is Fini'd and PollEvent
+		// has nothing to give; that is not a closed terminal.
+		if a.suspending.Load() {
+			time.Sleep(20 * time.Millisecond)
+			continue
+		}
 		ev := a.scr.PollEvent()
 		if ev == nil {
+			if a.suspending.Load() {
+				continue
+			}
 			return
 		}
 		a.events <- ev
@@ -391,6 +405,11 @@ func (a *app) draw() {
 	}
 	if a.msg != "" {
 		status = a.msg
+		// Keep a history of what was said (:sl). appendMessage dedupes
+		// nothing, so compare with the last entry: draw runs on every key.
+		if msgs := a.view.Messages; len(msgs) == 0 || msgs[len(msgs)-1] != a.msg {
+			a.view.SetStatus(a.msg)
+		}
 	}
 	a.view.Status = status
 	if err := a.view.RenderScreen(a.scr); err != nil {
@@ -789,6 +808,7 @@ func (a *app) runPrompt() (string, bool) {
 var commandNames = []string{
 	"display", "help", "next", "open", "prev", "quit", "reload",
 	"removeHistory", "saveDocx", "saveEpub", "saveHtml", "saveImage", "savePdf",
+	"status",
 }
 
 // commandCompletion hands the whole list over; the prompt filters by prefix and
@@ -878,6 +898,44 @@ func (a *app) showHistory() {
 		word = "Seite"
 	}
 	a.msg = fmt.Sprintf("Verlauf: %d %s, Enter öffnet, B kommt zurück", n, word)
+}
+
+// gotoLine is :s, the way to a line by number (1-based, as the status line
+// counts). Without a number it only says where the cursor is.
+func (a *app) gotoLine(rest string) {
+	n := len(a.view.Lines)
+	if rest == "" {
+		a.msg = fmt.Sprintf("Zeile %d von %d", a.view.CursorRow+1, n)
+		return
+	}
+	want, err := strconv.Atoi(strings.TrimSpace(rest))
+	if err != nil || want < 1 {
+		a.msg = "wohin? :s <zeile>"
+		return
+	}
+	want = min(want, n)
+	a.view.CursorRow = want - 1
+	a.view.EnsureBounds()
+	a.msg = fmt.Sprintf("Zeile %d von %d", a.view.CursorRow+1, n)
+}
+
+// showMessages puts the status messages on screen as a page (:sl), newest
+// first. The viewer keeps the last 50; a page lets a screenreader walk them
+// line by line instead of hearing the newest one scroll past.
+func (a *app) showMessages() {
+	msgs := a.view.Messages
+	if len(msgs) == 0 {
+		a.msg = "noch keine Meldungen"
+		return
+	}
+	items := make([]browser.ListItem, 0, len(msgs))
+	for _, m := range slices.Backward(msgs) {
+		items = append(items, browser.ListItem{Text: m})
+	}
+	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
+	a.fwd = nil
+	a.setPage(browser.ListPage("Meldungen", items))
+	a.msg = fmt.Sprintf("%d Meldung(en), B kommt zurück", len(items))
 }
 
 // historyPage builds the history page, newest first, one line per visit.

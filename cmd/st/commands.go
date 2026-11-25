@@ -68,6 +68,12 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			return false, nil
 		}
 		return false, a.setDisplay(ctx, d)
+	case "s", "position", "goto":
+		a.gotoLine(rest)
+		return false, nil
+	case "sl", "status", "meldungen":
+		a.showMessages()
+		return false, nil
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -398,6 +404,8 @@ func helpPage() *browser.Page {
 		":saveEpub <datei>  ein EPUB-Buch der Seite sichern",
 		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
 		":display [read|md|html]  die Ansicht wechseln; ohne Wort der Reihe nach",
+		":status           die letzten Statusmeldungen als Liste (auch: sl)",
+		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
 		":help             diese Liste (auch: h)",
 		":quit             beenden (auch: q)",
 		"",
