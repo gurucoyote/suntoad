@@ -533,3 +533,41 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 `scripts/build.sh` exit 0 (st, html2pdf, stocr im Wurzelverzeichnis).
+
+## Stand 2026-11-25, 21:15: Ctrl-Z, :sl, :s; shell-Paket bewusst nicht
+
+Fertig und belegt (Commit 951dc82), Ticket `suntoad-5ah.3` zu:
+
+- Ctrl-Z: `cmd/st/suspend_unix.go` (build tag unix) - Fini, SIGTSTP an sich
+  selbst, nach dem Aufwachen Init und Sync; `suspend_other.go` sagt auf
+  Systemen ohne Job-Control, dass es das nicht gibt. In tmux belegt: Prozess
+  steht in T, die Shell zeigt Prompt und "[1]+ Stopped", `fg` holt st mit
+  vollständigem Bild zurück, Tasten wirken sofort.
+- Fallstrick dabei: `pump()` las ein Fini'des Terminal als geschlossenes
+  Terminal und hätte die Sitzung beendet. `a.suspending` (atomic.Bool) hält
+  den Leser an, solange Ctrl-Z gilt.
+- `:sl` (`:status`, `:meldungen`): die letzten 50 Meldungen als eigene Seite,
+  neueste zuerst, B zurück. `draw()` sammelt jede Meldung über
+  `viewer.SetStatus`/`appendMessage`, mit Dedupe gegen die letzte.
+- `:s <zeile>` (`:position`, `:goto`): springt zu einer Zeilennummer, ohne
+  Zahl nennt es die Position ("Zeile 10 von 23").
+- `helpPage` und `commandNames` nachgezogen.
+
+Nicht gebaut, mit Grund im Entwurf (Abschnitt "Was aus .3 nicht kam"): das
+shell-Paket aus vannevar. Es vereinigt Loop und Tastenverteilung; in suntoad
+liegt die Verteilung seit `.2` in `cmd/st/keys.go` und der Loop ist rund 40
+Zeilen. Übernehmen hieße, die Verteilung wieder herauszuziehen und pump,
+Abbruch mit q, Fortschrittszeile und Resize-Relayout zu verlieren.
+
+Nächster Schritt: `suntoad-5ah.4` (Puffer: `:ls`, `:b`, Shift-Enter), danach
+`.5` (Öffnen-Dialog, `:fzopen`).
+
+Was man nicht annehmen darf:
+
+- Ctrl-Z ist nur unter Unix da; `suspend_other.go` meldet es als nicht
+  vorhanden. Ein Test dafür gibt es nicht - der Weg ist nur in tmux belegt.
+- `:sl` sammelt nur, was über die Statuszeile geht. Meldungen, die nur in
+  `a.msg` landen und nie gezeichnet werden, fehlen (praktisch: keine).
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
+`scripts/build.sh` exit 0.
