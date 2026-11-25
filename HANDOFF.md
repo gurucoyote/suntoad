@@ -696,3 +696,45 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-25, 23:50: Rohzeilen-Dokument (suntoad-5ah.7)
+
+Fertig und belegt (Commit 041f020), Ticket `.7` zu:
+
+- `internal/browser/source.go`: `Source` hält die Zeilen einer Text- oder
+  Markdown-Datei so, wie die Datei sie hat - `Lines` ohne Zeilenende, `Ends`
+  mit dem Zeilenende jeder Zeile. `Bytes()` gibt die Datei byte-gleich zurück,
+  auch bei gemischten Zeilenenden; nichts wird normalisiert. `View(cols)` legt
+  für den Schirm aus und nennt zu jeder Anzeigezeile die Quellzeile.
+  `EditableName` erlaubt nur Text und Markdown.
+- `Page.Src` wird beim Laden einer lokalen Textdatei gefüllt und bleibt sonst
+  nil (Seite aus dem Netz, PDF, DOCX, EPUB).
+- Taste `R` und `:raw` zeigen die Quelle mit den Zeilen, die die Leseansicht
+  verbirgt (etwa das Linkziel); `R`, `B` oder Esc gehen zurück. Ein Resize legt
+  neu aus und hält die Quellzeile unter dem Cursor. Ein Pufferwechsel behält
+  die Rohzeilen, weil sie an der Seite hängen.
+- Nebenbei repariert: `reflow` schickte Filter-, Dialog- und Quellansicht beim
+  Resize in die Verlaufsseite. Jetzt baut jede Ansicht sich selbst neu auf.
+
+Tests: `internal/browser/source_test.go` (Byte-Rückweg für acht Zeilenende-
+Arten, Lines und Ends getrennt, EditableName, Umbruch samt Zuordnung, Tabs,
+Markdown-Datei mit Quelle, PDF ohne Quelle) und `cmd/st/raw_test.go`
+(Umschalten, Meldung ohne Quelle, Cursorzeile über Umbrüche, neue Breite).
+In tmux belegt: notiz.md zeigt mit R das Linkziel, Resize auf 40 bricht neu um,
+R kehrt zurück, Pufferwechsel behält die Quelle.
+
+Nächster Schritt: `suntoad-5ah.8` (Editor: Edit-Modus auf diesen Zeilen,
+Undo/Redo, `:w`, `:new`).
+
+Was man nicht annehmen darf:
+
+- `:w` gibt es noch nicht; die Quelle ist bis .8 nur lesbar.
+- Eine *.txt-Datei wird weiterhin durch den Leser und die Engine gelegt; `R`
+  zeigt die Rohfassung, nicht die Leseansicht.
+- Suche und Filter arbeiten in der Quellansicht auf den Anzeigezeilen. Ein
+  Begriff, der über einen Umbruch verteilt ist, wird dort nicht gefunden.
+- Eine Datei ohne Zeilenende am Ende behält das beim Schreiben (Ends ist "").
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
+`scripts/build.sh` exit 0.
