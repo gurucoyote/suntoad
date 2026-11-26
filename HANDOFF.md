@@ -915,3 +915,21 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (34 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 00:35: Entscheidung gegen stdin
+
+Martin hat am 27.11. entschieden: st liest nicht von der Standardeingabe.
+Ticket `suntoad-v66` ist zu, im Entwurf (`docs/design/ui-aus-vannevar.md`) steht
+die Zeile jetzt als "nicht uebernommen" mit Grund.
+
+Die Gruende, kurz: st ist ein Browser, kein Filter; eine temporaere Datei hat
+alles, was eine Pipe nicht hat (Pfad, Name, `:w`, `:e`, Meldung bei Aenderung
+von aussen, Verlauf); das pandoc-Routing haengt am Dateinamen, ein Pipe-ODT
+braeuchte ein `-f`; ohne Pipe haengt der Aufruf bis zum Dateiende, und ein
+Fehlgriff dabei ist ein stilles Warten. Wer Text vorbereitet, schreibt ihn in
+eine Datei oder nimmt `st any2html` / `st -pandoc`.
+
+Damit ist keine Entscheidung mehr offen ausser der zu vannevar
+(`suntoad-5ah.11`, zurueckgestellt) und der Renderer-Frage (Epic `suntoad-6ao`,
+beschlossen, nicht gebaut).
