@@ -53,7 +53,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "fzopen", "fz", "fuzzy":
 		a.showFuzzy(rest)
 		return false, nil
-	case "r", "reload":
+	case "r", "reload", "e", "edit":
 		return false, a.reload(ctx)
 	case "rh", "rmh", "removehistory":
 		return false, a.clearHistory()
@@ -204,6 +204,11 @@ func (a *app) openCommand(ctx context.Context, target string) error {
 // loaded from in Target, so a form result reloads correctly only when that
 // address reproduces it.
 func (a *app) reload(ctx context.Context) error {
+	if a.srcActive() && a.src.doc.Src != nil && a.src.doc.Src.Path != "" {
+		// The source view has no address of its own: the file behind it is what
+		// is reloaded (found in the acceptance, suntoad-5ah.10).
+		return a.open(ctx, a.src.doc.Src.Path)
+	}
 	if a.page.Built {
 		a.msg = "hier gibt es nichts nachzuladen"
 		return nil
@@ -487,7 +492,7 @@ func helpPage() *browser.Page {
 		":new [datei]     neuer leerer Textpuffer",
 		":y [a-z] datei   die Auswahl (V) in eine Datei schreiben",
 		":pa [a-z] datei  ein Register an eine Datei anhaengen (p setzt im Editor ein)",
-		":reload           die Seite neu laden (auch: r)",
+		":reload           die Seite neu laden (auch: r, :e)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",
 		":removeHistory    den Verlauf ganz löschen (auch: rh)",

@@ -164,6 +164,7 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Rune('y'), func() { a.yankSelection("") })
 	bind(keymap.Rune('p'), func() { a.pasteRegister("") })
 
+	a.bindCharJump(km, keymap.ModeNormal)
 	a.buildEditKeymap(km)
 	return km
 }
@@ -349,6 +350,10 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 		}
 		a.afterEdit()
 	})
+
+	// ^ is the first non-blank column here; 0 and $ are bound above.
+	ebind([]keymap.Key{keymap.Rune('^')}, func(int) { a.firstNonBlank() })
+	a.bindCharJump(km, em)
 
 	// Selection and the register inside the editor.
 	ebind([]keymap.Key{keymap.Rune('v')}, func(int) { a.startCharSelection() })

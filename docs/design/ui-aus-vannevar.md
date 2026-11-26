@@ -23,7 +23,7 @@ vannevar zu tragen, ist damit erledigt: vannevar ist die Quelle, nicht das Ziel.
 | `loader` (pandoc, pdftotext) | suntoad liest PDF (Strukturbaum, sonst OCR), EPUB, DOCX, RTF und MD in reinem Go; Format an den Bytes entschieden (`internal/docread`). Externe Programme wären ein Rückschritt. |
 | `viewer.ExtractURL`, `findFilePath` (Ziel aus der Zeile raten) | suntoad hat echte Links mit Spalte und Ziel aus der Textschicht. Raten war die Notlösung, die suntoad ersetzt hat. |
 | Verlauf nach Adresse mit Neuladen | suntoad hält die Seiten selbst. Eine Antwort auf ein POST existiert unter ihrer Adresse nicht; Neuladen würde das Formular erneut abschicken. |
-| `bufferKindStdin` als eigener Weg | offen: ob `st -` von stdin lesen soll, ist nicht entschieden und nicht geticktet. |
+| `bufferKindStdin` als eigener Weg | offen und unentschieden, jetzt als Ticket `suntoad-v66` festgehalten. |
 
 Alles andere kommt. Der Editor zuerst dann, wenn die Rohzeilen-Schicht steht
 (`suntoad-5ah.7`): vannevars Editor bearbeitet `Document`-Rohzeilen, suntoad
@@ -148,11 +148,11 @@ Bewegung und Lesen
 | Funktion | Ort | st | Ticket |
 | --- | --- | --- | --- |
 | h/j/k/l, Pfeile, Ctrl-N/Ctrl-P | keymap/, cmd/st/keys.go | gebaut | .2 |
-| Zählpräfixe (3j, d2d) | keymap.SetCountDigits | nur im Edit-Modus, ab .8 | .8 |
+| Zählpräfixe (3j, d2d) | keymap.SetCountDigits | bewusst nur im Edit-Modus | .8 |
 | Leertaste/b, Bild auf/ab | shell/shell.go | vorhanden | - |
 | 0/^/$ Zeilenanfang/-ende (nur im Editor) | editor.go | gebaut (0 und $) | .8 |
 | gg/G | run/keys.go | vorhanden | - |
-| f/t Zeichensprung | run/keys.go | offen | .2 |
+| f/t Zeichensprung | run/keys.go | gebaut | .10 |
 | Auswahl V (Zeilen) / v (Zeichen, nur Editor), yank y, p | viewer, run.go | gebaut | .9 |
 | Statuszeile mit Auswahl | viewer.SelectionStatus | gebaut | .9 |
 
@@ -179,7 +179,7 @@ Dokumente
 | Datei auf Platte geändert -> melden | buffers.fileChanged | gebaut | .4 |
 | Öffnen-Dialog (Dateibaum) | run/open_view.go | gebaut | .5 |
 | Fuzzy-Öffnen über den Baum | run/fzopen.go | gebaut | .5 |
-| Verlauf als Liste, Cursorzeile | run/showHistory | teilweise (v) | - |
+| Verlauf als Liste, Cursorzeile | run/showHistory | gebaut (v) | .3 |
 | Esc verwirft Sequenzen, schliesst Dialoge | shell, handleEscape | gebaut | .2/.5 |
 | Ctrl-Z suspendieren | run/suspendApp | gebaut | .3 |
 
@@ -193,7 +193,7 @@ Editor und Schreiben
 | Undo u, Redo Ctrl-R | editor.go | gebaut | .8 |
 | :w, :w >>, :w !cmd, :new | run.writeCommand | gebaut | .8 |
 | Dirty-Merker, nur volles :w löscht ihn, Wechsel blockiert | buffers.go | gebaut | .8 |
-| :edit/:e | run/run.go | offen | - |
+| :edit/:e | run/run.go | gebaut (:e laedt neu, auch aus der Quellansicht) | .10 |
 
 ## Der Editor (gebaut in .8)
 
@@ -242,6 +242,59 @@ Teil einer geteilten Zeile mit der naechsten und loeschte damit einen
 Zeilenumbruch; jetzt wird eine echte Zeile eingefuegt. Der Cursor des Editors
 wird beim Wechsel ins Einfuegen vom Bild uebernommen, damit `i` nach einer
 Bewegung dort schreibt, wo der Cursor steht.
+
+## Abnahme gegen vannevar (suntoad-5ah.10, 2026-11-26)
+
+Jede Zeile der Tabellen oben traegt jetzt ihren Stand; hier die Proben, mit
+denen er belegt wurde. Alle Proben liefen in tmux gegen das gebaute `st`,
+nicht gegen Unit-Tests.
+
+| Zeile | Probe im Terminal | Ergebnis |
+| --- | --- | --- |
+| h/j/k/l, Pfeile, Ctrl-N/P | j j k, C-n, C-p | 2/23, 3/23, 2/23, 5/23, 4/23 |
+| Zaehlpraefixe | 3dd im Editor, d2d | "2 Zeilen löschen?" nach d2d |
+| Space/b, Bild | Space, b | 23/23, 1/23 |
+| 0/^/$ | 0 in Lesesicht, 0/^/$ im Editor | Sprung an den Anfang |
+| gg/G | gg, G | 1/23, 23/23 |
+| f/t | fa auf Zeile 3, dann fa noch einmal | kein Treffer, dann ""a" steht rechts nicht mehr" |
+| Auswahl, Statuszeile | V, j | "VISUAL LINE 3-4" in der Statuszeile |
+| y, Register | y | "47 Bytes in Register unnamed" |
+| /, n/N | /Absatz | Sprung auf den Absatz |
+| Regex | Backslash, (?i)kapitel | 7/23 |
+| Fuzzy | :fzs Unterkapitel | Sprung |
+| Eingabezeile, Tab | ":" + Tab | ":bn" vervollstaendigt |
+| Suchverlauf | "/" + Pfeil hoch | "/ Absatz" wieder im Feld |
+| Filteransicht | :fv Absatz | "2 Treffer, 3 Zeilen Kontext", + und - |
+| :s, :sl | :s 9, :sl | "Zeile 9 von 23", Liste der Meldungen |
+| Puffer | :ls, :b 1, :onew | Stern auf dem aktuellen, Wechsel |
+| geaenderte Datei | Datei von aussen geaendert, :b 1 | "Datei auf der Platte geaendert" |
+| Oeffnen-Dialog | :open | "Verzeichnis: testdata" mit ".." |
+| Fuzzy-Oeffnen | :fzopen probe | "probe.html", Enter oeffnet sie |
+| Verlauf | v | Liste der besuchten Seiten |
+| Esc | Esc auf Auswahl, Dialog, Sequenz | Auswahl weg, Dialog zu, Sequenz weg |
+| Ctrl-Z | Ctrl-Z, dann Shell, dann fg | "[1]+ Stopped ./st", Shell nimmt Befehle, fg holt st zurueck |
+| Rohzeilen | R auf einer .txt | Linkziel sichtbar, das die Leseansicht verbirgt |
+| Editor | i, tippen, :w | Datei geaendert, sonst byte-gleich |
+| o/O/x/X/dd/dw | dd, 3dd, dw | Rueckfrage, Loeschen, Wort weg |
+| u/Ctrl-R | u, Ctrl-R | Aenderung weg und wieder da |
+| :w, :w >>, :w !cmd, :new | :w, :w kopie, :w >>anhang, :new | Datei, Kopie, Anhang, leerer Puffer |
+| Dirty | Pufferwechsel mit Aenderung | "ungeschriebene Änderungen", Wechsel gestoppt |
+| :e | :e in der Quellansicht nach Aenderung von aussen | neue Fassung geladen |
+
+Was sich in der Abnahme noch aenderte:
+
+- f/t gab es noch nicht, es ist jetzt gebaut (beide Modi).
+- `:e` lud aus der Quellansicht nichts nach; jetzt laedt es die Datei hinter
+  der Ansicht.
+- `^` (erste Spalte ohne Leerraum) kam im Editor dazu.
+- Shift-Enter ist gebaut, aber tmux kann ohne kitty-Protokoll keinen
+  Shift-Modifier senden: der Weg ist ueber `:onew` und einen Unit-Test belegt,
+  nicht ueber eine Terminalprobe. Das bleibt eine Grenze der Probe, nicht des
+  Codes.
+
+Nicht uebernommen (mit Grund, siehe Tabelle ganz oben): `loader` mit pandoc und
+pdftotext, das Raten des Ziels aus der Zeile, Verlauf mit Neuladen, ein eigener
+stdin-Puffer. Offen und unentschieden: `st -` von stdin (Ticket `suntoad-v66`).
 
 ## Stufe 2 (nicht Teil des Epics)
 

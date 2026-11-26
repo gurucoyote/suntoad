@@ -988,7 +988,7 @@ func (a *app) runPrompt() (string, bool) {
 // commandNames is what Tab offers after the colon. A new command belongs here
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
-	"bn", "bp", "buffers", "display", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
+	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
 	"new", "next", "onew", "open", "pa", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
