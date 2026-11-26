@@ -738,3 +738,49 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (33 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-26, 09:30: Editor (suntoad-5ah.8)
+
+Fertig und belegt (Commit c2aebea), Ticket `.8` zu:
+
+- `internal/editor`: vannevars `run/editor.go` als eigenes Paket - nur
+  Zeilenbearbeitung, keine UI, mit seinen Tests übernommen.
+- `cmd/st/edit.go`: `a.edit` hält Editor, Textstand, Einfüge-Modus und die
+  Zeilenenden. `i` `a` `A` `I` öffnen das Einfügen, `o`/`O` legen eine Zeile an
+  und öffnen es, `x` `X` `dd` `dw` `diw` `daw` ändern, `u` und Ctrl-R nehmen
+  zurück und wieder her.
+- `:w` schreibt byte-gleich mit den eigenen Zeilenenden; `:w datei` schreibt
+  eine Kopie und bindet den Puffer an die Datei; `:w >>datei` hängt an;
+  `:w !befehl` gibt den Puffer an eine Shell (bewusst, steht in der Hilfe);
+  `:new` legt einen leeren Puffer an.
+- Zählpräfixe nur im Edit-Modus (3dd, d2w); die Lesesicht behält 1 bis 6 als
+  Überschriftstufen.
+- Esc beendet das Einfügen, ein zweites Esc warnt bei Änderungen, ein drittes
+  verwirft sie. Ein Pufferwechsel oder Seitenaufruf mit ungeschriebenen
+  Änderungen wird gestoppt statt still zu verwerfen. `:q` beendet das
+  Bearbeiten, nicht den Browser.
+- `browser.WrapOffsets` bildet eine Bildschirmzeile auf die Quellspalte zurück,
+  damit der Cursor im umbrochenen Text an der richtigen Stelle steht.
+
+Tests: `cmd/st/edit_test.go`, elf Fälle (Tippen und Schreiben, Undo/Redo, Kopie,
+Anhängen, dd mit Rückfrage, 3dd, read only, CRLF und Datei ohne letztes
+Zeilenende, Esc-Regel, `:new`, blockierter Wechsel) plus das übernommene
+Editor-Paket. In tmux belegt: tippen und `:w` (Datei geprüft), u und Ctrl-R,
+`:w kopie.txt`, `:w >>anhang.txt`, dd mit Frage, `:new` bis `:w`, `:q` lässt den
+Browser leben, `i` auf einer Webseite sagt read only.
+
+Nächster Schritt: `suntoad-5ah.9` (Auswahl, Yank und Register).
+
+Was man nicht annehmen darf:
+
+- Kein `y`/`p`, kein Register, keine visuelle Auswahl: das ist .9.
+- `dw`, `diw` und `daw` löschen alle das Wort links vom Cursor samt Leerzeichen.
+- `:w !befehl` führt eine Shell aus. Es steht in der Hilfe, ist aber die eine
+  Stelle, an der st einen fremden Befehl startet.
+- Ein Editor gehört dem Puffer, der gerade vorn ist; ein Wechsel beendet ihn,
+  wenn nichts ungeschrieben ist.
+- `:edit`/`:e` gibt es nicht.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (34 Pakete),
+`scripts/build.sh` exit 0.
