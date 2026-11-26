@@ -832,3 +832,44 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (34 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-26, 13:00: Abnahme der Funktionsliste (suntoad-5ah.10)
+
+Fertig und belegt (Commit c4760e7), Ticket `.10` zu:
+
+- `docs/design/ui-aus-vannevar.md` hat jetzt zu jeder Zeile der vier Tabellen
+  einen Stand (übernommen / bewusst eingeschränkt / nicht übernommen mit Grund)
+  und dahinter eine Abnahmetabelle mit der Terminalprobe je Zeile.
+- In der Abnahme nachgeholt: `f`/`t` (Zeichensprung, beide Modi, `cmd/st/
+  motion.go`), `:e` lädt jetzt auch aus der Quellansicht die Datei hinter der
+  Ansicht nach, `^` springt im Editor an die erste Spalte ohne Leerraum.
+- Bewusste Einschränkung: Zählpräfixe nur im Edit-Modus (in der Lesesicht sind
+  1 bis 6 die Überschriftstufen). Shift-Enter bleibt ohne Terminalprobe, weil
+  tmux ohne kitty-Protokoll keinen Shift sendet; belegt über `:onew` und einen
+  Unit-Test.
+- Nicht übernommen, jeweils mit Grund in der Tabelle: vannevars `loader`
+  (pandoc, pdftotext), das Raten des Ziels aus der Zeile, Verlauf mit Neuladen.
+- Offen und jetzt geticktet statt still: `st -` von stdin, `suntoad-v66` (P3).
+
+Proben (tmux, gebautes Binary): j/k 2/23 und 3/23, C-n/C-p, Space 23/23,
+b 1/23, gg/G, `fa` mit Treffer und mit Meldung, `V`+j `VISUAL LINE 3-4`,
+y 47 Bytes, `/Absatz`, Regex 7/23, `:fzs`, `:`+Tab → `:bn`, `/`+Pfeil hoch →
+`/ Absatz`, `:fv` 2 Treffer mit Kontext, `:s 9`, `:sl`, `:ls` mit Stern,
+geänderte Datei gemeldet, `:open`, `:fzopen`, `v`, Esc, Ctrl-Z mit
+`[1]+ Stopped` und `fg`, `R`, Editor mit `:w`, `dd`/`3dd`/`d2d` mit Rückfrage,
+u/Ctrl-R, `:w`/`:w >>`/`:new`, Dirty-Sperre, `:e`.
+
+Nächster Schritt: `suntoad-5ah.11` (Entscheidung, ob vannevar stillgelegt oder
+als Betrachter behalten wird). Danach ist das Epic zu.
+
+Was man nicht annehmen darf:
+
+- Die Abnahme sagt, was in tmux sichtbar war, nicht mehr. Ein Fehler, der nur
+  unter einem anderen Terminal auftritt (Shift-Enter, kitty-Protokoll), ist
+  damit nicht ausgeschlossen.
+- `f`/`t` suchen nur nach rechts; ein Fehlschlag sagt es.
+- `:e` lädt die Datei neu und verwirft dabei den Editorstand des Puffers.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (34 Pakete),
+`scripts/build.sh` exit 0.
