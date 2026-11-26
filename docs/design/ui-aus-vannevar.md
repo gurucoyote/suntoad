@@ -23,7 +23,7 @@ vannevar zu tragen, ist damit erledigt: vannevar ist die Quelle, nicht das Ziel.
 | `loader` (pandoc, pdftotext) | suntoad liest PDF (Strukturbaum, sonst OCR), EPUB, DOCX, RTF und MD in reinem Go; Format an den Bytes entschieden (`internal/docread`). Externe Programme wären ein Rückschritt. |
 | `viewer.ExtractURL`, `findFilePath` (Ziel aus der Zeile raten) | suntoad hat echte Links mit Spalte und Ziel aus der Textschicht. Raten war die Notlösung, die suntoad ersetzt hat. |
 | Verlauf nach Adresse mit Neuladen | suntoad hält die Seiten selbst. Eine Antwort auf ein POST existiert unter ihrer Adresse nicht; Neuladen würde das Formular erneut abschicken. |
-| `bufferKindStdin` als eigener Weg | offen und unentschieden, jetzt als Ticket `suntoad-v66` festgehalten. |
+| `bufferKindStdin` als eigener Weg | nicht uebernommen: am 2026-11-27 gegen das Lesen von stdin entschieden (`suntoad-v66`). st bleibt ein Browser, kein Filter; eine temporaere Datei oder `st any2html` deckt denselben Fall, ohne die Sonderregeln fuer eine Quelle ohne Pfad. |
 
 Alles andere kommt. Der Editor zuerst dann, wenn die Rohzeilen-Schicht steht
 (`suntoad-5ah.7`): vannevars Editor bearbeitet `Document`-Rohzeilen, suntoad
@@ -293,8 +293,10 @@ Was sich in der Abnahme noch aenderte:
   Codes.
 
 Nicht uebernommen (mit Grund, siehe Tabelle ganz oben): `loader` mit pandoc und
-pdftotext, das Raten des Ziels aus der Zeile, Verlauf mit Neuladen, ein eigener
-stdin-Puffer. Offen und unentschieden: `st -` von stdin (Ticket `suntoad-v66`).
+pdftotext (pandoc kam am 2026-11-26 als optionale Quelle zurueck, aber nur fuer
+Fremdformate, siehe `docs/design/pandoc.md`), das Raten des Ziels aus der Zeile,
+Verlauf mit Neuladen, ein eigener stdin-Puffer (am 2026-11-27 dagegen
+entschieden, `suntoad-v66`).
 
 ## Stufe 2 (nicht Teil des Epics)
 
