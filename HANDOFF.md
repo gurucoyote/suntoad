@@ -873,3 +873,45 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (34 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-26, 13:45: pandoc als optionale Quelle (suntoad-3m8)
+
+Fertig und belegt (Commit f1b0f88), Ticket `suntoad-3m8` zu. Eigenes Ticket,
+nicht Teil von Epic 5ah.
+
+- `internal/docread/pandoc.go` findet pandoc im PATH, fragt `--version` und
+  `--list-input-formats` und benutzt es nur fuer Dateien, deren Endung ein
+  Format nennt, das suntoad selbst nicht liest (ODT, DOC, LaTeX, Org, Textile,
+  CSV, IPYNB und andere) und das pandoc selbst anbietet.
+- Der Weg ist immer derselbe: `pandoc -f <format> -t html5 --wrap=none`, und das
+  HTML geht in die Engine wie jede andere Seite. Deshalb tragen ODT und LaTeX
+  Ueberschriften, Listen und Links wie eine Webseite.
+- Reihenfolge: Bytes, dann Name, dann pandoc; die pandoc-Pruefung steht vor dem
+  Markdown-Zweig, weil Markdown in `Detect` der Auffangwert fuer jeden Text ist.
+- Ohne pandoc: Dateiname und Format in der Meldung, kein Binaerzeug als Text.
+- Sichtbar: `st -pandoc` (Pfad, Version, 32 Dateitypen, 47 Formate, eine Zeile
+  je Aussage), `:pandoc` kurz, `:pandoc alle` ausfuehrlich, `-no-pandoc` fuer
+  einen Lauf aus. Die Erkennung laeuft vor `any2html`/`any2pdf`/`any2md`.
+- Sieben Tests mit einem vorgetaeuschten pandoc im PATH; am echten pandoc 3.6.4
+  belegt: ODT im Terminalbrowser, `st -plain b.tex`, `t.csv`, `-no-pandoc` mit
+  klarer Absage, `st any2html b.odt`.
+
+Grenzen: Bilder im Dokument werden nicht mitgenommen, nur Text und Struktur;
+ein Aufruf je Seite, kein Zwischenspeicher; was suntoad selbst liest, geht nie
+durch pandoc. Alles in `docs/design/pandoc.md`.
+
+Naechster Schritt: offen bleibt die Entscheidung zu vannevar
+(`suntoad-5ah.11`) - Martin hat sie zurueckgestellt, bis er suntoad in der
+Praxis benutzt.
+
+Was man nicht annehmen darf:
+
+- pandoc ist nicht Teil des Projekts: ohne das Programm bleiben ODT, DOC,
+  LaTeX und Verwandte ungelesen, und das ist ein gueltiger Zustand.
+- Ein Aufruf je Oeffnen heisst: ein grosses ODT ist beim ersten Anzeigen
+  langsam.
+- `-no-pandoc` gilt fuer den ganzen Lauf, auch fuer `any2*`.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (34 Pakete),
+`scripts/build.sh` exit 0.
