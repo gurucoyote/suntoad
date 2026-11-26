@@ -191,3 +191,111 @@ Messung wert, bevor es jemand entscheidet.
   Seite in der Hand.
 - Roderik ist Vorbild, nicht Abhängigkeit. Wird dort etwas verbessert (Settle,
   Snapshot-Modi), kommt es bei uns nicht an - und umgekehrt.
+
+## Plan 2026-11-27: Obscura als Kopf, Roderik als Vorlage
+
+Martins Vorgabe (27.11.): Roderiks Code und Ansätze wiederverwenden, Obscura als
+headless Standard einbinden, und möglichst früh einen laufenden Beweis haben.
+Dieser Abschnitt ersetzt die Reihenfolge oben, nicht das Ziel.
+
+### Was am 2026-11-27 gemessen ist
+
+Auf diesem Host, obscura 0.1.0-dev+3bae609 aus `/usr/local/bin`:
+
+- `obscura serve --port 9333 --host 127.0.0.1` spricht CDP 1.3 und meldet sich
+  als Chrome/158 mit eigenem `webSocketDebuggerUrl`.
+- example.com: `Target.createTarget` + `attachToTarget` + `Page.navigate` bis
+  `Page.loadEventFired` 0,26 s, `Accessibility.getFullAXTree` 0,01 s, 38
+  Knoten, 29 mit Namen.
+- **Die Zeilenfrage ist damit beantwortet.** Der AX-Baum enthält
+  `InlineTextBox`-Knoten, und das sind die Zeilenboxen des Layouts. Gemessen an
+  de.wikipedia.org/wiki/Feuilleton: bei Breite 480 (über
+  `Emulation.setDeviceMetricsOverride`) 720 Zeilenboxen, längste Zeile 74
+  Zeichen; bei Breite 1280: 689 Boxen, längste 206 Zeichen. Die Zeilen folgen
+  also der Breite, die man setzt - wir müssen nicht selbst umbrechen, nur die
+  Breite in Pixel übersetzen.
+- Damit ist der Satz aus dem Entwurf ("Chrome hat keine Textzeilen-API")
+  überholt: Es gibt sie, als InlineTextBox. Der eigene Umbruch aus Roderiks
+  Snapshot wird für den CDP-Weg nicht gebraucht, nur die Rollenabbildung.
+- Nüchtern dazu: der AX-Baum enthält beide Ebenen. example.com liefert
+  `StaticText` (ganzer Absatz) und darunter `InlineTextBox` (Zeile), und die
+  acht Sprachfassungen des Beispieltextes stehen alle drin. Der Zeilenbau muss
+  die InlineTextBox-Ebene nehmen und die StaticText-Dopplung fallen lassen.
+
+### Was aus Roderik kommt - und wie
+
+Kopie mit Herkunft im Commit, kein Import: `internal/` ist von außen nicht
+importierbar, und ein zweiter Dienst (Roderiks Daemon) wäre genau die Kopplung,
+die AGENTS.md verbietet.
+
+| Teil | Aufwand | Was wir übernehmen |
+| --- | --- | --- |
+| `internal/browserdriver/navigate.go` (63 Z.) | kopieren, Importe anpassen | die vier gemessenen Fälle: Navigation committet, Weiterleitungskette nicht, Download committet nie, Zeitüberschreitung trägt Ziel und Wartezeit |
+| `internal/agent/snapshot/snapshot.go` (705 Z.) | als Vorlage lesen, Teilkopie | Rollen- und Namensabbildung, Stufen bei Überschriften, Listen, Links, Tabellen; die Refs (`backendNodeId`, Rolle, Name) |
+| `internal/markdown/ax.go` (137 Z.) | kopieren, kürzen | Attributabfrage über `DOM.resolveNode`, Sonderfälle der Rollen |
+| Ref-Generationen und ihre sechs Mutationsereignisse | übernehmen | Gültigkeit einer Ref als eigenes Feld, nicht als Zeilenindex |
+| Settle | **nicht** vorhanden | bauen wir selbst (MutationObserver, kurze Frist) - steht bei Roderik als offene Lücke |
+| Trusted Input (`Input.insertText`, `Input.dispatchKeyEvent`) | übernehmen | Tippen und Drücken über CDP, nicht per `dispatchEvent` |
+
+Nicht kopiert: Daemon, MCP-Server, LLM-Teil, goja-Makros, die Alias-Schicht auf
+`wand`. Den Transport schreiben wir selbst, etwa 250 Zeilen auf einer
+Websocket-Bibliothek: wir brauchen zwölf CDP-Methoden, keine rod-kompatible API.
+
+### Obscura als headless Standard
+
+- Obscura ist der Standardweg für den CDP-Renderer, Chrome die Ausnahme
+  (`-cdp-url` für ein laufendes Chrome mit `--remote-debugging-port`).
+- `st` startet `obscura serve` selbst, wenn es die Binary findet und ein
+  CDP-Weg verlangt wird: freier Port, `--host 127.0.0.1`, Prozess an st
+  gebunden, beim Beenden von st beendet. Ein schon laufender Dienst wird
+  benutzt, nicht verdoppelt.
+- Fehlt Obscura, sagt die Statuszeile das einmal und bleibt beim Engine-Weg. Kein
+  stiller Wechsel, kein Nachladen im Hintergrund.
+- Die Binary wird gesucht wie pandoc: `OBSCURA_PATH`, `~/.lait/bin/obscura`,
+  `/usr/local/bin/obscura`, dann PATH.
+
+### Stufen, Proof zuerst
+
+**P0 - Proof (eine Sitzung, neues Paket `internal/render/cdp`)**
+`Dial` (HTTP `/json/version` → WebSocket), `CreateTarget`/`AttachToTarget`,
+`Page.enable`, `Emulation.setDeviceMetricsOverride`, `Page.navigate` mit
+Ladewarten, `Accessibility.getFullAXTree`, `Lines()` aus InlineTextBox plus
+Rollenstufen und Links. Sichtbar als `st -renderer=cdp -plain URL` (Text auf
+stdout) und als Seite im Bildschirm. Beleg: example.com, eine Wikipedia-Seite,
+eine React-Seite (todomvc), je Zeilenzahl, Zeit und der Vergleich mit dem
+Engine-Weg. Damit steht der Beweis, bevor irgendetwas umgebaut ist.
+
+**P1 - Obscura als Dienst** (eigenes Ticket): Start/Stop, freier Port,
+`-cdp-url`, Statuszeile nennt den Weg, Aufräumen auch bei Abbruch.
+
+**P2 - Schnittstelle** (`suntoad-6ao.5`): `Page` hinter `Renderer`/`View`,
+`cmd/st` programmiert gegen die Schnittstelle, `Ref` als Feld. Beweis:
+Verhaltensneutralität, `st -plain` auf fünf Seiten byte-gleich.
+
+**P3 - Zeilenbau vollständig** (`suntoad-6ao.7`): Stufen, Listen, Links,
+Tabellen, Felder und Refs aus dem AX-Baum; StaticText-Dopplung fallen lassen;
+Messung: welche Seiten verlieren wie viel Text gegenüber dem Engine-Weg.
+
+**P4 - Settle und Ref-Gültigkeit** (`suntoad-6ao.9`): auf DOM-Ruhe warten,
+Refs bei Mutation ungültig, Statuszeile sagt es, wenn eine Taste nach einem
+Skriptlauf nicht mehr greift.
+
+**P5 - Formulare über CDP**: Klick auf die Mitte, Text per `insertText`, Enter
+per `dispatchKeyEvent`; Prüfstein ist die TodoMVC-Seite, die den Engine-Weg
+schon belegt hat.
+
+**P6 - Schalter und Regel** (`suntoad-6ao.8`): `-renderer=engine|cdp|auto`;
+`auto` heißt: Engine zuerst, CDP nur, wenn die Seite unter einer Schwelle Text
+liefert - und die Statuszeile sagt, welcher Weg gelesen hat.
+
+### Kosten und Fallen, die jetzt schon feststehen
+
+- Zwei Renderer, zwei Fehlerquellen; jede Messung nennt den Weg.
+- Obscura ist ein zweiter Prozess mit Port und Lebenszyklus; er muss auch bei
+  Absturz oder Strg-C verschwinden.
+- Der AX-Baum ist größer als der Text: `InlineTextBox` und `StaticText`
+  beschreiben dasselbe, Dopplung muss aktiv weg.
+- Obscura ist 0.1.0-dev, ein Fremdprojekt wie die Engine; der CDP-Weg darf
+  nicht mehr können müssen als CDP selbst, damit Chrome einspringen kann.
+- PDF aus Obscura ist rasterbasiert (JPEG-Seiten). Für getaggte PDFs bleibt
+  die eigene Engine der einzige Weg.
