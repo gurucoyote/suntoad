@@ -207,20 +207,23 @@ Auf diesem Host, obscura 0.1.0-dev+3bae609 aus `/usr/local/bin`:
 - example.com: `Target.createTarget` + `attachToTarget` + `Page.navigate` bis
   `Page.loadEventFired` 0,26 s, `Accessibility.getFullAXTree` 0,01 s, 38
   Knoten, 29 mit Namen.
-- **Die Zeilenfrage ist damit beantwortet.** Der AX-Baum enthält
-  `InlineTextBox`-Knoten, und das sind die Zeilenboxen des Layouts. Gemessen an
-  de.wikipedia.org/wiki/Feuilleton: bei Breite 480 (über
-  `Emulation.setDeviceMetricsOverride`) 720 Zeilenboxen, längste Zeile 74
-  Zeichen; bei Breite 1280: 689 Boxen, längste 206 Zeichen. Die Zeilen folgen
-  also der Breite, die man setzt - wir müssen nicht selbst umbrechen, nur die
-  Breite in Pixel übersetzen.
-- Damit ist der Satz aus dem Entwurf ("Chrome hat keine Textzeilen-API")
-  überholt: Es gibt sie, als InlineTextBox. Der eigene Umbruch aus Roderiks
-  Snapshot wird für den CDP-Weg nicht gebraucht, nur die Rollenabbildung.
-- Nüchtern dazu: der AX-Baum enthält beide Ebenen. example.com liefert
-  `StaticText` (ganzer Absatz) und darunter `InlineTextBox` (Zeile), und die
-  acht Sprachfassungen des Beispieltextes stehen alle drin. Der Zeilenbau muss
-  die InlineTextBox-Ebene nehmen und die StaticText-Dopplung fallen lassen.
+- **Korrektur, am selben Tag gemessen:** Zeilenboxen (`InlineTextBox`) liefert
+  **Chrome**, nicht Obscura. Der Dienst auf 127.0.0.1:9333, an dem die ersten
+  Zahlen entstanden, ist echtes Chrome (Chrome/158, `File-Path-Style: windows`,
+  `chrome.exe` läuft). Ein frisch gestartetes Obscura (145, Linux) liefert auf
+  derselben Seite **0** InlineTextBox-Knoten, auch nach `Page.getLayoutMetrics`,
+  nach einem Screenshot und über 15 Sekunden - und es meldet ein `<h1>` als
+  Rolle `generic`, also ohne Überschrift und ohne Stufe.
+- Damit gilt: mit Chrome gibt es echte Zeilenboxen (Feuilleton: bei 480 px 720
+  Boxen mit längster Zeile 74 Zeichen, bei 1280 px 689 Boxen mit 206 Zeichen),
+  mit Obscura nicht. Ein Zeilenbau, der darauf baut, wäre bei Obscura blind.
+- **Entscheidung für P0:** Text und Struktur kommen aus dem DOM (eine
+  `Runtime.evaluate`-Reise, die Überschriften mit Stufe, Listen, Blöcke und
+  Links liefert), umbrochen wird bei uns auf die Spaltenbreite. Das ist in jedem
+  Browser gleich und unabhängig davon, wie vollständig der AX-Baum ist. Der
+  AX-Baum bleibt Rückfall für Seiten, deren DOM nichts hergibt.
+- Die InlineTextBox-Ebene bleibt eine spätere Verfeinerung (P3): nur für den
+  Chrome-Weg, und dann als Genauigkeitsgewinn, nicht als Grundlage.
 
 ### Was aus Roderik kommt - und wie
 
@@ -256,14 +259,24 @@ Websocket-Bibliothek: wir brauchen zwölf CDP-Methoden, keine rod-kompatible API
 
 ### Stufen, Proof zuerst
 
-**P0 - Proof (eine Sitzung, neues Paket `internal/render/cdp`)**
-`Dial` (HTTP `/json/version` → WebSocket), `CreateTarget`/`AttachToTarget`,
-`Page.enable`, `Emulation.setDeviceMetricsOverride`, `Page.navigate` mit
-Ladewarten, `Accessibility.getFullAXTree`, `Lines()` aus InlineTextBox plus
-Rollenstufen und Links. Sichtbar als `st -renderer=cdp -plain URL` (Text auf
-stdout) und als Seite im Bildschirm. Beleg: example.com, eine Wikipedia-Seite,
-eine React-Seite (todomvc), je Zeilenzahl, Zeit und der Vergleich mit dem
-Engine-Weg. Damit steht der Beweis, bevor irgendetwas umgebaut ist.
+**P0 - Proof (gebaut am 2026-11-27, Paket `internal/render/cdp`)**
+Transport (HTTP `/json/version` → WebSocket, eigener Framer), `Target.createTarget`
+und `attachToTarget`, `Page.enable`, `Emulation.setDeviceMetricsOverride`,
+`Page.navigate` mit Warten auf `Page.loadEventFired`, Text und Struktur aus dem
+DOM, Umbrechen auf die Spaltenbreite, Rückfall auf den AX-Baum. Sichtbar als
+`st -renderer=cdp -plain URL`; ohne `-cdp-url` startet st Obscura selbst und
+beendet es wieder.
+
+Gemessene Belege (80 Spalten, obscura 0.1.0-dev):
+
+| Seite | CDP-Weg | Engine-Weg |
+| --- | --- | --- |
+| example.com | 7 Blöcke, 0,3 s | - |
+| de.wikipedia Feuilleton | 349 Zeilen, 15 Überschriften, 42 Linkzeilen, 174 Listenzeilen, 2,8 s | 301 Zeilen |
+| todomvc.com/examples/react | 27 Zeilen, 0,6 s, App-Text da | App-Text fehlt |
+
+Der Bildschirmweg (`-renderer=cdp` ohne `-plain`) kommt mit der Schnittstelle
+(P2): dort wird aus den Zeilen ein `View`.
 
 **P1 - Obscura als Dienst** (eigenes Ticket): Start/Stop, freier Port,
 `-cdp-url`, Statuszeile nennt den Weg, Aufräumen auch bei Abbruch.

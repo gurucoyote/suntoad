@@ -69,6 +69,8 @@ func main() {
 	fetchModels := flag.Bool("fetch-ocr-models", false, "download the OCR models into the profile and check them, then exit")
 	ocrCache := flag.Bool("ocr-cache", true, "keep the pages read of a scan, so a second visit costs nothing (-ocr-cache=false to switch off)")
 	showPandoc := flag.Bool("pandoc", false, "list pandoc and the formats it can read, then exit")
+	renderer := flag.String("renderer", "engine", "engine (own layout) or cdp (obscura/Chrome through the DevTools Protocol)")
+	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -renderer=cdp (empty = start obscura)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
 	flag.Parse()
 
@@ -138,6 +140,20 @@ func main() {
 	if *plain {
 		ctx, cancel := context.WithTimeout(ctx, *timeout)
 		defer cancel()
+		if *renderer == "cdp" {
+			page, note, err := readWithCDP(ctx, *cdpURL, target, w)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "st: %v\n", err)
+				os.Exit(1)
+			}
+			defer page.Close()
+			for _, l := range page.Lines() {
+				fmt.Println(l.Text)
+			}
+			statusLine(note)
+			prof.Visit(page.URL(), page.Title())
+			return
+		}
 		page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "st: %v\n", err)
@@ -148,6 +164,14 @@ func main() {
 		}
 		prof.Visit(page.URL, page.Title)
 		return
+	}
+	if *renderer == "cdp" {
+		fmt.Fprintln(os.Stderr, "st: -renderer=cdp works with -plain for now; the screen path comes with the renderer interface (suntoad-6ao.5)")
+		os.Exit(2)
+	}
+	if *renderer != "engine" {
+		fmt.Fprintf(os.Stderr, "st: unknown renderer %q (engine or cdp)\n", *renderer)
+		os.Exit(2)
 	}
 	if err := run(ctx, sess, prof, target, w, *timeout); err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)

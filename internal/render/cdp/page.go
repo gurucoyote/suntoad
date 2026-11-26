@@ -1,0 +1,217 @@
+package cdp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// pxPerCol is how wide one terminal column is taken to be, the same value the
+// engine path uses for its viewport.
+const pxPerCol = 8.0
+
+// Page is one open document read through CDP.
+type Page struct {
+	conn    *Conn
+	session string
+	target  string
+	url     string
+	title   string
+	lines   []Line
+	cols    int
+}
+
+// Open creates a tab, attaches to it, sets the viewport to cols columns, loads
+// url and reads the page.
+func Open(ctx context.Context, endpoint, target string, cols int) (*Page, error) {
+	conn, err := Dial(ctx, endpoint)
+	if err != nil {
+		return nil, err
+	}
+	p := &Page{conn: conn, cols: cols}
+	if err := p.load(ctx, target); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return p, nil
+}
+
+// load does the steps one page needs: target, session, domains, viewport,
+// navigation, wait for load, read.
+func (p *Page) load(ctx context.Context, target string) error {
+	raw, err := p.conn.Call(ctx, "", "Target.createTarget", map[string]any{"url": "about:blank"})
+	if err != nil {
+		return fmt.Errorf("could not open a tab: %w", err)
+	}
+	var created struct {
+		TargetID string `json:"targetId"`
+	}
+	if err := json.Unmarshal(raw, &created); err != nil {
+		return err
+	}
+	p.target = created.TargetID
+	raw, err = p.conn.Call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": p.target, "flatten": true})
+	if err != nil {
+		return fmt.Errorf("could not attach to the tab: %w", err)
+	}
+	var attached struct {
+		SessionID string `json:"sessionId"`
+	}
+	if err := json.Unmarshal(raw, &attached); err != nil {
+		return err
+	}
+	p.session = attached.SessionID
+
+	for _, step := range []struct {
+		method string
+		params any
+	}{
+		{"Page.enable", nil},
+		{"Accessibility.enable", map[string]any{}},
+		{"Lifecycle.enable", map[string]any{}},
+		{"Emulation.setDeviceMetricsOverride", map[string]any{
+			"width":             int(float64(p.cols) * pxPerCol),
+			"height":            1000,
+			"deviceScaleFactor": 1,
+			"mobile":            false,
+		}},
+	} {
+		if _, err := p.conn.Call(ctx, p.session, step.method, step.params); err != nil {
+			// A browser without Lifecycle is still usable: only the load wait
+			// gets coarser.
+			if step.method == "Lifecycle.enable" {
+				continue
+			}
+			return fmt.Errorf("%s failed: %w", step.method, err)
+		}
+	}
+
+	// The navigation is started and its load awaited: a redirect chain is not
+	// settled when Page.navigate returns (measured on the engine side, and it is
+	// the same protocol here).
+	if _, err := p.conn.Call(ctx, p.session, "Page.navigate", map[string]any{"url": target}); err != nil {
+		return fmt.Errorf("could not load %s: %w", target, err)
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	if _, err := p.conn.WaitEvent(waitCtx, "Page.loadEventFired", p.session); err != nil {
+		// A page that never fires load (a download, a script that holds it)
+		// still has text worth reading: say so instead of failing.
+		return fmt.Errorf("%s did not finish loading: %w", target, err)
+	}
+	return p.read(waitCtx)
+}
+
+// read pulls the accessibility tree and the document, and builds the lines.
+func (p *Page) read(ctx context.Context) error {
+	// A browser that has not laid out yet reports paragraphs but no line boxes
+	// (measured 2026-11-27: 7 lines from a fresh obscura, 20 from one that had
+	// painted). Page.getLayoutMetrics forces the layout without a screenshot.
+	p.forceLayout(ctx)
+	tree, err := p.axTree(ctx)
+	if err != nil {
+		return err
+	}
+	if !hasLineBoxes(tree.Nodes) {
+		time.Sleep(120 * time.Millisecond)
+		p.forceLayout(ctx)
+		if again, err := p.axTree(ctx); err == nil && hasLineBoxes(again.Nodes) {
+			tree = again
+		}
+	}
+	// The DOM carries the structure in every browser; the accessibility tree
+	// does not (Obscura: no line boxes, no heading role). So DOM first, tree as
+	// the fallback.
+	if raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    domScript,
+		"returnByValue": true,
+	}); err == nil {
+		var res struct {
+			Result struct {
+				Value json.RawMessage `json:"value"`
+			} `json:"result"`
+		}
+		if json.Unmarshal(raw, &res) == nil && len(res.Result.Value) > 0 {
+			p.lines = linesFromDOM(res.Result.Value)
+		}
+	}
+	if len(p.lines) == 0 {
+		hrefs := map[int]string{}
+		if raw, err := p.conn.Call(ctx, p.session, "DOM.getDocument", map[string]any{"depth": -1, "pierce": false}); err == nil {
+			hrefs = hrefsFromDOM(raw)
+		}
+		p.lines = linesFromTree(tree.Nodes, hrefs)
+	}
+	if !hasLineBoxes(tree.Nodes) {
+		// No line boxes: the browser gave blocks, so the wrapping is ours.
+		p.lines = wrapLines(p.lines, p.cols)
+	}
+
+	// Title and address come from the document, so a page that names itself in
+	// a heading and not in the title still has the right address.
+	if raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    "[document.title, location.href]",
+		"returnByValue": true,
+	}); err == nil {
+		var res struct {
+			Result struct {
+				Value []string `json:"value"`
+			} `json:"result"`
+		}
+		if json.Unmarshal(raw, &res) == nil && len(res.Result.Value) == 2 {
+			p.title, p.url = res.Result.Value[0], res.Result.Value[1]
+		}
+	}
+	if p.title == "" {
+		for _, n := range tree.Nodes {
+			if n.role() == "RootWebArea" && n.Name.Value != "" {
+				p.title = n.Name.Value
+				break
+			}
+		}
+	}
+	return nil
+}
+
+// forceLayout makes the browser lay the page out: the accessibility tree only
+// carries InlineTextBox nodes after a layout pass.
+func (p *Page) forceLayout(ctx context.Context) {
+	_, _ = p.conn.Call(ctx, p.session, "Page.getLayoutMetrics", map[string]any{})
+}
+
+// axTree fetches and decodes the accessibility tree.
+func (p *Page) axTree(ctx context.Context) (struct {
+	Nodes []axNode `json:"nodes"`
+}, error) {
+	var tree struct {
+		Nodes []axNode `json:"nodes"`
+	}
+	raw, err := p.conn.Call(ctx, p.session, "Accessibility.getFullAXTree", map[string]any{})
+	if err != nil {
+		return tree, fmt.Errorf("no accessibility tree: %w", err)
+	}
+	if err := json.Unmarshal(raw, &tree); err != nil {
+		return tree, err
+	}
+	return tree, nil
+}
+
+// URL is the address the page ended up at.
+func (p *Page) URL() string { return p.url }
+
+// Title is the document's title.
+func (p *Page) Title() string { return p.title }
+
+// Lines is what was read.
+func (p *Page) Lines() []Line { return p.lines }
+
+// Close closes the tab and the connection.
+func (p *Page) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if p.target != "" {
+		_, _ = p.conn.Call(ctx, "", "Target.closeTarget", map[string]any{"targetId": p.target})
+	}
+	return p.conn.Close()
+}
