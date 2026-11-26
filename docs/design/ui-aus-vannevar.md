@@ -153,8 +153,8 @@ Bewegung und Lesen
 | 0/^/$ Zeilenanfang/-ende (nur im Editor) | editor.go | gebaut (0 und $) | .8 |
 | gg/G | run/keys.go | vorhanden | - |
 | f/t Zeichensprung | run/keys.go | offen | .2 |
-| Auswahl v/V, yank y, p | viewer, run.go | offen | .9 |
-| Statuszeile mit Auswahl | viewer.SelectionStatus | offen | .9 |
+| Auswahl V (Zeilen) / v (Zeichen, nur Editor), yank y, p | viewer, run.go | gebaut | .9 |
+| Statuszeile mit Auswahl | viewer.SelectionStatus | gebaut | .9 |
 
 Suche
 
@@ -222,6 +222,26 @@ ist bewusst und steht so in der Hilfe: es fuehrt einen Befehl aus.
 Was .8 nicht bringt: Register und `y`/`p` (Ticket .9), eine visuelle Auswahl,
 `f`/`t`, `:edit`. `dw`, `diw` und `daw` loeschen alle das Wort links vom Cursor,
 mit dem Leerzeichen davor.
+
+## Auswahl und Register (gebaut in .9)
+
+`V` waehlt ganze Zeilen (in Lesesicht und Editor), `v` waehlt zeichenweise im
+Editor; in der Lesesicht bleibt `v` der Verlauf, weil das seit .1 so belegt
+ist - eine bewusste Abweichung von vim, im Entwurf und in `.9` festgehalten.
+Die Statuszeile zeigt `VISUAL LINE 3-5` bzw. `VISUAL 3:1-4:9`, auch wenn eine
+Meldung ansteht.
+
+`y` legt die Auswahl in das unbenannte Register (und in `a` bis `z`, wenn ein
+Buchstabe folgt); ohne Auswahl sagt es das. `p` setzt das Register an den
+Cursor - im Editor, sonst sagt es, dass es nur dort einsetzt. `:y [a-z] datei`
+schreibt die Auswahl in eine Datei, `:pa [a-z] datei` haengt ein Register an
+eine Datei (`:p` ist in st die vorige Seite).
+
+Dabei gefunden und behoben: vannevars `InsertNewline` verschmolz den rechten
+Teil einer geteilten Zeile mit der naechsten und loeschte damit einen
+Zeilenumbruch; jetzt wird eine echte Zeile eingefuegt. Der Cursor des Editors
+wird beim Wechsel ins Einfuegen vom Bild uebernommen, damit `i` nach einer
+Bewegung dort schreibt, wo der Cursor steht.
 
 ## Stufe 2 (nicht Teil des Epics)
 

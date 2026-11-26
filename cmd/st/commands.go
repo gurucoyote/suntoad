@@ -141,6 +141,11 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			return false, nil
 		}
 		return false, a.writeFile(rest)
+	case "y", "yank":
+		return false, a.yankToFile(rest)
+	case "pa", "paste":
+		// :p is the previous page in this browser, so pasting to a file is :pa.
+		return false, a.pasteToFile(rest)
 	case "new", "neu":
 		a.newFile(rest)
 		return false, nil
@@ -480,6 +485,8 @@ func helpPage() *browser.Page {
 		":w [datei]       schreiben (i beginnt zu bearbeiten); :w >>datei anhaengen,",
 		"                 :w !befehl gibt den Puffer an einen Befehl (fuehrt ihn aus!)",
 		":new [datei]     neuer leerer Textpuffer",
+		":y [a-z] datei   die Auswahl (V) in eine Datei schreiben",
+		":pa [a-z] datei  ein Register an eine Datei anhaengen (p setzt im Editor ein)",
 		":reload           die Seite neu laden (auch: r)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

@@ -158,11 +158,13 @@ func (e *Editor) InsertString(s string) {
 	}
 }
 
-// InsertNewline splits the current line at the cursor.
-// The left part stays as the current line; the right part merges with the next line
-// (replacing the existing newline). If there is no next line, the right part becomes
-// a new empty-following line (standard newline).
+// InsertNewline splits the current line at the cursor: the left part stays, the
+// right part becomes a new line of its own and the following lines move down.
 // Cursor moves to (row+1, 0).
+//
+// Taken from vannevar, but corrected: there the right part was merged into the
+// next line, which deleted that line's break. Pressing Enter in the middle of a
+// line must add a line, not remove one (found 2026-11-26, suntoad-5ah.9).
 func (e *Editor) InsertNewline() {
 	e.clampCursor()
 	line := e.lines[e.row]
@@ -170,21 +172,8 @@ func (e *Editor) InsertNewline() {
 	left := append([]rune(nil), line[:col]...)
 	right := append([]rune(nil), line[col:]...)
 	e.lines[e.row] = left
-
-	if e.row+1 < len(e.lines) {
-		// Merge right part with the next line, replacing the existing newline.
-		merged := append(right, e.lines[e.row+1]...)
-		e.lines[e.row+1] = merged
-		e.row++
-		e.col = 0
-		return
-	}
-
-	// No next line — just add a new line with the right part.
-	newLines := make([][]rune, 0, len(e.lines)+1)
-	newLines = append(newLines, e.lines...)
-	newLines = append(newLines, right)
-	e.lines = newLines
+	rest := append([][]rune{right}, e.lines[e.row+1:]...)
+	e.lines = append(e.lines[:e.row+1], rest...)
 	e.row++
 	e.col = 0
 }

@@ -268,3 +268,42 @@ func TestDirtyBufferBlocksNavigation(t *testing.T) {
 		t.Fatal("the editor survived a clean buffer switch")
 	}
 }
+
+// TestEditEnterMidLineKeepsTheNextLine: Enter in the middle of a line adds a
+// line and keeps the following one. vannevar merged them, which deleted a break.
+func TestEditEnterMidLineKeepsTheNextLine(t *testing.T) {
+	a, path := editApp(t, "notiz.txt", "abcdef\nzweite\n")
+	key(a, tcell.KeyEscape)
+	press(a, 'g')
+	press(a, 'g')
+	press(a, 'l')
+	press(a, 'l')
+	press(a, 'l')
+	press(a, 'i')
+	key(a, tcell.KeyEnter)
+	key(a, tcell.KeyEscape)
+	if err := a.writeFile(""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "abc\ndef\nzweite\n"; string(got) != want {
+		t.Fatalf("the file is %q, want %q", got, want)
+	}
+}
+
+// TestEditTypesWhereTheCursorIs: the editor takes the cursor from the screen
+// when typing starts, so i after a motion writes at the visible place.
+func TestEditTypesWhereTheCursorIs(t *testing.T) {
+	a, _ := editApp(t, "notiz.txt", "eins\nzwei\n")
+	key(a, tcell.KeyEscape)
+	press(a, 'j')
+	press(a, 'i')
+	typeText(a, "X")
+	key(a, tcell.KeyEscape)
+	if got := lines(a); got != "eins|Xzwei" {
+		t.Fatalf("the text is %q", got)
+	}
+}

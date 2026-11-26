@@ -49,8 +49,9 @@ func TestLineEditorInsertNewline(t *testing.T) {
 	ed.row = 0
 	ed.col = 1
 	ed.InsertNewline()
-	// Split "ab" at col 1 → "a" stays as line 0, "b" + "cd" merged → "bcd" as line 1
-	requireLines(t, ed, [][]rune{[]rune("a"), []rune("bcd")})
+	// Split "ab" at col 1: "a" stays, "b" becomes its own line, "cd" moves
+	// down. The break between "b" and "cd" is kept (corrected on 2026-11-26).
+	requireLines(t, ed, [][]rune{[]rune("a"), []rune("b"), []rune("cd")})
 	requireCursor(t, ed, 1, 0)
 }
 

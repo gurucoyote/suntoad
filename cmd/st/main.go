@@ -191,6 +191,8 @@ type app struct {
 	// question waits for (dd asks before it deletes a line).
 	edit    *editSession
 	confirm func(keymap.Key)
+	// regs is the yank register (y, p).
+	regs register
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -477,6 +479,9 @@ func (a *app) draw() {
 			a.view.SetStatus(a.msg)
 		}
 	}
+	if sel := a.view.SelectionStatus(); sel != "" {
+		status = sel + " | " + status
+	}
 	a.view.Status = status
 	if err := a.view.RenderScreen(a.scr); err != nil {
 		return
@@ -506,7 +511,12 @@ func (a *app) dispatch(ev *tcell.EventKey) {
 	}
 	if a.edit != nil && k.Code == keymap.KeyEsc {
 		// The keymap keeps Esc out of the tables (it cancels sequences), so edit
-		// mode takes it here.
+		// mode takes it here: a selection goes first, then the editor.
+		if a.view.SelectMode != viewer.SelNone {
+			a.view.ClearSelection()
+			a.msg = ""
+			return
+		}
 		a.leaveEdit()
 		return
 	}
@@ -860,6 +870,11 @@ func (a *app) open(ctx context.Context, target string) error {
 // made itself (the history, :ls, :sl, :open, :fzopen, the help) and otherwise
 // does nothing. A fetched page stays, Esc is not "back" there.
 func (a *app) escape(ctx context.Context) {
+	if a.view.SelectMode != viewer.SelNone {
+		a.view.ClearSelection()
+		a.msg = ""
+		return
+	}
 	if !a.page.Built || len(a.hist) == 0 {
 		return
 	}
@@ -974,7 +989,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"new", "next", "onew", "open", "prev", "raw", "w",
+	"new", "next", "onew", "open", "pa", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }

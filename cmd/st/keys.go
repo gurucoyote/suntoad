@@ -157,6 +157,12 @@ func (a *app) buildKeymap() *keymap.Keymap {
 
 	// i enters the editor on a text or Markdown file (suntoad-5ah.8).
 	bind(keymap.Rune('i'), a.startEdit)
+	// V selects whole lines, y puts them into the register, p sets it down; the
+	// reading view has no charwise selection because v is the history here
+	// (suntoad-5ah.9).
+	bind(keymap.Rune('V'), a.startLineSelection)
+	bind(keymap.Rune('y'), func() { a.yankSelection("") })
+	bind(keymap.Rune('p'), func() { a.pasteRegister("") })
 
 	a.buildEditKeymap(km)
 	return km
@@ -343,6 +349,12 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 		}
 		a.afterEdit()
 	})
+
+	// Selection and the register inside the editor.
+	ebind([]keymap.Key{keymap.Rune('v')}, func(int) { a.startCharSelection() })
+	ebind([]keymap.Key{keymap.Rune('V')}, func(int) { a.startLineSelection() })
+	ebind([]keymap.Key{keymap.Rune('y')}, func(int) { a.yankSelection("") })
+	ebind([]keymap.Key{keymap.Rune('p')}, func(int) { a.pasteRegister("") })
 
 	// Leaving and the rest of the browser keys.
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyEsc)}, func(int) { a.leaveEdit() })

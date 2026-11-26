@@ -108,6 +108,11 @@ func (a *app) setInsert(on bool) {
 	a.edit.insert = on
 	a.edit.group = false
 	if on {
+		// Typing starts where the cursor is on screen, not where the last
+		// operation left the editor (found in tmux, suntoad-5ah.9).
+		a.syncEditorCursor()
+	}
+	if on {
 		a.disp.SetMode(keymap.ModeInsert)
 	} else {
 		a.disp.SetMode(keymap.ModeEdit)
