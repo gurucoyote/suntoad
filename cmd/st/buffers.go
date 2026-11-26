@@ -103,6 +103,9 @@ func (a *app) saveBuffer() {
 // switchTo makes buffer i the current one, at the line it was left on. It does
 // not load anything: the page is already in memory.
 func (a *app) switchTo(i int) {
+	if a.blockedByDirtyEdit() {
+		return
+	}
 	if i < 0 || i >= len(a.bufs) {
 		a.msg = "kein solcher Puffer - :ls zeigt die Liste"
 		return
@@ -132,6 +135,9 @@ func (a *app) switchTo(i int) {
 // openInNewBuffer loads target into a new buffer and switches to it. The page in
 // front stays where it was, so B still works there after switching back.
 func (a *app) openInNewBuffer(ctx context.Context, target string) error {
+	if a.blockedByDirtyEdit() {
+		return nil
+	}
 	page, err := browser.LoadWith(ctx, a.sess, target, a.pageWidth(), a.progress)
 	if err != nil {
 		return err

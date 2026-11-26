@@ -8,6 +8,9 @@ const (
 	ModeNormal Mode = "normal"
 	ModeInsert Mode = "insert"
 	ModeVisual Mode = "visual"
+	// ModeEdit is the editing table of the browser (suntoad-5ah.8): motions and
+	// line operations on the file's own lines, with repeat counts.
+	ModeEdit Mode = "edit"
 )
 
 // Command is executed when a binding is completed. count is the repeat count

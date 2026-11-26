@@ -95,30 +95,55 @@ func (s *Source) View(cols int) ([]Line, []int) {
 	return lines, rows
 }
 
-// wrapSourceLine breaks one source line into screen lines of at most cols runes.
-// A break happens at a space when there is one; a tab shows as four spaces on
-// screen but stays a tab in the source.
+// wrapSourceLine breaks one source line into screen lines of at most cols
+// runes. A break happens at a space when there is one; a tab shows as four
+// spaces on screen but stays a tab in the source.
 func wrapSourceLine(text string, cols int) []string {
+	offsets := WrapOffsets(text, cols)
 	display := strings.ReplaceAll(text, "\t", "    ")
-	runes := []rune(display)
-	if len(runes) <= cols {
-		return []string{display}
+	pieces := make([]string, 0, len(offsets))
+	for i, start := range offsets {
+		end := len([]rune(display))
+		if i+1 < len(offsets) {
+			end = offsets[i+1]
+		}
+		runes := []rune(display)[start:end]
+		pieces = append(pieces, strings.TrimSuffix(string(runes), " "))
 	}
-	out := make([]string, 0, len(runes)/cols+1)
-	for len(runes) > cols {
-		cut := cols
-		for i := cols; i > 0; i-- {
-			if runes[i-1] == ' ' {
+	return pieces
+}
+
+// WrapOffsets reports where each screen piece of a wrapped line starts, counted
+// in runes of the display text (tabs already expanded). It is the bridge back
+// from a screen line to the source column, which the editor needs
+// (suntoad-5ah.8).
+func WrapOffsets(text string, cols int) []int {
+	if cols < 20 {
+		cols = 20
+	}
+	display := []rune(strings.ReplaceAll(text, "\t", "    "))
+	if len(display) <= cols {
+		return []int{0}
+	}
+	offsets := []int{0}
+	for pos := 0; pos < len(display); {
+		end := pos + cols
+		if end >= len(display) {
+			break
+		}
+		cut := end
+		for i := end; i > pos; i-- {
+			if display[i-1] == ' ' {
 				cut = i
 				break
 			}
 		}
-		out = append(out, string(runes[:cut]))
-		runes = runes[cut:]
-		// The space at the break belongs to the wrap, not to the next line.
-		if len(runes) > 0 && runes[0] == ' ' {
-			runes = runes[1:]
+		next := cut
+		for next < len(display) && display[next] == ' ' {
+			next++
 		}
+		offsets = append(offsets, next)
+		pos = next
 	}
-	return append(out, string(runes))
+	return offsets
 }

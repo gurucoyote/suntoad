@@ -155,5 +155,200 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Rune('Q'), quit)
 	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'c', Mod: keymap.ModCtrl}, quit)
 
+	// i enters the editor on a text or Markdown file (suntoad-5ah.8).
+	bind(keymap.Rune('i'), a.startEdit)
+
+	a.buildEditKeymap(km)
 	return km
+}
+
+// buildEditKeymap is the table of edit mode: motions and line operations on the
+// file's own lines, with the repeat counts the reading view cannot have
+// (1 to 6 are heading levels there).
+func (a *app) buildEditKeymap(km *keymap.Keymap) {
+	em := keymap.ModeEdit
+	km.AddMode(em)
+	// ebind binds an action that takes the repeat count.
+	ebind := func(keys []keymap.Key, f func(n int)) {
+		km.Add(em, keys, func(n int) (bool, error) {
+			f(n)
+			return false, nil
+		})
+	}
+	moveN := func(n int, f func()) {
+		if n < 1 {
+			n = 1
+		}
+		for i := 0; i < n; i++ {
+			f()
+		}
+	}
+	down := func(n int) { moveN(n, a.view.MoveDown) }
+	up := func(n int) { moveN(n, a.view.MoveUp) }
+	left := func(n int) { moveN(n, a.view.MoveLeft) }
+	right := func(n int) { moveN(n, a.view.MoveRight) }
+
+	ebind([]keymap.Key{keymap.Rune('j')}, down)
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyDown)}, down)
+	ebind([]keymap.Key{keymap.Key{Code: keymap.KeyRune, Rune: 'n', Mod: keymap.ModCtrl}}, down)
+	ebind([]keymap.Key{keymap.Rune('k')}, up)
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyUp)}, up)
+	ebind([]keymap.Key{keymap.Key{Code: keymap.KeyRune, Rune: 'p', Mod: keymap.ModCtrl}}, up)
+	ebind([]keymap.Key{keymap.Rune('h')}, left)
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyLeft)}, left)
+	ebind([]keymap.Key{keymap.Rune('l')}, right)
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyRight)}, right)
+	ebind([]keymap.Key{keymap.Rune('0')}, func(int) { a.view.MoveLineStart() })
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyHome)}, func(int) { a.view.MoveLineStart() })
+	ebind([]keymap.Key{keymap.Rune('$')}, func(int) { a.view.MoveLineEnd() })
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyEnd)}, func(int) { a.view.MoveLineEnd() })
+	ebind([]keymap.Key{keymap.Rune(' ')}, func(n int) {
+		ah := a.height()
+		moveN(n, func() {
+			a.view.CursorRow += ah
+			a.view.EnsureBounds()
+		})
+	})
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyPgDn)}, func(n int) {
+		ah := a.height()
+		moveN(n, func() {
+			a.view.CursorRow += ah
+			a.view.EnsureBounds()
+		})
+	})
+	ebind([]keymap.Key{keymap.Rune('b')}, func(n int) {
+		ah := a.height()
+		moveN(n, func() {
+			a.view.CursorRow -= ah
+			a.view.EnsureBounds()
+		})
+	})
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyPgUp)}, func(n int) {
+		ah := a.height()
+		moveN(n, func() {
+			a.view.CursorRow -= ah
+			a.view.EnsureBounds()
+		})
+	})
+
+	// G is the last line, or line n with a count; gg the first.
+	ebind([]keymap.Key{keymap.Rune('G')}, func(n int) {
+		if n > 1 {
+			a.view.CursorRow = min(n-1, len(a.view.Lines)-1)
+		} else {
+			a.view.CursorRow = len(a.view.Lines) - 1
+		}
+		a.view.EnsureBounds()
+	})
+	km.Add(em, []keymap.Key{keymap.Rune('g'), keymap.Rune('g')}, func(int) (bool, error) {
+		a.view.CursorRow = 0
+		a.view.EnsureBounds()
+		return false, nil
+	})
+
+	// Entering the text.
+	ebind([]keymap.Key{keymap.Rune('i')}, func(int) { a.setInsert(true) })
+	ebind([]keymap.Key{keymap.Rune('a')}, func(int) {
+		a.view.MoveRight()
+		a.setInsert(true)
+	})
+	ebind([]keymap.Key{keymap.Rune('A')}, func(int) {
+		a.view.MoveLineEnd()
+		a.setInsert(true)
+	})
+	ebind([]keymap.Key{keymap.Rune('I')}, func(int) {
+		a.view.MoveLineStart()
+		a.setInsert(true)
+	})
+	ebind([]keymap.Key{keymap.Rune('o')}, func(n int) {
+		a.editOp(n, func(k int) {
+			for i := 0; i < k; i++ {
+				a.edit.ed.InsertLineBelow()
+			}
+		})
+		a.setInsert(true)
+	})
+	ebind([]keymap.Key{keymap.Rune('O')}, func(n int) {
+		a.editOp(n, func(k int) {
+			for i := 0; i < k; i++ {
+				a.edit.ed.InsertLineAbove()
+			}
+		})
+		a.setInsert(true)
+	})
+
+	// Changing text.
+	ebind([]keymap.Key{keymap.Rune('x')}, func(n int) {
+		a.editOp(n, func(k int) {
+			for i := 0; i < k; i++ {
+				a.edit.ed.Delete()
+			}
+		})
+	})
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyDelete)}, func(n int) {
+		a.editOp(n, func(k int) {
+			for i := 0; i < k; i++ {
+				a.edit.ed.Delete()
+			}
+		})
+	})
+	ebind([]keymap.Key{keymap.Rune('X')}, func(n int) {
+		a.editOp(n, func(k int) {
+			for i := 0; i < k; i++ {
+				a.edit.ed.Backspace()
+			}
+		})
+	})
+	km.Add(em, []keymap.Key{keymap.Rune('d'), keymap.Rune('d')}, func(n int) (bool, error) {
+		a.editDeleteLine(n)
+		return false, nil
+	})
+	// dw, diw and daw all delete the word left of the cursor, as in vannevar.
+	wordDelete := func(n int) {
+		a.editOp(n, func(k int) {
+			for i := 0; i < k; i++ {
+				a.edit.ed.DeleteWord()
+			}
+		})
+	}
+	km.Add(em, []keymap.Key{keymap.Rune('d'), keymap.Rune('w')}, func(n int) (bool, error) {
+		wordDelete(n)
+		return false, nil
+	})
+	km.Add(em, []keymap.Key{keymap.Rune('d'), keymap.Rune('i'), keymap.Rune('w')}, func(n int) (bool, error) {
+		wordDelete(n)
+		return false, nil
+	})
+	km.Add(em, []keymap.Key{keymap.Rune('d'), keymap.Rune('a'), keymap.Rune('w')}, func(n int) (bool, error) {
+		wordDelete(n)
+		return false, nil
+	})
+
+	// Undo and redo.
+	ebind([]keymap.Key{keymap.Rune('u')}, func(n int) {
+		for i := 0; i < max(n, 1); i++ {
+			if !a.edit.ed.Undo() {
+				a.msg = "nichts mehr rueckgaengig zu machen"
+				break
+			}
+		}
+		a.afterEdit()
+	})
+	ebind([]keymap.Key{keymap.Key{Code: keymap.KeyRune, Rune: 'r', Mod: keymap.ModCtrl}}, func(n int) {
+		for i := 0; i < max(n, 1); i++ {
+			if !a.edit.ed.Redo() {
+				a.msg = "nichts mehr zu wiederholen"
+				break
+			}
+		}
+		a.afterEdit()
+	})
+
+	// Leaving and the rest of the browser keys.
+	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyEsc)}, func(int) { a.leaveEdit() })
+	ebind([]keymap.Key{keymap.Rune(':')}, func(int) { a.commandPrompt() })
+	ebind([]keymap.Key{keymap.Rune('R')}, func(int) { a.msg = "in der Bearbeitung zeigt R nichts Neues" })
+	km.Bind(em, keymap.Key{Code: keymap.KeyRune, Rune: 'z', Mod: keymap.ModCtrl}, func(int) (bool, error) {
+		return false, a.suspend()
+	})
 }

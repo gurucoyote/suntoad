@@ -150,7 +150,7 @@ Bewegung und Lesen
 | h/j/k/l, Pfeile, Ctrl-N/Ctrl-P | keymap/, cmd/st/keys.go | gebaut | .2 |
 | Zählpräfixe (3j, d2d) | keymap.SetCountDigits | nur im Edit-Modus, ab .8 | .8 |
 | Leertaste/b, Bild auf/ab | shell/shell.go | vorhanden | - |
-| 0/^/$ Zeilenanfang/-ende (nur im Editor) | editor.go | offen | .8 |
+| 0/^/$ Zeilenanfang/-ende (nur im Editor) | editor.go | gebaut (0 und $) | .8 |
 | gg/G | run/keys.go | vorhanden | - |
 | f/t Zeichensprung | run/keys.go | offen | .2 |
 | Auswahl v/V, yank y, p | viewer, run.go | offen | .9 |
@@ -188,12 +188,40 @@ Editor und Schreiben
 | Funktion | Ort | st | Ticket |
 | --- | --- | --- | --- |
 | Rohzeilen als Dokument | viewer.Document | gebaut (browser.Source, Taste R) | .7 |
-| Edit-Modus i, Esc | run/run_edit.go | offen | .8 |
-| o/O/x/X, dd, diw/daw | run/keys.go | offen | .8 |
-| Undo u, Redo Ctrl-R | editor.go | offen | .8 |
-| :w, :w >>, :w !cmd, :new | run.writeCommand | offen | .8 |
-| Dirty-Anzeige, nur volles :w löscht sie | buffers.go | offen | .8 |
-| :edit/:e | run/run.go | offen | .8 |
+| Edit-Modus i/a/A/I, Esc | run/run_edit.go | gebaut | .8 |
+| o/O/x/X, dd, dw/diw/daw | run/keys.go | gebaut (dd fragt vorher) | .8 |
+| Undo u, Redo Ctrl-R | editor.go | gebaut | .8 |
+| :w, :w >>, :w !cmd, :new | run.writeCommand | gebaut | .8 |
+| Dirty-Merker, nur volles :w löscht ihn, Wechsel blockiert | buffers.go | gebaut | .8 |
+| :edit/:e | run/run.go | offen | - |
+
+## Der Editor (gebaut in .8)
+
+`internal/editor` ist vannevars `run/editor.go`, uebernommen als eigenes Paket:
+nur Zeilenbearbeitung, keine UI. `editor.New(lines)` nimmt die Rohzeilen,
+`Lines()` gibt sie zurueck, der Cursor ist (Zeile, Spalte), Undo und Redo sind
+Schnappschuesse mit Grenze.
+
+In `cmd/st` haelt `a.edit` eine Sitzung: den Editor, den Textstand beim letzten
+Lesen oder Schreiben, den Einfuege-Modus und die Zeilenenden (`eol`, `final`).
+Tasten im Bild: `i` `a` `A` `I` oeffnen das Einfuegen, `o`/`O` legen eine Zeile
+an und oeffnen es, `x`/`X`/`dd`/`dw`/`diw`/`daw` aendern, `u` und Ctrl-R nehmen
+zurueck und wieder her, `:w` schreibt. Erst Esc beendet das Einfuegen; ein
+zweites Esc auf einem geaenderten Puffer warnt, ein drittes verwirft die
+Aenderungen. Wer waehrend ungeschriebener Aenderungen den Puffer wechselt oder
+eine Seite laedt, wird gestoppt statt still zu verlieren.
+
+Zaehlpraefixe sind NUR im Edit-Modus an (`keymap.SetCountDigits`); `3dd` und
+`d2w` gehen so, ohne die Ueberschriftenstufen der Lesesicht zu belegen.
+
+`:w` schreibt die Zeilen mit ihren eigenen Zeilenenden zurueck (byte-gleich,
+siehe .7); `:w datei` schreibt eine Kopie und bindet den Puffer an die Datei,
+`:w >>datei` haengt an, `:w !befehl` gibt den Puffer an eine Shell. Das letzte
+ist bewusst und steht so in der Hilfe: es fuehrt einen Befehl aus.
+
+Was .8 nicht bringt: Register und `y`/`p` (Ticket .9), eine visuelle Auswahl,
+`f`/`t`, `:edit`. `dw`, `diw` und `daw` loeschen alle das Wort links vom Cursor,
+mit dem Leerzeichen davor.
 
 ## Stufe 2 (nicht Teil des Epics)
 

@@ -32,6 +32,12 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	name, rest := splitCommand(line)
 	switch name {
 	case "q", "quit":
+		// While editing, :q leaves the editor and keeps the browser running.
+		if a.edit != nil {
+			a.edit.dirty = false
+			a.leaveEdit()
+			return false, nil
+		}
 		return true, nil
 	case "o", "op", "ope", "open":
 		if rest == "" {
@@ -128,6 +134,15 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			return false, nil
 		}
 		a.searchTerm(rest, 1, searchFuzzy)
+		return false, nil
+	case "w", "write":
+		if a.edit == nil {
+			a.msg = ":w schreibt nur im Editor - i beginnt zu bearbeiten"
+			return false, nil
+		}
+		return false, a.writeFile(rest)
+	case "new", "neu":
+		a.newFile(rest)
 		return false, nil
 	case "raw", "quelle", "source":
 		a.toggleSource()
@@ -461,7 +476,10 @@ func helpPage() *browser.Page {
 		":fvr [muster]    dasselbe mit regulaerem Ausdruck, :fvf fuzzy",
 		":fc <n>          Kontextzeilen der Filteransicht (auch + und - dort)",
 		":fzs [wort]      fuzzy im Dokument suchen (Backslash sucht Regex)",
-		":raw             Quelltext der Datei zeigen (auch R), :w schreibt ihn",
+		":raw             Quelltext der Datei zeigen (auch R)",
+		":w [datei]       schreiben (i beginnt zu bearbeiten); :w >>datei anhaengen,",
+		"                 :w !befehl gibt den Puffer an einen Befehl (fuehrt ihn aus!)",
+		":new [datei]     neuer leerer Textpuffer",
 		":reload           die Seite neu laden (auch: r)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

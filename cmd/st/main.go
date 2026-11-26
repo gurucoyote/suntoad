@@ -187,6 +187,10 @@ type app struct {
 	filterCtx int
 	// src is the source view (R) while it is in front.
 	src *srcView
+	// edit is the editor while it owns the buffer in front, confirm the key a
+	// question waits for (dd asks before it deletes a line).
+	edit    *editSession
+	confirm func(keymap.Key)
 }
 
 // run brings the screen up before the page is loaded. A page can take ten
@@ -381,6 +385,11 @@ func (a *app) setPage(p *browser.Page) {
 	a.dlg = nil
 	a.filter = nil
 	a.src = nil
+	// No editor, no edit table: a page that arrives while the editor is gone
+	// must not leave the dispatcher typing into nothing.
+	if a.edit == nil && a.disp != nil && a.disp.Mode() != keymap.ModeNormal {
+		a.disp.SetMode(keymap.ModeNormal)
+	}
 	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
 		a.bufs[a.cur].page = p
 		a.bufs[a.cur].mod = fileMod(p)
@@ -486,6 +495,21 @@ func (a *app) draw() {
 // sequence (a first d or g) and clears the message.
 func (a *app) dispatch(ev *tcell.EventKey) {
 	k := toKey(ev)
+	if a.confirm != nil {
+		f := a.confirm
+		a.confirm = nil
+		f(k)
+		return
+	}
+	if a.insertMode() && a.insertKey(k) {
+		return
+	}
+	if a.edit != nil && k.Code == keymap.KeyEsc {
+		// The keymap keeps Esc out of the tables (it cancels sequences), so edit
+		// mode takes it here.
+		a.leaveEdit()
+		return
+	}
 	res, err := a.disp.Feed(k)
 	if err != nil {
 		a.msg = err.Error()
@@ -819,6 +843,9 @@ func (a *app) follow(ctx context.Context) error {
 }
 
 func (a *app) open(ctx context.Context, target string) error {
+	if a.blockedByDirtyEdit() {
+		return nil
+	}
 	page, err := browser.LoadWith(ctx, a.sess, target, a.pageWidth(), a.progress)
 	if err != nil {
 		return err
@@ -947,7 +974,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"next", "onew", "open", "prev", "raw",
+	"new", "next", "onew", "open", "prev", "raw", "w",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }
