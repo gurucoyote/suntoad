@@ -784,3 +784,51 @@ Was man nicht annehmen darf:
 
 Prüfkette: gofmt leer, build, vet, test ./... grün (34 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-26, 12:45: Auswahl und Register (suntoad-5ah.9)
+
+Fertig und belegt (Commit bb7be0b), Ticket `.9` zu:
+
+- `V` wählt ganze Zeilen (Lesesicht und Editor), `v` wählt zeichenweise im
+  Editor. In der Lesesicht bleibt `v` der Verlauf - das ist seit .1 belegt und
+  steht als Abweichung von vim im Entwurf. Die Statuszeile zeigt
+  `VISUAL LINE 3-5`, auch wenn eine Meldung ansteht. Esc hebt eine Auswahl auf,
+  bevor es eine gebaute Seite schließt.
+- `y` legt die Auswahl ins Register (unnamed, mit Buchstabe auch nach `a`-`z`);
+  ohne Auswahl sagt es das. `:y [a-z] datei` schreibt die Auswahl in eine
+  Datei, `:pa [a-z] datei` hängt ein Register an eine Datei (`:p` ist die
+  vorige Seite).
+- `p` setzt das Register an den Cursor - im Editor; außerhalb sagt es, dass es
+  nur dort einsetzt.
+
+Zwei Fehler dabei gefunden und behoben:
+
+- vannevars `InsertNewline` verschmolz den rechten Teil einer geteilten Zeile
+  mit der nächsten und löschte damit einen Zeilenumbruch; sein Test schrieb das
+  fest. Jetzt wird eine echte Zeile eingefügt (Test korrigiert).
+- Beim Wechsel ins Einfügen übernahm der Editor den Cursor nicht vom Bild, also
+  tippte `i` nach einer Bewegung an der alten Stelle. `setInsert(true)` gleicht
+  jetzt ab.
+
+Tests: `cmd/st/yank_test.go` (Zeilenauswahl bis `:y`, `y` ohne Auswahl, `p` im
+Editor, `p` außerhalb, `:pa` anhängen, Esc hebt die Auswahl, Registerbuchstabe)
+und zwei neue in `edit_test.go` (Enter mitten in der Zeile, Tippen am sichtbaren
+Cursor). In tmux belegt: `R`, `V` über drei Zeilen, `y`, `:y` schreibt genau
+diese drei Zeilen; `p` im Editor; Enter mitten in Zeile 1 teilt sie und lässt
+die folgenden Zeilen stehen.
+
+Nächster Schritt: `suntoad-5ah.10` (Abnahme: vannevars Funktionsliste gegen st).
+
+Was man nicht annehmen darf:
+
+- Eine Zeilenauswahl in der Lesesicht einer .txt-Datei wählt die *Anzeigezeilen*
+  der Engine, und die ist eine Zeile. Für echte Zeilen erst `R` (Quelle).
+- `y` kopiert immer die Anzeigezeilen; für das Schreiben ist der Editor
+  zuständig (`:w` schreibt die Quelle).
+- `:w` mit Auswahl schreibt weiterhin die ganze Datei, nicht nur die Auswahl.
+- `d` mit Auswahl löscht nicht (das gibt es nur in vannevar); Löschen im Editor
+  geht über `dd`/`x`.
+
+Prüfkette: gofmt leer, build, vet, test ./... grün (34 Pakete),
+`scripts/build.sh` exit 0.
