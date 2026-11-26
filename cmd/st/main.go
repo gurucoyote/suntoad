@@ -23,6 +23,7 @@ import (
 
 	"suntoad/fetch"
 	"suntoad/internal/browser"
+	"suntoad/internal/docread"
 	ocrmodels "suntoad/internal/ocr/models"
 	"suntoad/internal/ui/input"
 	"suntoad/internal/ui/prompt"
@@ -31,6 +32,17 @@ import (
 	"suntoad/nav"
 	"suntoad/profile"
 )
+
+// hasFlag reports whether a -name or --name switch stands in args, so a
+// decision can be made before flag.Parse runs.
+func hasFlag(args []string, name string) bool {
+	for _, a := range args {
+		if a == "-"+name || a == "--"+name || strings.HasPrefix(a, "-"+name+"=") || strings.HasPrefix(a, "--"+name+"=") {
+			return true
+		}
+	}
+	return false
+}
 
 // statusLine is where a slow reader may say what it is doing. One short line at
 // a time on stderr: a screenreader reads it, so it must not be a wall of text.
@@ -41,6 +53,11 @@ func statusLine(msg string) {
 func main() {
 	// The conversion commands come first: they take their own flags, so the
 	// browser's flags must not see them.
+	// pandoc is looked for before both paths, because any2html and any2pdf read
+	// documents too (suntoad-3m8).
+	if !hasFlag(os.Args[1:], "no-pandoc") {
+		docread.SetPandoc(docread.FindPandoc())
+	}
 	if convertCommand(os.Args[1:]) {
 		return
 	}
@@ -51,6 +68,8 @@ func main() {
 	ua := flag.String("ua", "", "User-Agent for every request (empty = the engine's default)")
 	fetchModels := flag.Bool("fetch-ocr-models", false, "download the OCR models into the profile and check them, then exit")
 	ocrCache := flag.Bool("ocr-cache", true, "keep the pages read of a scan, so a second visit costs nothing (-ocr-cache=false to switch off)")
+	showPandoc := flag.Bool("pandoc", false, "list pandoc and the formats it can read, then exit")
+	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
 	flag.Parse()
 
 	// The model download is its own command: it can take minutes (31 MB), it
@@ -71,9 +90,19 @@ func main() {
 		return
 	}
 
+	if *noPandoc {
+		// The early look above already skipped it; make sure.
+		docread.SetPandoc(docread.Pandoc{})
+	}
+	if *showPandoc {
+		fmt.Print(pandocReport(*noPandoc))
+		return
+	}
+
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: st [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
+		fmt.Fprintln(os.Stderr, "       st -pandoc                                      (what pandoc can read)")
 		os.Exit(2)
 	}
 	// Read pages of a scan are kept by default; switching that off is a
@@ -989,7 +1018,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"new", "next", "onew", "open", "pa", "prev", "raw", "w", "y",
+	"new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }

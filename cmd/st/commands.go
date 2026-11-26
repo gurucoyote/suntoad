@@ -143,6 +143,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.writeFile(rest)
 	case "y", "yank":
 		return false, a.yankToFile(rest)
+	case "pandoc":
+		a.pandocStatus(strings.TrimSpace(rest) == "alle" || strings.TrimSpace(rest) == "full")
+		return false, nil
 	case "pa", "paste":
 		// :p is the previous page in this browser, so pasting to a file is :pa.
 		return false, a.pasteToFile(rest)
@@ -492,6 +495,7 @@ func helpPage() *browser.Page {
 		":new [datei]     neuer leerer Textpuffer",
 		":y [a-z] datei   die Auswahl (V) in eine Datei schreiben",
 		":pa [a-z] datei  ein Register an eine Datei anhaengen (p setzt im Editor ein)",
+		":pandoc [alle]    ob pandoc da ist und welche Formate es liest",
 		":reload           die Seite neu laden (auch: r, :e)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

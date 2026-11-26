@@ -33,6 +33,8 @@ const (
 	EPUB
 	DOCX
 	RTF
+	// ViaPandoc is a document read by the optional external program, not by us.
+	ViaPandoc
 )
 
 // Name is the format in a word, for messages.
@@ -50,6 +52,8 @@ func (f Format) Name() string {
 		return "DOCX"
 	case RTF:
 		return "RTF"
+	case ViaPandoc:
+		return "pandoc"
 	}
 	return "unknown"
 }
@@ -103,7 +107,30 @@ type Image struct {
 // reader may write extracted pictures; an empty one means "keep the
 // description and skip the files", which is what a terminal reader wants.
 func ToHTML(name string, raw []byte, base, imagesDir string) (Format, string, []Image, error) {
+	return ToHTMLWith(name, raw, base, imagesDir, PandocInUse())
+}
+
+// ToHTMLWith reads like ToHTML, but with p as the fallback for formats we do not
+// read ourselves. A nil/zero p leaves it off.
+func ToHTMLWith(name string, raw []byte, base, imagesDir string, p Pandoc) (Format, string, []Image, error) {
 	f := Detect(name, raw)
+	// Detect's catch-all is Markdown, so any text or junk falls there. A name
+	// that points at a format we do not read is the stronger hint: it goes to
+	// pandoc before the Markdown reader sees bytes it cannot use.
+	if f == Markdown || f == Unknown {
+		if want := PandocInputFor(name, p); want != "" {
+			page, err := p.ToHTML(raw, want)
+			if err != nil {
+				return f, "", nil, err
+			}
+			return ViaPandoc, page, nil, nil
+		}
+		// A known external format without pandoc would otherwise be read as
+		// Markdown, which shows bytes as if they were text.
+		if want := PandocFormatOfExtension(name); want != "" {
+			return f, "", nil, fmt.Errorf("%s: suntoad does not read %s, and pandoc is not available", filepath.Base(name), want)
+		}
+	}
 	switch f {
 	case PDF:
 		page, err := pdfmd.HTML(raw)
@@ -122,6 +149,15 @@ func ToHTML(name string, raw []byte, base, imagesDir string) (Format, string, []
 		return f, string(page), nil, err
 	case HTML:
 		return f, string(raw), nil, nil
+	}
+	// Last chance before giving up: a format we do not read, but pandoc might.
+	// Markdown is Detect's catch-all for text, so a binary lands here too.
+	if want := PandocInputFor(name, p); want != "" {
+		page, err := p.ToHTML(raw, want)
+		if err != nil {
+			return f, "", nil, err
+		}
+		return ViaPandoc, page, nil, nil
 	}
 	return f, "", nil, fmt.Errorf("cannot tell what this file is: no PDF, EPUB, DOCX or RTF header, no markup, no text")
 }

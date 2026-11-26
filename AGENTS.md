@@ -41,6 +41,10 @@ keeps a one-line trace to this repository. The prose that led there stays in
   it over unchanged (Martin, 2026-11-19: build it to be moved, not rewritten).
 - `internal/docread/`: the one place that decides what a document is (bytes
   first, name second) and which reader reads it; browser and `st any2*` share it.
+  `pandoc.go` is the optional bridge for formats nobody here reads (ODT, DOC,
+  LaTeX, Org, CSV ...): found in PATH, asked for its input formats, used only for
+  names our own readers do not claim. `st -pandoc` prints what it found,
+  `-no-pandoc` switches it off.
 - `internal/htmlmd/`: HTML to Markdown, taken from akmesh 2026-11-25, the writer
   behind `st any2md`.
 - `internal/browser/`: an address into display lines - fetch or read, lay out
@@ -77,6 +81,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
   (Obscura/Chrome) as the other. Nothing of it is built (epic `suntoad-6ao`).
 - `docs/design/terminal-browser.md`: the goal of the browser and the open
   questions, deliberately without a promise.
+- `docs/design/pandoc.md`: pandoc als optionale Quelle fuer Formate, die
+  suntoad nicht selbst liest - Reihenfolge, Grenzen, Belege.
 - `docs/design/pdf-forms.md`: fillable PDF forms (AcroForm) from HTML forms,
   with what the two libraries do and do not offer. Epic suntoad-kpo.
 - `docs/messungen.md`: measured numbers with the command that produced them.

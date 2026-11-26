@@ -24,6 +24,7 @@ import (
 	"github.com/go-webengine/engine/dom"
 
 	"suntoad/fetch"
+	"suntoad/internal/docread"
 	"suntoad/internal/mdhtml"
 	"suntoad/nav"
 	"suntoad/profile"
@@ -264,6 +265,24 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 			}
 			p.html = page
 			p.Title = title
+		} else if want := docread.PandocFormatOfExtension(path); want != "" {
+			// A format we do not read ourselves: pandoc turns it into HTML, and
+			// from there it is an ordinary document. It stays a fallback, so
+			// nothing here depends on the program being installed - but without
+			// it the file is named as unreadable instead of shown as raw bytes.
+			pc := docread.PandocInUse()
+			if !pc.Supports(want) {
+				return nil, fmt.Errorf("%s: suntoad does not read %s, and pandoc is not available (install pandoc, or drop -no-pandoc)", filepath.Base(path), want)
+			}
+			say(fmt.Sprintf("reading %s with pandoc", want))
+			page, err := pc.ToHTML(src, want)
+			if err != nil {
+				return nil, err
+			}
+			p.html = page
+			if t := docTitle(page); t != "" {
+				p.Title = t
+			}
 		}
 	}
 	// A Markdown file becomes HTML first: after that step the page is an
