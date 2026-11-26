@@ -978,3 +978,49 @@ Was man nicht annehmen darf:
 
 Pruefkette: unveraendert gruen (34 Pakete); dieser Stand ist Doku und Tickets,
 kein Code.
+
+
+## Stand 2026-11-27, 01:00: P0 gebaut, CDP-Leser mit Obscura
+
+Commit 2fc701b. `internal/render/cdp` liest eine Seite durch das DevTools-
+Protokoll; ohne `-cdp-url` startet st Obscura selbst und beendet es wieder.
+
+    ./st -renderer=cdp -plain https://de.wikipedia.org/wiki/Feuilleton
+    ./st -renderer=cdp -cdp-url=http://127.0.0.1:9333 -plain URL   # an Chrome
+
+Gemessen (80 Spalten, obscura 0.1.0-dev, fresh gestartet):
+
+- wikipedia Feuilleton: 349 Zeilen, 15 Ueberschriften, 42 Linkzeilen, 174
+  Listenzeilen, 2,8 s. Engine-Weg: 301 Zeilen.
+- todomvc.com/examples/react/dist: 27 Zeilen, 0,6 s; der App-Text (All, Active,
+  Completed, Clear completed), den die Engine nicht hat, ist da.
+- example.com: 7 Bloecke, 0,3 s.
+
+Wichtige Korrektur (am selben Tag gemessen, steht im Entwurf): die
+InlineTextBox-Zeilenboxen gibt es nur in Chrome. Der Dienst auf 9333 ist echtes
+Chrome (Chrome/158, File-Path-Style windows, chrome.exe laeuft), nicht Obscura.
+Ein frisches Obscura liefert 0 Zeilenboxen (auch nach Page.getLayoutMetrics,
+Screenshot und 15 s) und meldet ein <h1> als Rolle "generic". Deshalb: Text und
+Struktur aus dem DOM (domScript), Umbruch bei uns auf die Spaltenbreite, AX-Baum
+nur als Rueckfall. InlineTextBox bleibt eine Verfeinerung fuer den Chrome-Weg.
+
+Transport: eigener Websocket-Client, keine neue Abhaengigkeit (AGENTS.md bleibt
+unberuehrt). Tests: fake_test.go spielt einen CDP-Endpunkt mit echtem Handshake
+und Frames durch; live_test.go ist die skippbare Probe (SUNTOAD_LIVE_URL).
+
+Naechster Schritt: P1 (Obscura-Dienst haerten: Aufraeumen bei Strg-C und
+Absturz, siehe suntoad-6ao.1), dann P2 (Schnittstelle, 6ao.5) - dort kommt der
+Bildschirmweg dazu; heute gibt es -renderer=cdp nur mit -plain.
+
+Was man nicht annehmen darf:
+
+- Der Bildschirmweg mit -renderer=cdp sagt heute nur, dass er mit der
+  Schnittstelle kommt.
+- Obscuras AX-Baum ist aermer als Chromes (keine Ueberschriftsrollen, keine
+  Zeilenboxen); jede Struktur, die wir brauchen, muss aus dem DOM kommen.
+- formularseitig ist noch nichts gebaut (Input.insertText/dispatchKeyEvent
+  fehlen, das ist P5 in 6ao.6).
+- Auf 9333 laeuft Martins Chrome-Anbindung; nicht anfassen.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete, eins mehr),
+`scripts/build.sh` exit 0.
