@@ -933,3 +933,48 @@ eine Datei oder nimmt `st any2html` / `st -pandoc`.
 Damit ist keine Entscheidung mehr offen ausser der zu vannevar
 (`suntoad-5ah.11`, zurueckgestellt) und der Renderer-Frage (Epic `suntoad-6ao`,
 beschlossen, nicht gebaut).
+
+
+## Stand 2026-11-27, 00:50: Plan fuer den Renderer-Austausch
+
+Martins Vorgabe: Roderiks Code und Ansaetze wiederverwenden, Obscura als
+headless Standard, und moeglichst frueh einen laufenden Beweis. Der Plan steht
+in `docs/design/renderer.md`, Abschnitt "Plan 2026-11-27"; Ticket-Notizen
+haengen an Epic `suntoad-6ao`.
+
+Gemessen (nicht geschaetzt), obscura 0.1.0-dev+3bae609:
+
+- `obscura serve --port 9333` spricht CDP 1.3, `Target.createTarget` +
+  `attachToTarget` + `Page.navigate` bis load 0,26 s, `getFullAXTree` 0,01 s.
+- Der AX-Baum liefert `InlineTextBox`-Knoten, also die Zeilenboxen des
+  Layouts: de.wikipedia Feuilleton bei Breite 480 -> 720 Boxen, laengste Zeile
+  74 Zeichen; bei 1280 -> 689 Boxen, laengste 206. Die Breite kommt ueber
+  `Emulation.setDeviceMetricsOverride`. Damit faellt der eigene Umbruch weg,
+  und die alte Zeile "Chrome hat keine Textzeilen-API" ist ueberholt.
+- Zu beachten: `StaticText` (Absatz) und `InlineTextBox` (Zeile) stehen beide
+  im Baum, Dopplung muss der Zeilenbau aktiv fallen lassen.
+
+Reuse aus roderik: `browserdriver/navigate.go` (vier gemessene Faelle),
+Teile von `agent/snapshot/snapshot.go` (Rollen, Stufen, Refs),
+`markdown/ax.go`, die Ref-Generationen, trusted Input. Nicht: Daemon, MCP, LLM,
+goja, wand-Alias-Schicht. Settle fehlt bei roderik und wird selbst gebaut.
+
+Stufen: P0 Proof (`internal/render/cdp`, `st -renderer=cdp -plain URL`),
+P1 Obscura-Dienst (`suntoad-6ao.1`), P2 Schnittstelle (`.5`), P3 Zeilenbau
+(`.7`), P4 Settle/Refs (`.9`), P5 Formulare (`.6`), P6 Schalter (`.8`).
+
+Naechster Schritt: P0 bauen - example.com, eine Wikipedia-Seite und todomvc
+durch den CDP-Weg, mit Zeilenzahl und Zeit gegen den Engine-Weg.
+
+Was man nicht annehmen darf:
+
+- Auf 127.0.0.1:9333 antwortet ein CDP-Dienst, der nicht aus dieser Sitzung
+  stammt (vermutlich aus einer frueheren); er ist nicht beendet worden, weil
+  fremde Prozesse nicht ohne Rueckfrage gekillt werden.
+- Obscura-PDF ist rasterbasiert; fuer getaggte PDFs bleibt die eigene Engine
+  der einzige Weg.
+- Der AX-Baum ist sprachreich (example.com enthaelt acht Sprachfassungen) -
+  was der Zeilenbau auswaehlt, ist eine eigene Entscheidung, keine Mechanik.
+
+Pruefkette: unveraendert gruen (34 Pakete); dieser Stand ist Doku und Tickets,
+kein Code.
