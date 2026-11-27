@@ -1531,3 +1531,54 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 19:20: die beiden Bug-Tickets bearbeitet
+
+Commits d7c8d8a (0qg) und be80740 (cp4-Bericht).
+
+0qg ist zu
+
+- Vor dem Bildschirm wird unter Windows geprüft, ob eine Ein- und Ausgabekonsole
+  da ist. Fehlt sie: Meldung im Klartext, exit 1. Gemessen durch die WSL-Pipe,
+  in unter einer Sekunde; Gegenprobe `-plain` läuft weiter
+- Nebenfund, der wichtiger war: der Windows-Build war seit der CDP-Arbeit
+  kaputt (Unix-Systemaufrufe in launch.go und sweep.go). Jetzt getrennte
+  Dateien für Unix und Windows (process_*, sweep_*), `GOOS=windows` baut wieder
+
+c2u ist zu, cp4 hat jetzt seine Ursache
+
+- Der Ein-Wort-Umbruch hängt an den Web-Schriften: die Engine nimmt die erste
+  @font-face-Regel einer Familie und ignoriert unicode-range. Fehlen die
+  Glyphen in dieser Datei, steht jedes der ersten Wörter allein
+- Belege: eine Regel mit lateinischen Glyphen 2 Zeilen / 0 einwortig, cyrillisch
+  statt lateinisch 5 / 4, Reihenfolge entscheidet; unter 20 px kein Fehler, ab
+  20 px jeder Lauf
+- Die echte Seite lokal (CSS und 14 woff2 als data:-URLs) bricht wie im Netz:
+  108 Zeilen, 56 einwortig bei 100 Spalten, stabil über fünf Läufe
+- Abnahme in einem Befehl: `scripts/repro-fontfaces.py`
+- Die Engine kennt die Grenze selbst: FIDELITY.md zu LoadFontFaces sagt, dass
+  unicode-range nicht modelliert ist und die erste erfolgreiche Regel gewinnt
+
+cp4 bleibt offen, und das ist eine Entscheidung Martins
+
+Drei Wege, alle ehrlich:
+
+1. liegen lassen: der Fehler ist beschrieben, upstream bekannt, der Pin wird
+   beim nächsten Update gezogen und die Seite neu gemessen
+2. den Engine-Klon selbst um ein unicode-range-Modell erweitern: ein echter
+   Eingriff in ein fremdes Repository, der beim nächsten Klon verloren ist
+3. bei uns vor der Engine eingreifen: nur eine @font-face-Regel je Familie
+   durchlassen. Dafür müssten wir das CSS der Seite selbst holen und einbetten -
+   viel Eigenbau für einen Fremdfehler
+
+Was man nicht annehmen darf:
+
+- 0qg ist nur unter Windows geprüft, mit der gebauten st.exe durch die
+  WSL-Pipe; ein echtes Konsolenfenster (jil) steht weiter aus
+- Der Repro-Befehl braucht Netz, um zwei Schriftdateien zu holen
+- Der Fehler betrifft nur Seiten mit mehreren @font-face-Regeln je Familie und
+  Schriftgrößen ab 20 px; die meisten Textseiten bleiben richtig
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0, `GOOS=windows go build ./cmd/st` baut.
