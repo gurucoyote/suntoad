@@ -1058,3 +1058,37 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 09:40: P2 erster Schnitt, CDP auf dem Bildschirm
+
+Commit 4ab950f. `st -renderer=cdp URL` (ohne `-plain`) zeigt jetzt einen
+Lesebildschirm: Zeilen mit Struktur (`Überschrift 2: ...`, `* Punkt`), Scrollen
+(j/k, Space/b, Pfeile, PgUp/PgDn, g/G, 0/$), Literalsuche mit `/`, `n`, `N`,
+Neulesen bei Fenstergroesse, Statuszeile mit der Position zuerst.
+
+- Die Schnittstelle heisst vorlaeufig `pageSource` (`cmd/st/render_cdp.go`):
+  Lines, Title, URL, Relayout, Browser. `cdpSession` erfuellt sie, Tests nutzen
+  eine `fakeSource` mit SimulationScreen.
+- `cdp.Page.Relayout` setzt die Breite neu und liest die Seite erneut.
+- Der Engine-Weg ist unangetastet; Neutralitaets-Baseline nach dem Schritt
+  (`st -plain`, Zeilen): probe.html 23, form.html 23, Wikipedia 301,
+  DuckDuckGo lite 102, todomvc/react 44.
+
+Was der CDP-Lesebildschirm bewusst nicht kann: Link folgen, Formulare, Verlauf,
+Puffer, `:Befehle`. Das ist der Rest von `suntoad-6ao.5`, zusammen mit dem
+eigentlichen Umbau (`browser.Page` hinter `Renderer`/`View`, `Ref` als Feld).
+
+Naechster Schritt: entweder `.5` zu Ende (Interface + Link folgen im CDP-Weg)
+oder P3 (Zeilenbau vollstaendig, `6ao.7`) - P3 ist noetig, bevor Linkfolgen
+Sinn hat, weil Links heute nur als Text mit Ziel je Zeile vorliegen.
+
+Was man nicht annehmen darf:
+
+- Die CDP-Seite ist ein Lesebildschirm, kein Browser: keine Links, keine
+  Formulare, keine Historie.
+- `pageSource` ist ein erster Schnitt, nicht die endgueltige Schnittstelle.
+- Ein Fenster-Resize liest die Seite neu (ein CDP-Aufruf), nicht nur umbrechen.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
