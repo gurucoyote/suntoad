@@ -1207,3 +1207,42 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 12:10: P6, der Schalter
+
+Commit folgt mit diesem Handoff, Ticket `suntoad-6ao.8` zu.
+
+`-renderer=auto|engine|cdp`, Vorgabe `auto`. Die Regel:
+
+- Webadresse mit `-plain`: CDP (vollstaendigerer Text: Wikipedia 349 statt 301
+  Zeilen, todomvc mit App-Text)
+- Webadresse am Bildschirm: Engine (der CDP-Bildschirm ist ein Lesebildschirm;
+  Puffer, Verlauf, `:Befehle` hat nur der Engine-Weg, `suntoad-6ao.5`)
+- lokale Datei, PDF, EPUB, DOCX, Markdown: Engine (unsere Leser sind besser und
+  ein lokales HTML hat kein Skript, auf das man warten muesste)
+- obscura fehlt: Engine mit Meldung; obscura startet nicht: Engine mit Meldung
+- `-renderer=engine` und `-renderer=cdp` ueberschreiben alles
+
+Damit ist die ganze Kette P0 bis P6 gebaut. Was jetzt noch fehlt, in der
+Reihenfolge, in der es weh tut:
+
+1. `suntoad-6ao.5` zu Ende: Puffer, Verlauf, `:Befehle`, Speichern im
+   CDP-Lesebildschirm - dann kann `auto` auch am Bildschirm CDP nehmen.
+2. Die drei Reste aus `.6`: Felder an ihrer Stelle im Absatz, Auswahl aus
+   Select-Listen, `dispatchKeyEvent` fuer Seiten ohne `requestSubmit`.
+3. `suntoad-5k9`: lokale HTML-Dateien ohne Titel (Engine-Weg).
+4. `suntoad-5ah.11` (vannevar stilllegen) wartet weiter auf Martins Entscheidung.
+
+Was man nicht annehmen darf:
+
+- `st -plain URL` liest Webseiten jetzt anders als vorher (CDP statt Engine,
+  andere Zeilenzahl). Wer die alte Ausgabe braucht: `-renderer=engine`.
+- Der Rueckfall auf die Engine ist nicht stumm: er sagt in der Statuszeile, was
+  passiert ist.
+- Ein unbekannter `-renderer`-Wert bricht nicht ab, er liest mit der Engine und
+  sagt es. Das ist Absicht (ein Tippfehler soll nicht die Seite kosten), aber es
+  ist eine Entscheidung, die man anders treffen kann.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
