@@ -1428,3 +1428,39 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 15:40: 6ao.5 zu - saveDocx und der Verlauf
+
+Commit 16efc76, Ticket `suntoad-6ao.5` zu.
+
+- `:saveDocx DATEI` baut ein Word-Dokument aus dem lebenden DOM über
+  `internal/docx`, mit Bildern; Schriften nur, wenn die Seite eine Google-Schrift
+  nennt. Beleg: Wikipedia/Feuilleton 324 KB, 15 Dateien im ZIP, zwei Bilder,
+  Text in `word/document.xml`.
+- `v` zeigt alle gelesenen Seiten des Bildschirms über alle Puffer; Enter öffnet
+  die Zeile unter dem Cursor im aktuellen Puffer. Beleg: example.com und
+  Feuilleton in einem Lauf.
+- Fehler dabei gefunden: die erste gelesene Seite fehlte im Verlauf, weil sie nie
+  durch `afterLoad` geht; jetzt nimmt `fill()` sie auf.
+
+Der Renderer-Strang ist damit an dem Punkt, an dem er für den Alltag reicht:
+
+- eigener Browser als Vorgabe, `-cdp`/`:cdp` auf Anfrage
+- der CDP-Lesebildschirm kann folgen, zurück, Knöpfe drücken, Felder füllen,
+  absenden, Puffer, Verlauf, speichern als PDF/HTML/DOCX
+
+Bewusst offen im CDP-Weg: kein `:saveEpub`, kein Bildspeichern, kein Bearbeiten
+von Textpuffern. Danach bleiben die Punkte ohne Renderer-Bezug: `suntoad-cp4` und
+`suntoad-c2u` (die Engine bricht Absätze wortweise um), `suntoad-5ah.11`
+(vannevar stilllegen, wartet auf Martins Wort).
+
+Was man nicht annehmen darf:
+
+- Schriften einer Seite, die nur lokal heißen (Menlo, Helvetica), werden nicht
+  eingebettet; das steht als kurzer Zusatz in der Meldung.
+- Bilder holt der Bau beim Setzen; ohne Netz fehlen sie im Dokument.
+- Der Verlauf ist eine Liste, kein Baum: er zeigt die Seiten in Lesereihenfolge.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
