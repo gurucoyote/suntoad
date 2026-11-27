@@ -1286,3 +1286,36 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 13:20: CDP auf Anfrage (Martins Korrektur zu 6ao.8)
+
+- Der eigene Browser ist immer die Vorgabe. `-cdp` (oder `-renderer=cdp`) nimmt
+  den kopflosen Browser fuer einen Lauf; `:cdp` schaltet im Betrieb um, `:cdp on`
+  und `:cdp off` ausdruecklich.
+- Die beiden Bildschirme geben sich die Seite unter derselben Adresse weiter;
+  die Leseposition geht beim Umschalten verloren.
+- `st -plain URL` liest wieder mit dem eigenen Browser (wie vor dem Umbau),
+  `-cdp -plain URL` mit dem kopflosen.
+- Gemessen: eigener Browser 264 Zeilen (Feuilleton), :cdp 359, :cdp zurueck 264.
+
+Was als Naechstes ansteht (Reihenfolge nach Schmerz):
+
+1. Der Rest von `suntoad-6ao.5`: Puffer, Verlauf ueber mehrere Seiten,
+   `:savePdf` im CDP-Lesebildschirm - erst dann ist der kopflose Browser ein
+   vollwertiger zweiter Leser.
+2. Die drei Reste aus `.6`: Felder an ihrer Stelle im Absatz, Auswahl aus
+   Select-Listen, `dispatchKeyEvent` fuer Seiten ohne `requestSubmit`.
+3. `suntoad-5k9`: lokale HTML-Datei ohne Titel.
+
+Was man nicht annehmen darf:
+
+- Zwei Bildschirme mit getrennten Zustaenden: Puffer, Verlauf und Position
+  gelten je Weg, nicht ueber das Umschalten hinweg.
+- `-renderer=auto` wird noch angenommen, bedeutet aber jetzt die Vorgabe
+  (eigener Browser), nicht mehr "CDP fuer Webseiten".
+- `:cdp` im eigenen Browser liest die Seite neu; was im Formular stand, ist
+  damit weg, solange es nicht abgeschickt war.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
