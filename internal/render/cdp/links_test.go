@@ -80,3 +80,17 @@ func TestWrapKeepsLinksOnTheirPiece(t *testing.T) {
 		t.Fatalf("the moved span covers %q in %q", got, lines[1].Text)
 	}
 }
+
+// TestWrapKeepsRefAndClick: the wrap must not lose what a key needs - a button
+// lost its Click once (found 2026-11-27 on a local page), so it is pinned here.
+func TestWrapKeepsRefAndClick(t *testing.T) {
+	lines := wrapLines([]Line{{Text: "ein zwei drei vier", Ref: 9, Click: true}}, 9)
+	if len(lines) != 2 {
+		t.Fatalf("%d lines", len(lines))
+	}
+	for i, l := range lines {
+		if l.Ref != 9 || !l.Click {
+			t.Fatalf("line %d lost its ref or click: %+v", i, l)
+		}
+	}
+}

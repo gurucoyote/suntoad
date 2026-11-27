@@ -18,6 +18,8 @@ type fakeSource struct {
 	browser string
 	layout  int
 	went    []string
+	clicks  []int
+	gen     int
 	pages   map[string]*fakeSource
 }
 
@@ -29,6 +31,15 @@ func (f *fakeSource) Relayout(_ context.Context, cols int) error {
 	f.layout = cols
 	return nil
 }
+
+// Click records the refs the reader pressed.
+func (f *fakeSource) Click(_ context.Context, ref int) error {
+	f.clicks = append(f.clicks, ref)
+	return nil
+}
+
+// RefGen is the read the fake's lines belong to.
+func (f *fakeSource) RefGen() int { return f.gen }
 
 // Navigate records where the reader went and returns to that page's lines.
 func (f *fakeSource) Navigate(_ context.Context, url string) error {
@@ -234,5 +245,37 @@ func TestCDPReaderLinkColumns(t *testing.T) {
 	r.view.CursorCol = 17
 	if sp := r.linkHere(); sp == nil || sp.Href != "https://zwei.test/" {
 		t.Fatalf("at column 17 the link is %+v", sp)
+	}
+}
+
+// TestCDPReaderClicksAButton: a line without a link but with a clickable
+// element is pressed over its Ref, and a Ref from an older read is refused.
+func TestCDPReaderClicksAButton(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "Senden", Click: true, Ref: 7}}, url: "https://x.test/", gen: 3}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	if r.gen != 3 {
+		t.Fatalf("the reader took generation %d", r.gen)
+	}
+	r.follow()
+	if len(src.clicks) != 1 || src.clicks[0] != 7 {
+		t.Fatalf("it pressed %v", src.clicks)
+	}
+	// A Ref from an older read must not be pressed.
+	r.fill()
+	src.gen = 4
+	r.follow()
+	if len(src.clicks) != 1 {
+		t.Fatalf("a stale Ref was pressed: %v", src.clicks)
+	}
+	if r.msg != "die Seite hat sich geändert - neu lesen" {
+		t.Fatalf("the message is %q", r.msg)
 	}
 }

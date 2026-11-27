@@ -33,6 +33,12 @@ func TestLivePage(t *testing.T) {
 	defer page.Close()
 	lines := page.Lines()
 	headings, links, lists := 0, 0, 0
+	for i, l := range lines {
+		t.Logf("  Zeile %d: ref=%d click=%v level=%d text=%q", i+1, l.Ref, l.Click, l.Level, l.Text)
+		if i > 6 {
+			break
+		}
+	}
 	for _, l := range lines {
 		if l.Level > 0 {
 			headings++
@@ -67,6 +73,12 @@ func TestLivePage(t *testing.T) {
 	}
 	t.Logf("%s: %s (%d Zeilen, %d Zeilen mit Link, %d Ueberschriften, %d Linkzeilen, %d Listenzeilen) in %.1f s",
 		target, page.Title(), len(lines), withLinks, headings, links, lists, time.Since(start).Seconds())
+	for i, l := range lines {
+		t.Logf("  Zeile %d: ref=%d click=%v level=%d text=%q", i+1, l.Ref, l.Click, l.Level, l.Text)
+		if i > 6 {
+			break
+		}
+	}
 	for _, l := range lines {
 		if l.Level > 0 {
 			t.Logf("  H%d %s", l.Level, l.Text)

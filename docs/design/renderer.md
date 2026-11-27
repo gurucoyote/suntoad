@@ -323,9 +323,24 @@ Noch offen in diesem Ticket: Felder (Formularelemente) je Zeile, Tabellenzellen
 als Struktur, `Ref` als Schlüssel auf einen Knoten, und die Messung "welche
 Seiten verlieren wie viel Text gegenüber dem Engine-Weg".
 
-**P4 - Settle und Ref-Gültigkeit** (`suntoad-6ao.9`): auf DOM-Ruhe warten,
-Refs bei Mutation ungültig, Statuszeile sagt es, wenn eine Taste nach einem
-Skriptlauf nicht mehr greift.
+**P4 - Settle und Ref-Gültigkeit** (`suntoad-6ao.9`, gebaut am 2026-11-27):
+Vor dem Lesen wartet der Seitenbau auf Ruhe im DOM: `readyState` vollständig,
+dann 300 ms ohne Mutation, mit einer Untergrenze von 900 ms und einer Obergrenze
+von 2500 ms. Die Untergrenze ist nötig und war es wert: eine Seite, die ihren
+Text erst nach 800 ms per `setTimeout` einsetzt, hat beim Ende des reinen
+Ruhefensters noch gar nichts geändert - ohne Untergrenze las suntoad "leer" statt
+"nach acht Zehnteln da" (gemessen an einer lokalen Seite, vorher/nachher
+gesehen). Kosten: Wikipedia Feuilleton 3,9 s statt 2,8 s, todomvc 1,75 s statt
+0,6 s - der Engine-Weg liegt bei 2,0 s für dieselbe Wikipedia-Seite.
+
+Refs: jeder Block bekommt beim Lesen `data-st-ref="n"`, `Line.Ref` trägt die
+Nummer, und `Page.RefGen` zählt die Lesevorgänge. Der Lesebildschirm merkt sich
+die Generation beim Füllen und lehnt eine Taste auf einem Ref aus einem älteren
+Stand ab ("die Seite hat sich geändert - neu lesen"), statt irgendwohin zu
+klicken. `Page.Click(ref)` klickt das Element über diesen Ref - das ist der Weg
+für Knöpfe und Skript-Links ohne Adresse; die Statuszeile zeigt sie als
+`[Druecken] | 3/3 | Enter:drücken`, und nach dem Klick wird die Seite neu gelesen
+(gemessen: Knopf ändert den Text von "noch nicht gedrueckt" auf "gedrueckt").
 
 **P5 - Formulare über CDP**: Klick auf die Mitte, Text per `insertText`, Enter
 per `dispatchKeyEvent`; Prüfstein ist die TodoMVC-Seite, die den Engine-Weg

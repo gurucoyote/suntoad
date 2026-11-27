@@ -35,6 +35,9 @@ type cdpReader struct {
 	// viewer does not wrap, so a row is a line and the cursor column picks the
 	// link.
 	lines []cdp.Line
+	// gen is the read the lines came from: a Ref from another read points at
+	// nothing.
+	gen int
 	// prefix is how many runes each row got in front of the page's text (the
 	// heading level, the list mark): the link columns count from the page's
 	// text, not from the screen row.
@@ -89,6 +92,7 @@ func (r *cdpReader) fill() {
 	r.view.Lines = out
 	r.view.CursorRow = 0
 	r.view.CursorCol = 0
+	r.gen = r.source.RefGen()
 	r.title = r.source.Title()
 	r.url = r.source.URL()
 	r.host = r.source.Browser()
@@ -258,10 +262,15 @@ func (r *cdpReader) linkHere() *cdp.LinkSpan {
 	return nil
 }
 
-// follow goes to the link under the cursor.
+// follow goes to the link under the cursor. Where a line has no link but an
+// element that can be clicked - a button, a summary, a link that only reacts in
+// JavaScript - the click goes over its Ref instead.
 func (r *cdpReader) follow() {
 	sp := r.linkHere()
 	if sp == nil {
+		if r.actHere() {
+			return
+		}
 		r.msg = "hier ist kein Link"
 		return
 	}
@@ -271,6 +280,28 @@ func (r *cdpReader) follow() {
 		return
 	}
 	r.afterLoad(sp.Href)
+}
+
+// actHere clicks the element of the line under the cursor, if it can be
+// clicked, and reports whether it did.
+func (r *cdpReader) actHere() bool {
+	if r.view.CursorRow < 0 || r.view.CursorRow >= len(r.lines) {
+		return false
+	}
+	line := r.lines[r.view.CursorRow]
+	if !line.Click || line.Ref == 0 {
+		return false
+	}
+	if r.gen != r.source.RefGen() {
+		r.msg = "die Seite hat sich geändert - neu lesen"
+		return true
+	}
+	if err := r.source.Click(r.ctx, line.Ref); err != nil {
+		r.msg = err.Error()
+		return true
+	}
+	r.afterLoad(line.Text)
+	return true
 }
 
 // goBack returns to the address before the last followed link.
@@ -321,6 +352,8 @@ func (r *cdpReader) draw() {
 	status := fmt.Sprintf("%s%s | CDP %s | q:Ende /:Suche", strings.TrimPrefix(progress, " | "), "", shorten(r.url, 30))
 	if sp := r.linkHere(); sp != nil {
 		status = fmt.Sprintf("[%s] %s | %s | Enter:folgen", shorten(linkText(r.lines[r.view.CursorRow], sp), 24), shorten(sp.Href, 40), strings.TrimPrefix(progress, " | "))
+	} else if row := r.view.CursorRow; row >= 0 && row < len(r.lines) && r.lines[row].Click && r.lines[row].Ref != 0 {
+		status = fmt.Sprintf("[%s] | %s | Enter:drücken", shorten(r.lines[row].Text, 30), strings.TrimPrefix(progress, " | "))
 	}
 	if r.msg != "" {
 		// The message and the position together: after following a link the

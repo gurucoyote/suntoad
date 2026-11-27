@@ -19,9 +19,10 @@ import (
 // the transport, the call/answer pairing and the line building can be tested
 // without a browser.
 type fakeBrowser struct {
-	hrefs map[int]string
-	dom   []domLine
-	nodes []axNode
+	hrefs   map[int]string
+	dom     []domLine
+	nodes   []axNode
+	clicked []string
 }
 
 // start runs the fake endpoint and returns its HTTP base address.
@@ -101,7 +102,12 @@ func (f *fakeBrowser) serveWS(t *testing.T, w http.ResponseWriter, r *http.Reque
 			result = string(b)
 		case "Runtime.evaluate":
 			expr, _ := params["expression"].(string)
-			if strings.Contains(expr, "document.title") {
+			if strings.Contains(expr, "e.click()") {
+				f.clicked = append(f.clicked, expr)
+				result = `{"result":{"value":true}}`
+			} else if strings.Contains(expr, "MutationObserver") {
+				result = `{"result":{"value":true}}`
+			} else if strings.Contains(expr, "document.title") {
 				result = `{"result":{"value":["Fake-Seite","https://fake.test/seite"]}}`
 			} else {
 				b, _ := json.Marshal(map[string]any{"result": map[string]any{"value": f.dom}})
@@ -264,5 +270,52 @@ func TestDialWithoutBrowser(t *testing.T) {
 	_, err := Dial(ctx, "http://127.0.0.1:1")
 	if err == nil {
 		t.Fatal("dialing a closed port reported success")
+	}
+}
+
+// TestRefGenCountsTheReads: every read gives new refs, and the counter tells
+// them apart.
+func TestRefGenCountsTheReads(t *testing.T) {
+	f := &fakeBrowser{dom: []domLine{{Text: "Text", Tag: "P", Ref: 1}}}
+	base := f.start(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	page, err := Open(ctx, base, "https://fake.test/seite", 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer page.Close()
+	first := page.RefGen()
+	if first == 0 {
+		t.Fatal("the first read did not count")
+	}
+	if err := page.Relayout(ctx, 60); err != nil {
+		t.Fatal(err)
+	}
+	if page.RefGen() != first+1 {
+		t.Fatalf("after relayout the generation is %d, want %d", page.RefGen(), first+1)
+	}
+}
+
+// TestClickAddressesTheRef: a click names the element by its ref, so a key can
+// press a button that has no address.
+func TestClickAddressesTheRef(t *testing.T) {
+	f := &fakeBrowser{dom: []domLine{{Text: "Senden", Tag: "BUTTON", Ref: 5, Click: true}}}
+	base := f.start(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	page, err := Open(ctx, base, "https://fake.test/seite", 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer page.Close()
+	if err := page.Click(ctx, 5); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.clicked) != 1 {
+		t.Fatalf("%d clicks went out", len(f.clicked))
+	}
+	if !strings.Contains(f.clicked[0], "data-st-ref") || !strings.Contains(f.clicked[0], "5") {
+		t.Fatalf("the click was %q", f.clicked[0])
 	}
 }

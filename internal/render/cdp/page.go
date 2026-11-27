@@ -20,6 +20,9 @@ type Page struct {
 	title   string
 	lines   []Line
 	cols    int
+	// refGen counts the reads: a Ref belongs to one read, and a key pressed
+	// after the page changed carries the generation it was taken from.
+	refGen int
 }
 
 // Open creates a tab, attaches to it, sets the viewport to cols columns, loads
@@ -117,6 +120,16 @@ func (p *Page) navigateAndWait(ctx context.Context, target string) error {
 
 // read pulls the accessibility tree and the document, and builds the lines.
 func (p *Page) read(ctx context.Context) error {
+	// A page that is still changing gives half a page: wait for the DOM to
+	// settle before reading it (suntoad-6ao.9). The wait has a floor as well as
+	// a quiet window, because content that arrives on a timer (measured: 800 ms
+	// on a local page) is not a mutation yet when the quiet window first ends.
+	return p.readOnce(ctx)
+}
+
+// readOnce is one pass: settle, then build the lines from the DOM.
+func (p *Page) readOnce(ctx context.Context) error {
+	p.settle(ctx)
 	// A browser that has not laid out yet reports paragraphs but no line boxes
 	// (measured 2026-11-27: 7 lines from a fresh obscura, 20 from one that had
 	// painted). Page.getLayoutMetrics forces the layout without a screenshot.
@@ -146,6 +159,7 @@ func (p *Page) read(ctx context.Context) error {
 		}
 		if json.Unmarshal(raw, &res) == nil && len(res.Result.Value) > 0 {
 			p.lines = linesFromDOM(res.Result.Value)
+			p.refGen++
 		}
 	}
 	if len(p.lines) == 0 {
@@ -207,6 +221,56 @@ func (p *Page) axTree(ctx context.Context) (struct {
 		return tree, err
 	}
 	return tree, nil
+}
+
+// settle waits until the document stops changing, best effort: a page that
+// never calms down is read anyway, after the ceiling inside the script.
+func (p *Page) settle(ctx context.Context) {
+	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	_, _ = p.conn.Call(wait, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    settleScript,
+		"awaitPromise":  true,
+		"returnByValue": true,
+	})
+}
+
+// RefGen is the read a Ref belongs to. Whoever holds a Ref compares this before
+// acting on it: the same number means the element is from the page as it stands.
+func (p *Page) RefGen() int { return p.refGen }
+
+// Click acts on the element a Ref points at - a button, a summary, a link
+// without href. It is how a page that reacts in JavaScript is operated, where
+// there is no address to navigate to.
+func (p *Page) Click(ctx context.Context, ref int) error {
+	expr := fmt.Sprintf("(() => { const e = document.querySelector('[data-st-ref=\"%d\"]'); if (!e) return false; e.click(); return true; })()", ref)
+	raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    expr,
+		"returnByValue": true,
+	})
+	if err != nil {
+		return err
+	}
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return err
+	}
+	if !res.Result.Value {
+		return fmt.Errorf("element %d is not on the page any more - read it again", ref)
+	}
+	// A click may load a page or change it in place; either way what counts is
+	// the DOM once it is quiet again.
+	// A click that loads a page fires load; one that changes the page in place
+	// does not, so the wait is short and the settle below does the rest.
+	wait, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	_, _ = p.conn.WaitEvent(wait, "Page.loadEventFired", p.session)
+	cancel()
+	p.lines = nil
+	return p.read(ctx)
 }
 
 // Relayout sets a new viewport width and reads the page again. Used on a

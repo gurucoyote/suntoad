@@ -27,6 +27,8 @@ type pageSource interface {
 	URL() string
 	Relayout(ctx context.Context, cols int) error
 	Navigate(ctx context.Context, url string) error
+	Click(ctx context.Context, ref int) error
+	RefGen() int
 	Browser() string
 }
 
@@ -37,6 +39,8 @@ func (s *cdpSession) URL() string                                  { return s.pa
 func (s *cdpSession) Relayout(ctx context.Context, c int) error    { return s.page.Relayout(ctx, c) }
 func (s *cdpSession) Browser() string                              { return s.svc.Browser }
 func (s *cdpSession) Navigate(ctx context.Context, u string) error { return s.page.Navigate(ctx, u) }
+func (s *cdpSession) Click(ctx context.Context, ref int) error     { return s.page.Click(ctx, ref) }
+func (s *cdpSession) RefGen() int                                  { return s.page.RefGen() }
 
 // Close ends the page, then the browser we started. A browser the caller named
 // stays: it is not ours to stop.

@@ -15,7 +15,8 @@ type Line struct {
 	Link  string // href of the first link on this line
 	Links []LinkSpan
 	List  bool // inside a list item
-	Ref   int  // backend node id, for a later key on this line
+	Ref   int  // the element this line came from, valid for one read
+	Click bool // the element can be clicked (button, summary, link)
 }
 
 // LinkSpan is one link inside a line: the rune range it covers and where it
@@ -249,7 +250,7 @@ func wrapLines(lines []Line, cols int) []Line {
 	out := make([]Line, 0, len(lines))
 	for _, l := range lines {
 		for i, p := range splitText(l.Text, cols) {
-			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link}
+			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click}
 			if i == 0 {
 				nl.Level = l.Level
 			}
@@ -378,6 +379,7 @@ func hasSpaceBefore(runes []rune, from, to int) bool {
 // accessibility tree stays as the fallback for a page whose DOM gives nothing.
 const domScript = `(() => {
   const out = [];
+  let counter = 0;
   const blocks = new Set(['H1','H2','H3','H4','H5','H6','P','LI','A','BLOCKQUOTE','PRE','TD','TH','DT','DD','BUTTON','LABEL','FIGCAPTION','SUMMARY','CAPTION']);
   const skip = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','SVG']);
   function links(el) {
@@ -395,7 +397,11 @@ const domScript = `(() => {
     const link = (tag === 'A' && el.getAttribute('href')) ? el.href : href;
     if (blocks.has(tag)) {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (t) out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el)});
+      if (t) {
+        const ref = ++counter;
+        el.setAttribute('data-st-ref', String(ref));
+        out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el), ref: ref, click: (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || tag === 'LABEL')});
+      }
       return;
     }
     for (const c of el.children) walk(c, list, link);
@@ -411,6 +417,8 @@ type domLine struct {
 	Href  string    `json:"href"`
 	List  bool      `json:"list"`
 	Tag   string    `json:"tag"`
+	Ref   int       `json:"ref"`
+	Click bool      `json:"click"`
 	Links []domLink `json:"links"`
 }
 
@@ -432,7 +440,7 @@ func linesFromDOM(raw json.RawMessage) []Line {
 		if text == "" {
 			continue
 		}
-		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List}
+		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List, Ref: e.Ref, Click: e.Click}
 		line.Links = linkSpans(text, e.Links)
 		if line.Link == "" && len(line.Links) > 0 {
 			line.Link = line.Links[0].Href
@@ -490,3 +498,32 @@ func indexRunes(hay, needle []rune, from int) int {
 	}
 	return -1
 }
+
+// settleScript waits until the document stops changing: readyState complete,
+// then no DOM mutation for 200 ms, with a hard ceiling so a page that never
+// calms down still gets read.
+const settleScript = `new Promise((resolve) => {
+  const t0 = Date.now();
+  const FLOOR = 900, QUIET = 300, CEILING = 2500;
+  let quiet = setTimeout(finish, QUIET);
+  const ceiling = setTimeout(() => done('ceiling'), CEILING);
+  let obs;
+  function finish() {
+    const left = FLOOR - (Date.now() - t0);
+    if (left > 0) { quiet = setTimeout(finish, left); return; }
+    done();
+  }
+  function done() {
+    try { if (obs) obs.disconnect(); } catch (e) {}
+    clearTimeout(ceiling);
+    resolve(true);
+  }
+  function start() {
+    obs = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(finish, QUIET); });
+    obs.observe(document.documentElement, {subtree: true, childList: true, attributes: true, characterData: true});
+  }
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, {once: true});
+})`
+
+// whether it changed, small enough to send on every read.
