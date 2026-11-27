@@ -285,6 +285,15 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 			}
 		}
 	}
+	// A local page carries its name in <title>, exactly like a fetched one; the
+	// readers for PDF, DOCX, RTF and EPUB name it themselves, everything else
+	// was left without one (suntoad-5k9: `st testdata/probe.html` showed no
+	// title).
+	if p.Title == "" && p.html != "" {
+		if t := docTitle(p.html); t != "" {
+			p.Title = t
+		}
+	}
 	// A Markdown file becomes HTML first: after that step the page is an
 	// ordinary document, so headings, lists and links carry the same keys.
 	if mdhtml.IsMarkdownFile(target) || mdhtml.IsMarkdownFile(p.URL) {
