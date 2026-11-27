@@ -1668,3 +1668,46 @@ Offen
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 21:30: Artikelansicht und Formeln
+
+Commits 3899b78 (Handoff), 515f3be (Artikelansicht), 4251783 (Formeln).
+
+Artikelansicht (suntoad-ztf, zu)
+
+- `:display artikel` und `st -plain -read URL`: nur der Artikel, eigene Zeilen,
+  eigener Index, Suche und Sprungtasten wie in jeder Ansicht
+- Portiert aus lait pkg/webfetch: readeck go-readability (MIT, Go-Port von
+  Mozillas Readability.js) mit der Notbremse - unter 40 Prozent der Woerter gilt
+  die Auswahl als Fehlgriff und die Seite bleibt ganz
+- Messung: Wikipedia Feuilleton 264 auf 156 Zeilen, vuejs 168 auf 116,
+  go.dev 2624 auf 2355, heise-Startseite abgelehnt (Netz greift)
+
+Formeln (suntoad-hhx, zu)
+
+- `internal/mathml`: MathML zu LaTeX vor dem Lesen, im Markdown-Weg und vor der
+  Extraktion; `unescapeMath` gegen die Markdown-Schraegstriche
+- Messung: Wikipedia Standardabweichung 101 Formelzeilen in der Artikelansicht,
+  Beleg `$\sqrt{\frac{9+1+1+1+0+0+4+16}{8}}$` statt der Zahlenkette
+
+Was offen bleibt
+
+1. `suntoad-6ao.7` Punkt 2: Ref als stabiler Schluessel ueber Lesevorgaenge
+2. Fussnoten als Markdown-Fussnoten (Punkt 3 der Defuddle-Notiz) - im
+   Artikel-Weg bleiben sie als Zahlen im Text stehen
+3. Tabellen im Markdown-Schreiber (Punkt 2 der Notiz): htmlmd verliert
+   Tabellenzeilen, wo Defuddle sie behaelt
+4. `suntoad-dsj`: Schreiber hinter die Naht, ausdruecklich nur als Ordnung
+
+Was man nicht annehmen darf
+
+- Die Notbremse misst Menge, nicht Richtigkeit: eine Seite, die fast nur aus
+  Navigation besteht, hat dann die Navigation als "Artikel". Auf Nachrichten-
+  Startseiten greift sie und laesst die Seite ganz
+- Die Leseansicht der Engine zeigt weiter ihre eigenen MathML-Zeichen; LaTeX
+  gibt es im Markdown- und Artikel-Weg
+- Defuddle wurde nicht portiert; es gibt keinen Go-Port und die Notiz riet davon ab
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (36 Pakete, internal/mathml
+neu), `scripts/build.sh` exit 0.
