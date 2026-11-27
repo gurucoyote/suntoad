@@ -1582,3 +1582,50 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0, `GOOS=windows go build ./cmd/st` baut.
+
+
+## Stand 2026-11-27, 20:05: cp4 dokumentiert zu, der Rest abgearbeitet
+
+Commits 7882ddb, 5e2d7e5, 70bcb8f, 7da1c98.
+
+Entscheidung Martin: der Ein-Wort-Fehler ist upstream bekannt, wir
+dokumentieren ihn und belassen es dabei. `suntoad-cp4` ist damit zu (Begründung
+im Ticket), der Bericht steht in `docs/design/engine-linewrap.md`, die Abnahme
+läuft mit `scripts/repro-fontfaces.py` in einem Befehl.
+
+Fertig in dieser Runde
+
+- 0qg (gestern offen): st.exe sagt ohne Konsole, was fehlt, und endet mit
+  exit 1; der Windows-Build war dabei kaputt und baut wieder
+- 5qb: Engine-Klon auf v0.49.0, Prüfkette grün, Abnahme gemessen (vuejs.org
+  108 Zeilen / 56 einwortig, unverändert - wie erwartet)
+- 6ao.7 Punkt 1: Tabellenzeilen sind Zeilen, Zellen mit " | " verbunden; der
+  DOM-Auszug nummeriert Tabellenzeilen. Belegt an probe.html und an Wikipedia
+  (Liste der Staaten Europas: 101 Zeilen mit " | ")
+- 6ao.7 Punkt 3: Textverlust gemessen (`scripts/measure-text.py`) - der CDP-Weg
+  liest mehr, nicht weniger (+22 % Wikipedia, +37 % vuejs.org); die Zahlen
+  stehen samt Grenze in `docs/messungen.md`
+- 6ao.7 und dsj neu geschrieben: sie nennen jetzt den echten Rest (Ref als
+  Schlüssel; Schreiber hinter die Naht) statt des überholten Plans
+
+Offen
+
+1. `suntoad-6ao.7` Punkt 2: Ref als stabiler Schlüssel über Lesevorgänge
+2. `suntoad-jil`: Bildschirm in einem echten Windows-Fenster - gestartet, Martin
+   liest mit; das Urteil steht aus
+3. `suntoad-5bh`: Ersatzschriften bündeln (Vorgabe: Nachladen bleibt Standard,
+   Bündeln als Option). Offen ist die Bauform: eigenes Binary oder Build-Tag
+4. `suntoad-dsj`: Schreiber (pdfdoc, docx, epub) hinter die Naht ziehen
+5. `suntoad-5ah.11`: vannevar stilllegen - Martins Entscheidung
+
+Was man nicht annehmen darf:
+
+- Der Windows-Lauf von jil geht über den WSL-Pfad (\\wsl.localhost\golang\tmp);
+  ein echtes `C:`-Verzeichnis ist für einen Dauertest besser
+- Die Textverlust-Zahl sagt nur, dass nichts verschwindet, nicht dass mehr Text
+  besser liest
+- Die Engine-Abhängigkeiten (goja, regexp2, metal) sind mit dem Pin auf neuere
+  Versionen gehoben; alle drei waren vorher schon im Baum
+
+Pruefkette: gofmt leer, build, vet, test ./... grün (35 Pakete),
+`scripts/build.sh` exit 0, `GOOS=windows go build ./cmd/st` baut.
