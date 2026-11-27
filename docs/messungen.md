@@ -1782,3 +1782,18 @@ da ("q: (leer)" gegen "Eingabe: q").
 Einschraenkung: "mehr" heisst nicht "besser". Was der CDP-Weg zusaetzlich liest,
 sind zum Teil Beschriftungen und Verborgene, die ein Leser nicht braucht; die
 Zahl sagt nur, dass kein Text verschwindet.
+
+## Engine-Pin v0.49.0 (2026-11-27)
+
+Klon /root/3rd/engine von v0.48.0 (7084679) auf v0.49.0 (91c59ec) gezogen; vier
+Commits, keiner zu Layout oder Zeilenumbruch. `go mod tidy` hebt drei bereits
+benutzte Abhaengigkeiten nach (goja, regexp2, metal), kein neues Modul.
+
+Nach dem Pin dieselbe Seite neu gemessen, wie in docs/design/engine-linewrap.md
+als Abnahme festgelegt:
+
+    ./st -plain -cols 100 https://vuejs.org/     -> 108 Zeilen, 56 einwortig
+
+Zweimal hintereinander derselbe Wert, wie vor dem Pin. Die Engine-Grenze
+(unicode-range nicht modelliert) besteht in v0.49.0 unveraendert; das ist keine
+Ueberraschung, sondern der Beleg, dass der Pin nichts verschlechtert hat.
