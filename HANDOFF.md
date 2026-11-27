@@ -1319,3 +1319,43 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 13:55: die drei Reste aus 6ao.6
+
+Commit d1dfa56.
+
+- Formularelemente stehen jetzt an ihrer Stelle im Dokument, nicht hinter dem
+  Text. An `testdata/form.html` gemessen: Überschrift, Eingabe, Knopf, Eingabe,
+  Passwort, Kästchen, Auswahlliste, Notiz, Knopf, Absatz.
+- Auswahllisten sind wählbar: Enter öffnet die Zeile mit den Optionen im
+  Klartext ("Sprache (Deutsch, Englisch):"), die Eingabe wählt über den Text.
+  Dabei zwei Eigenheiten von Obscura gefunden: es meldet keine
+  `selectedOptions`, und sein `selectedIndex` bewegt sich nicht (nach dem Setzen
+  von 1 stand `value` auf "en", der Index weiter auf 0). Deshalb wird die
+  gewählte Option über ihren Wert gefunden, beim Setzen werden Index und Wert
+  geschrieben. Gemessen: Deutsch wird zu Englisch (2 von 2).
+- Ein Formularelement ohne `<form>` bekommt echte Tastendrücke
+  (`Input.dispatchKeyEvent`: keyDown, char, keyUp) statt eines synthetischen
+  Klicks.
+- Der Test-Fake im CDP-Paket entscheidet jetzt nach der Reihenfolge der Marker,
+  weil das DOM-Skript selbst `selectedIndex` nennt; ein doppelter Handler-Block
+  ist weg.
+
+Damit ist 6ao.6 wirklich zu. Offen bleibt:
+
+1. `suntoad-6ao.5`: Puffer, Verlauf über mehrere Seiten, `:savePdf` im
+   CDP-Bildschirm - dann kann `:cdp` ein vollwertiger zweiter Leser sein.
+2. `suntoad-5k9`: lokale HTML-Datei ohne Titel (Engine-Weg).
+3. `suntoad-cp4` und `suntoad-c2u`: der Engine bricht Absätze wortweise um.
+
+Was man nicht annehmen darf:
+
+- Die Auswahlliste wählt über den Optionstext, nicht über den Index: "de" findet
+  Deutsch nur, weil der Text passt. Ein Tippfehler gibt "keine solche Auswahl".
+- Ein Formular ohne `<form>` bekommt Enter, aber die Seite muss auf Enter hören;
+  manche Seiten brauchen einen Klick auf einen Knopf.
+- Zwei Bildschirme, zwei Zustände: `:cdp` liest die Seite neu.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
