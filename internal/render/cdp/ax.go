@@ -20,6 +20,10 @@ type Line struct {
 	// Field is set when the line is a form control, not text. A field is
 	// something one types into, not something one reads.
 	Field *Field
+	// Tag is the element the line came from ("P", "LI", "H2"...). It decides
+	// whether a blank line follows: paragraphs are separated, list items are a
+	// list, not a row of paragraphs (suntoad-m0n).
+	Tag string
 }
 
 // FieldKind says what a form control is.
@@ -274,10 +278,18 @@ func wrapLines(lines []Line, cols int) []Line {
 	if cols <= 0 {
 		return lines
 	}
-	out := make([]Line, 0, len(lines))
+	out := make([]Line, 0, len(lines)+len(lines)/3)
+	prevTag := ""
 	for _, l := range lines {
+		// A blank line between paragraphs, headings, quotes and preformatted
+		// text: without it several paragraphs read as one block, and a
+		// screenreader cannot hear where one ends (measured 2026-11-27).
+		if blankBefore(prevTag, l.Tag) {
+			out = append(out, Line{})
+		}
+		prevTag = l.Tag
 		for i, p := range splitText(l.Text, cols) {
-			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click, Field: l.Field}
+			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click, Field: l.Field, Tag: l.Tag}
 			if i == 0 {
 				nl.Level = l.Level
 			}
@@ -289,6 +301,36 @@ func wrapLines(lines []Line, cols int) []Line {
 		}
 	}
 	return out
+}
+
+// paragraphs are the blocks that get a blank line around them. A list item, a
+// table cell or a link is a row, not a paragraph: a blank line there would
+// scatter the list.
+var paragraphs = map[string]bool{
+	"P": true, "PRE": true, "BLOCKQUOTE": true, "FIGCAPTION": true,
+	"H1": true, "H2": true, "H3": true, "H4": true, "H5": true, "H6": true,
+	"CAPTION": true, "DD": true, "DT": true,
+}
+
+// inline are the blocks that sit in a row rather than as paragraphs: a nav of
+// links, a table cell, a button. A list item is not one of them: a list after a
+// paragraph wants its gap. A blank line between them would scatter them, so
+// they only get one towards a real paragraph.
+var inline = map[string]bool{
+	"A": true, "BUTTON": true, "TD": true, "TH": true, "SUMMARY": true,
+}
+
+// blankBefore says whether a blank line belongs between two blocks: a paragraph
+// or heading always starts a new block, and everything that is not inline
+// follows one with a gap.
+func blankBefore(prev, cur string) bool {
+	if prev == "" || cur == "" {
+		return false
+	}
+	if paragraphs[cur] {
+		return true
+	}
+	return paragraphs[prev] && !inline[cur]
 }
 
 // shiftSpans cuts the spans down to one piece and moves them to its start.
@@ -368,9 +410,19 @@ func splitText(text string, cols int) []piece {
 			}
 		}
 		if cut <= i {
-			// Nothing but one long word: cut at the edge.
-			out = append(out, piece{Text: string(runes[i:end]), Start: base + i})
-			i = end
+			// Nothing but one long word. It is not cut: a word torn in two is no
+			// word any more when a screenreader reads it, and a line that runs
+			// past the width is still one word (suntoad-m0n). The line goes as
+			// far as the word does.
+			wordEnd := i
+			for wordEnd < len(runes) && !isSpace(runes[wordEnd]) {
+				wordEnd++
+			}
+			out = append(out, piece{Text: string(runes[i:wordEnd]), Start: base + i})
+			i = wordEnd
+			for i < len(runes) && isSpace(runes[i]) {
+				i++
+			}
 			continue
 		}
 		out = append(out, piece{Text: strings.TrimRight(string(runes[i:cut]), " \t\n"), Start: base + i})
@@ -518,7 +570,7 @@ func linesFromDOM(raw json.RawMessage) []Line {
 		if e.Field != nil {
 			text = ""
 		}
-		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List, Ref: e.Ref, Click: e.Click}
+		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List, Ref: e.Ref, Click: e.Click, Tag: e.Tag}
 		if e.Field != nil {
 			line.Field = &Field{
 				Kind:    FieldKind(e.Field.Kind),

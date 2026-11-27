@@ -1733,6 +1733,23 @@ probe.html` gab null Zeilen, weil der kopflose Browser eine Adresse braucht und
 einen Pfad bekam. `cdpAddress` macht daraus `file://<absoluter Pfad>`;
 fehlende Dateien bleiben, wie sie sind.
 
+Nachgezogen am selben Tag (Ticket `m0n` zu): der CDP-Weg setzt jetzt ebenfalls
+eine Leerzeile zwischen Absaetze und Ueberschriften (nicht vor Verknuepfungen,
+Knopfe oder Tabellenzellen, damit Navigation und Tabellen zusammenbleiben) und
+zerschneidet keine Woerter mehr: ein Wort, das nicht in die Zeile passt, steht
+allein und die Zeile laeuft ueber die Breite, so wie es die Engine auch macht.
+Messung danach, dieselbe Seite:
+
+- `/tmp/umbruch.html` bei 40 Spalten: beide Wege geben das 70-Zeichen-Kompositum
+  ungeteilt und eine Leerzeile zwischen den Absaetzen; die Ausgaben sind bis auf
+  die Zeilenbreite gleich
+- Wikipedia/Feuilleton bei 100 Spalten: CDP 322 Inhaltszeilen und 34 Leerzeilen
+  (vorher 0), Engine 185 und 79 - die Zahl der Leerzeilen ist nicht vergleichbar,
+  weil der CDP-Weg mehr Elemente als eigene Zeile stellt (jede
+  Verknuepfung, jede Tabellenzelle)
+- die Sprachenliste bleibt ein Block ohne Leerzeilen (14 Zeilen), das ist so
+  gewollt: eine Liste ist eine Liste, kein Haufen Absaetze
+
 Einschraenkung der Messung: gezaehlt wird in der Textausgabe, ohne Wissen, aus
 welchem Element eine Zeile stammt. Die Kette ist deshalb nur ein Hinweis; das
 Absatzbeispiel ist der Beleg. Ein zweiter Lauf auf anderer Maschinenlast kann um

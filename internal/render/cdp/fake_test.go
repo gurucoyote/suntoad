@@ -250,11 +250,22 @@ func TestOpenThroughFakeBrowser(t *testing.T) {
 	if lines[0].Text != "Ein Titel" || lines[0].Level != 1 {
 		t.Fatalf("the first line is %+v", lines[0])
 	}
-	if lines[2].Link != "https://fake.test/ziel" {
-		t.Fatalf("the link line is %+v", lines[2])
+	// Blank lines separate the blocks now (suntoad-m0n): the content lines are
+	// the ones with text.
+	var inhalt []Line
+	for _, l := range lines {
+		if l.Text != "" {
+			inhalt = append(inhalt, l)
+		}
 	}
-	if !lines[3].List {
-		t.Fatalf("the list line is %+v", lines[3])
+	if len(inhalt) != 4 {
+		t.Fatalf("the content is %+v", inhalt)
+	}
+	if inhalt[2].Link != "https://fake.test/ziel" {
+		t.Fatalf("the link line is %+v", inhalt[2])
+	}
+	if !inhalt[3].List {
+		t.Fatalf("the list line is %+v", inhalt[3])
 	}
 }
 
@@ -289,9 +300,14 @@ func TestWrapText(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("wrapped %v", got)
 	}
+	// A word is never torn (suntoad-m0n): it stands alone, as long as it is.
 	long := wrapText("abcdefghij", 4)
-	if strings.Join(long, "|") != "abcd|efgh|ij" {
+	if len(long) != 1 || long[0] != "abcdefghij" {
 		t.Fatalf("long word wrapped %v", long)
+	}
+	mixed := wrapText("eins Donaudampfschifffahrt zwei", 10)
+	if len(mixed) != 3 || mixed[1] != "Donaudampfschifffahrt" {
+		t.Fatalf("the long word in a sentence: %v", mixed)
 	}
 	lines := wrapLines([]Line{{Text: "eins zwei drei", Level: 2, Link: "x"}}, 9)
 	if len(lines) != 2 || lines[0].Level != 2 || lines[1].Level != 0 || lines[1].Link != "x" {
@@ -364,4 +380,33 @@ func mustJSON(v any) string {
 		panic(err)
 	}
 	return string(b)
+}
+
+// TestBlankLinesBetweenParagraphs: a blank line separates paragraphs and
+// headings, and never scatters a list or a row of links (suntoad-m0n).
+func TestBlankLinesBetweenParagraphs(t *testing.T) {
+	lines := wrapLines([]Line{
+		{Text: "Titel", Level: 1, Tag: "H1"},
+		{Text: "Absatz eins.", Tag: "P"},
+		{Text: "Absatz zwei.", Tag: "P"},
+		{Text: "Link", Link: "https://x.test/", Tag: "A"},
+		{Text: "Punkt eins", List: true, Tag: "LI"},
+		{Text: "Punkt zwei", List: true, Tag: "LI"},
+		{Text: "Schluss.", Tag: "P"},
+	}, 40)
+	var shape []string
+	for _, l := range lines {
+		if l.Text == "" {
+			shape = append(shape, "-")
+			continue
+		}
+		shape = append(shape, string(l.Tag))
+	}
+	got := strings.Join(shape, " ")
+	// A link or a list item is a row, not a paragraph: no gap before it, so a
+	// navigation stays together.
+	want := "H1 - P - P A LI LI - P"
+	if got != want {
+		t.Fatalf("the shape is %q, want %q", got, want)
+	}
 }
