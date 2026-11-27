@@ -109,6 +109,20 @@ selbst gehoert nicht ins Repository; sie steht unter
 
 und jede andere Datei ohne die gebrauchten Glyphen tut es auch.
 
+Nachzuvollziehen mit einem Befehl aus dem Wurzelverzeichnis:
+
+    scripts/repro-fontfaces.py
+
+Es holt zwei Schriftdateien und das CSS von vuejs.org in ein temporaeres
+Verzeichnis, baut vier kleine Seiten (eine Regel mit Glyphen, eine ohne, beide
+Reihenfolgen) und zeigt die Zeilen. Erwartung nach einem Engine-Fix: in allen
+vier Faellen zwei Zeilen, kein Wort allein.
+
+Die Engine kennt die Ursache selbst: `FIDELITY.md` im Engine-Klon sagt bei
+`LoadFontFaces`, dass `unicode-range` nicht modelliert ist und die erste
+erfolgreiche Regel fuer die ganze Familie gewinnt. Unser Bericht ergaenzt, was
+das beim Lesen kostet.
+
 ## Was ausgeschlossen ist
 
 - Unser Zeilenbau: einfacher Absatz und derselbe Absatz in einem
