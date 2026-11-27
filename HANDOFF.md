@@ -1464,3 +1464,30 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 16:15: Umbruchvergleich Engine gegen CDP
+
+Commit 176c1bb, Messung in `docs/messungen.md`, Ticket `suntoad-cp4` mit dem
+Befund, neues Ticket `suntoad-m0n` fuer zwei Schwaechen des CDP-Wegs.
+
+Kurz: der Ein-Wort-Fehler ist die Engine. vuejs.org bei 100 Spalten gibt in der
+Engine 108 Zeilen und 56 Ein-Wort-Zeilen, die laengste Kette 40 (der Absatz
+"Versatile" allein 14 Zeilen mit je einem Wort); derselbe Absatz im kopflosen
+Browser ist eine Zeile mit 13 Woertern. Die Ein-Wort-Zahlen der beiden Wege sind
+sonst nicht vergleichbar: der kopflose Browser setzt jede Verknuepfung auf eine
+eigene Zeile, eine Sprachenliste ergibt also 14 Ein-Wort-Zeilen ohne Schaden
+(an Wikipedia nachgesehen).
+
+Zwei Unterschiede, die im CDP-Weg schlechter sind (`suntoad-m0n`):
+
+- keine Leerzeile zwischen Absaetzen: sie kleben aneinander
+- ein 70-Zeichen-Kompositum wird bei 40 Spalten zerschnitten, waehrend die
+  Engine die Zeile ueberstehen laesst
+
+Nebenfund und behoben: `st -plain -cdp <pfad>` gab null Zeilen (Pfad statt
+Adresse), jetzt ueber `cdpAddress` als `file://`.
+
+Naechster Schritt: `suntoad-m0n` bauen (Leerzeile zwischen Absaetzen, lange
+Woerter nicht trennen) - beide Punkte sind im Umbruch des CDP-Wegs zu Hause, also
+in `internal/render/cdp/ax.go`.
