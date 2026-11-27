@@ -1754,3 +1754,31 @@ Einschraenkung der Messung: gezaehlt wird in der Textausgabe, ohne Wissen, aus
 welchem Element eine Zeile stammt. Die Kette ist deshalb nur ein Hinweis; das
 Absatzbeispiel ist der Beleg. Ein zweiter Lauf auf anderer Maschinenlast kann um
 einige Prozentpunkte abweichen, die Groessenordnung nicht.
+
+## Textverlust: CDP gegen Engine (2026-11-27)
+
+    scripts/measure-text.py URL ...
+
+Beide Wege lesen dieselbe Adresse bei 100 Spalten; gezaehlt werden Zeilen,
+Woerter und Zeichen der Textausgabe.
+
+Seite                              Weg    Zeilen Woerter  Zeichen  vs Engine
+https://example.com/               engine       7      48      299
+https://example.com/               cdp         13     133      911      +205%
+de.wikipedia.org Terminalemulator  engine     119     911     6763
+de.wikipedia.org Terminalemulator  cdp        212    1050     8237       +22%
+https://vuejs.org/                 engine     108     214     1353
+https://vuejs.org/                 cdp        131     262     1855       +37%
+lite.duckduckgo.com/lite/          engine       3       4       31
+lite.duckduckgo.com/lite/          cdp          1       2       10       -68%
+
+Befund: der CDP-Weg verliert im Regelfall keinen Text, er liest mehr - jede
+Verknuepfung, jede Beschriftung und jeder Knopf steht dort als eigene Zeile, und
+vieles davon ist Text, den die Engine zusammenzieht. Der eine Verlust
+(DuckDuckGo lite, eine fast leere Seite mit einem Eingabefeld) ist die
+Ueberschrift "DuckDuckGo", die dort fehlt; das Feld selbst ist in beiden Wegen
+da ("q: (leer)" gegen "Eingabe: q").
+
+Einschraenkung: "mehr" heisst nicht "besser". Was der CDP-Weg zusaetzlich liest,
+sind zum Teil Beschriftungen und Verborgene, die ein Leser nicht braucht; die
+Zahl sagt nur, dass kein Text verschwindet.
