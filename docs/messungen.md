@@ -1676,3 +1676,64 @@ brauchbar. Kein Flag wurde übernommen.
 vorher: "st: no pages found" (484 Seiten, 55 MB, 6055 Objekte in /ObjStm).
 nachher: "ready in 3.4 s: 10365 lines", lesbarer Text. Die beiden Ursachen
 stehen im Commit-Text zu 414f277.
+
+## Zeilenumbruch: Engine gegen kopflosen Browser (2026-11-27)
+
+Frage (Martin): wo brechen die beiden Wege anders um, und wo steht der
+Ein-Wort-Fehler aus `suntoad-cp4`?
+
+    ./st -plain -cols 100 -renderer=engine URL      # Engine
+    ./st -plain -cols 100 -cdp URL                  # kopfloser Browser
+
+Gezaehlt mit einem Skript ueber die Ausgabe: Zeilen, Woerter, Ein-Wort-Zeilen,
+laengste Kette aufeinanderfolgender Ein-Wort-Zeilen (der eigentliche Schaden).
+
+Seite                          Weg     Zeilen Woerter 1-Wort   %  Kette
+https://vuejs.org/             engine     108     214     56  51     40
+https://vuejs.org/             cdp        131     262     77  58     24
+de.wikipedia.org Terminalem.   engine     119     911      7   5      1
+de.wikipedia.org Terminalem.   cdp        212    1050     78  36     14
+developer.mozilla.org Web/HTML engine     217    1210     21   9      3
+developer.mozilla.org Web/HTML cdp        258    1475     63  24     17
+https://example.com/           engine       7      48      0   0      0
+https://example.com/           cdp         13     133      2  15      1
+testdata/probe.html            engine      12      28      7  58      6
+testdata/probe.html            cdp         12      26      7  58      6
+
+Was die Zahlen nicht sagen: die Ein-Wort-Zeilen der beiden Wege sind nicht
+dasselbe. Der kopflose Browser baut jede Verknuepfung als eigene Zeile, und eine
+Navigationsleiste mit 14 Sprachen ergibt eben 14 Ein-Wort-Zeilen (an Wikipedia
+nachgesehen: die laengste Kette dort ist die Sprachenliste). Die Engine bricht
+dagegen echte Absaetze wortweise um. Deshalb das Beispiel, das den Unterschied
+deutlich macht:
+
+vuejs.org, der Absatz "Versatile": die Engine gibt 14 Zeilen mit je einem Wort
+
+    Versatile / A / rich, / incrementally / adoptable / ecosystem / that /
+    scales / between / a / library / and / a / full-featured / framework.
+
+der kopflose Browser eine Zeile mit 13 Woertern. Dieselbe Seite, derselbe
+Absatz, 100 Spalten. Chrome (AX-Baum, 25.11.) hatte den Absatz ebenfalls in einer
+Zeile - der Fehler ist die Engine, nicht unser Zeilenbau (`suntoad-cp4`).
+
+Kontrollierte Seite (`/tmp/umbruch.html`, ueber http, damit beide Wege sie lesen
+koennen), drei Absaetze mit bekanntem Text:
+
+- bei 100 und 60 Spalten brechen beide an Wortgrenzen, kein zerrissenes Wort
+- Unterschied: die Engine setzt eine Leerzeile zwischen Absaetze, der kopflose
+  Browser nicht - Absaetze kleben dort aneinander
+- bei 40 Spalten und einem 70-Zeichen-Kompositum: die Engine laesst die Zeile
+  ueber die Breite laufen (70 Zeichen in einer 40-Spalten-Seite), der kopflose
+  Browser zerschneidet das Wort ("...kapit" / "aensmuetzen..."). Beide sind fuer
+  einen Screenreader schlecht, aber verschieden: die eine Zeile ist zu lang, das
+  andere Wort ist zerstoert.
+
+Nebenfund, beim Messen aufgefallen und behoben: `st -plain -cdp testdata/
+probe.html` gab null Zeilen, weil der kopflose Browser eine Adresse braucht und
+einen Pfad bekam. `cdpAddress` macht daraus `file://<absoluter Pfad>`;
+fehlende Dateien bleiben, wie sie sind.
+
+Einschraenkung der Messung: gezaehlt wird in der Textausgabe, ohne Wissen, aus
+welchem Element eine Zeile stammt. Die Kette ist deshalb nur ein Hinweis; das
+Absatzbeispiel ist der Beleg. Ein zweiter Lauf auf anderer Maschinenlast kann um
+einige Prozentpunkte abweichen, die Groessenordnung nicht.

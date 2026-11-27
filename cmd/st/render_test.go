@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -114,5 +116,27 @@ func TestSwitchEndsTheLoopWithARequest(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the loop did not end")
+	}
+}
+
+// TestCDPAddressTurnsAPathIntoAnAddress: the browser reads addresses, not paths;
+// before this `st -cdp testdata/probe.html` printed nothing (2026-11-27).
+func TestCDPAddressTurnsAPathIntoAnAddress(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "seite.html"), []byte("<p>x</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	if got := cdpAddress("seite.html"); !strings.HasPrefix(got, "file:///") || !strings.HasSuffix(got, "seite.html") {
+		t.Fatalf("the path became %q", got)
+	}
+	if got := cdpAddress("https://example.com/"); got != "https://example.com/" {
+		t.Fatalf("an address was changed: %q", got)
+	}
+	if got := cdpAddress("file:///tmp/x.html"); got != "file:///tmp/x.html" {
+		t.Fatalf("a file address was changed: %q", got)
+	}
+	if got := cdpAddress("gibt-es-nicht.html"); got != "gibt-es-nicht.html" {
+		t.Fatalf("a missing file was invented: %q", got)
 	}
 }

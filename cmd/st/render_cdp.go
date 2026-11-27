@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
+	"suntoad/internal/browser"
 	"suntoad/internal/render/cdp"
 )
 
@@ -61,6 +64,23 @@ func (s *cdpSession) HTML(ctx context.Context) (string, error) {
 	return s.page.HTML(ctx)
 }
 
+// cdpAddress turns a path on disk into a file:// address. The browser reads
+// addresses, not paths: `st -cdp testdata/probe.html` showed nothing at all
+// before this (measured 2026-11-27).
+func cdpAddress(target string) string {
+	if target == "" || strings.HasPrefix(target, "file://") || browser.IsURL(target) {
+		return target
+	}
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return target
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return target
+	}
+	return "file://" + abs
+}
+
 // NewPage opens another buffer on the same browser and reads it.
 func (s *cdpSession) NewPage(ctx context.Context, target string, cols int) (*cdp.Page, error) {
 	page, err := cdp.Open(ctx, s.endpoint, target, cols)
@@ -112,6 +132,7 @@ func openCDP(ctx context.Context, endpoint, target string, cols int) (*cdpSessio
 		session.note = fmt.Sprintf("%s at %s", session.svc.Browser, endpoint)
 	}
 
+	target = cdpAddress(target)
 	statusLine("cdp: reading " + target)
 	start := time.Now()
 	session.endpoint = session.svc.Endpoint
