@@ -331,6 +331,9 @@ type app struct {
 // it works, waits or hangs. So the screen is up first, and every phase the
 // reader reports appears on the status line at once (suntoad-3yu).
 func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int, op time.Duration) error {
+	if err := checkTerminal(); err != nil {
+		return err
+	}
 	scr, err := tcell.NewScreen()
 	if err != nil {
 		return err

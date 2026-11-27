@@ -62,6 +62,53 @@ Ergebnis bei 100 Spalten (entspricht 794 px):
 Fuer einen Screenreader ist das der Unterschied zwischen Saetzen und einer
 Wortliste.
 
+## Die Ursache ist gefunden (2026-11-27, abends)
+
+Nachtrag zur Beschreibung oben: am 2026-11-27 war es der Absatz in den
+Merkmalskarten (`Versatile`, `A`, `rich,`, `incrementally`...), nicht der
+Heldentext - derselbe Mechanismus, andere Stelle.
+
+Das minimale Beispiel gibt es jetzt, und es hat nichts mit Flex, `max-width`
+oder `text-align` zu tun: es sind die **Web-Schriften**.
+
+Regel, an der echten Seite und an kleinen Seiten gemessen:
+
+- die Engine nimmt die **erste `@font-face`-Regel einer Familie** und
+  ignoriert `unicode-range`
+- enthaelt diese Datei die Zeichen des Textes nicht, bricht sie den Absatz
+  wortweise um - mit der fehlenden Glyphe gerechnet
+
+Messungen (Zeilen des Absatzes, Ein-Wort-Zeilen davon):
+
+    eine Regel, Datei mit lateinischen Glyphen (latin)      2 Zeilen, 0
+    eine Regel, Datei ohne sie (cyrillic)                   5 Zeilen, 4
+    latin zuerst, cyrillic danach                           2 Zeilen, 0
+    cyrillic zuerst, latin danach                           5 Zeilen, 4
+    dieselbe Regel zweimal                                  2 Zeilen, 0
+
+Die Reihenfolge entscheidet, nicht die Abdeckung: genau das macht vuejs.org
+kaputt, deren CSS mit `cyrillic-ext` beginnt und `unicode-range` erst danach
+nennt.
+
+Abhaengig von der Schriftgroesse: unter 20 px tritt es nicht auf, ab 20 px
+immer, und mit jeder Stufe mehr Woerter allein (gemessen bei 20, 22, 24, 28 und
+32 px; bei 32 px stehen fuenf Woerter einzeln).
+
+Die echte Seite lokal nachgestellt (`/tmp/vue_fonts.html`: HTML von vuejs.org,
+das CSS und alle 14 woff2-Dateien als `data:`-URLs eingebettet) bricht genauso
+wie die Seite im Netz: 100 Spalten 108 Zeilen mit 56 Ein-Wort-Zeilen, 80
+Spalten 82 Zeilen mit 28. Ohne die Schriften (CSS eingebettet, Dateien fehlen)
+bricht dieselbe Seite richtig - das war der Grund, warum der Fehler lange nur
+im Netz zu sehen war.
+
+Was das fuer den Bericht heisst: die drei Saetze oben sind das minimale
+Beispiel, ein Absatz und eine `@font-face`-Regel genuegen. Die Schriftdatei
+selbst gehoert nicht ins Repository; sie steht unter
+
+    https://vuejs.org/assets/inter-roman-cyrillic.CD0kT8R4.woff2
+
+und jede andere Datei ohne die gebrauchten Glyphen tut es auch.
+
 ## Was ausgeschlossen ist
 
 - Unser Zeilenbau: einfacher Absatz und derselbe Absatz in einem
@@ -71,8 +118,7 @@ Wortliste.
   `line-height:33px` und `font-size:22px` einzeln und zusammen nachgebaut:
   bricht jeweils richtig (2 Zeilen, die zweite mit einem Wort, weil sie zu Ende
   ist).
-- Ein minimales Beispiel, das den Fehler allein ausloest, gibt es noch nicht.
-  Die Seite selbst ist die Reproduktion.
+- Karten in `flex` und `grid`, `flex:1` je Karte: bricht richtig.
 
 ## Umgebung
 

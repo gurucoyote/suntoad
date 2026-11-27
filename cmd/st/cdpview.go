@@ -70,6 +70,9 @@ type cdpReader struct {
 
 // runCDPReader takes the terminal and reads until the visitor quits.
 func runCDPReader(ctx context.Context, source pageSource, cols int) error {
+	if err := checkTerminal(); err != nil {
+		return err
+	}
 	scr, err := tcell.NewScreen()
 	if err != nil {
 		return err

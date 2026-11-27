@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -37,8 +36,7 @@ func (s *Service) Stop() {
 			return
 		}
 		pid := s.cmd.Process.Pid
-		_ = syscall.Kill(-pid, syscall.SIGTERM)
-		_ = s.cmd.Process.Signal(syscall.SIGTERM)
+		askStop(s.cmd)
 		done := make(chan struct{})
 		go func() {
 			_, _ = s.cmd.Process.Wait()
@@ -48,7 +46,7 @@ func (s *Service) Stop() {
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):
-			_ = syscall.Kill(-pid, syscall.SIGKILL)
+			killGroup(pid)
 			_ = s.cmd.Process.Kill()
 			<-done
 		}
@@ -95,7 +93,7 @@ func Launch(ctx context.Context) (*Service, error) {
 		"--allow-private-network", "--allow-file-access", "--quiet")
 	// Its own process group, so a stop reaches any worker it started; and the
 	// kernel kills it when we die, which is the case a defer cannot cover.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	processAttrs(cmd)
 	cmd.Stdout = nil
 	cmd.Stderr = nil
 	if err := cmd.Start(); err != nil {
