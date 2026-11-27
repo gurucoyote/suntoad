@@ -1131,3 +1131,38 @@ Was man nicht annehmen darf:
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0. Meine tmux-Sitzungen (p3-p6) sind zu; die alten
 Sitzungen x1, s1, s2, e2 von Martin bleiben unberuehrt.
+
+
+## Stand 2026-11-27, 10:20: P4, Settle, Refs, Klick per Ref
+
+Commit a8957a8, Ticket `suntoad-6ao.9` zu.
+
+- Vor dem Lesen wartet der Seitenbau auf Ruhe im DOM: `readyState` vollstaendig,
+  300 ms ohne Mutation, Untergrenze 900 ms, Obergrenze 2500 ms.
+- Die Untergrenze war noetig: eine lokale Seite, die ihren Text per
+  `setTimeout(800)` einsetzt, wurde vorher als "leer" gelesen, jetzt steht der
+  Text da.
+- Preise dafuer, gemessen: Wikipedia Feuilleton 3,9 s statt 2,8 s (Engine 2,0 s),
+  todomvc 1,75 s statt 0,6 s.
+- Refs: jeder Block bekommt beim Lesen `data-st-ref="n"`, `Line.Ref` traegt die
+  Nummer, `Page.RefGen` zaehlt die Lesevorgaenge. Ein Ref aus einem aelteren
+  Stand wird abgelehnt ("die Seite hat sich geaendert - neu lesen"), statt
+  irgendwohin zu klicken.
+- `Page.Click(ref)` klickt einen Knopf oder Skript-Link ohne Adresse; der
+  Lesebildschirm zeigt `[Druecken] | 3/3 | Enter:druecken` und liest danach neu
+  (Knopfprobe: "noch nicht gedrueckt" wird zu "gedrueckt").
+
+Naechster Schritt: P5, Formulare (Klick auf die Mitte, `Input.insertText`,
+Enter absenden, `suntoad-6ao.6`); danach P6, der Schalter
+(`-renderer=cdp` als Standard, `suntoad-6ao.8`).
+
+Was man nicht annehmen darf:
+
+- Das Ruhefenster ist eine Heuristik, keine Garantie: was nach 2,5 s kommt,
+  fehlt in der Anzeige. Ein Neuladen gibt es im Lesebildschirm noch nicht.
+- Ein Klick wartet nur 1,5 s auf ein Ladeereignis; Seiten mit langsamer
+  Folgenavigation koennen danach noch nachladen.
+- Formulare sind weiter offen: Felder werden als Text gelesen, nicht als Feld.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
