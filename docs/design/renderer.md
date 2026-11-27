@@ -493,3 +493,27 @@ Ehrlich dazugesagt: Punkt 1 ist fertig, das war der billige Teil. Wer "den
 Renderer völlig lösen" sagt, meint Punkt 2, und dort hängt alles am Male-Strom
 der Engine. Solange `textlayer` den Strom mitschneiden muss, ist der Renderer
 nicht austauschbar, sondern nur die Lesefläche.
+
+## Entscheidung 2026-11-27: die Engine bleibt der Dokument-Renderer
+
+Martin, nach den Zahlen oben: "der engine renderer gehoert fest zu den dokument
+teilen, also nicht loesen." Damit ist Punkt 2 der drei Tiefen gestrichen - kein
+eigenes Aufzeichnungspaket, kein interface vor `textlayer`. Die Dokumente (PDF
+getaggt, docx, epub) bleiben am Male-Strom der Engine, und `textlayer` darf ihn
+weiter mitschneiden; die Alternative wäre Wochen Arbeit mit offenem Ausgang
+gewesen.
+
+Was stattdessen ausgebaut wurde: der CDP-Weg als Gegenkontrolle zu Dokumenten.
+
+    st        -pdf FILE URL|FILE     getaggtes PDF ueber die Engine
+    st -cdp   -pdf FILE URL|FILE     getaggtes PDF ueber den kopflosen Browser
+
+Ein Schalter, beide Wege, gebaut am 2026-11-27 (cmd/st/pdfout.go). Beide bauen
+das Dokument mit `internal/pdfdoc` aus dem HTML der Seite - bei `-cdp` aus dem
+lebenden DOM. Damit laesst sich dieselbe Seite von beiden Wegen in dasselbe
+Format schreiben und Zeile fuer Zeile lesen; die erste Messung steht in
+docs/messungen.md (Wikipedia Feuilleton: 6 Seiten, tagged, 1515 Woerter,
+10638 Zeichen in beiden Wegen).
+
+Was das nicht ist: kein Bildvergleich. Zwei PDFs mit gleichem Text koennen
+verschieden umbrechen, weil beide Wege das Dokument neu setzen.

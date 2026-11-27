@@ -1629,3 +1629,42 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... grün (35 Pakete),
 `scripts/build.sh` exit 0, `GOOS=windows go build ./cmd/st` baut.
+
+
+## Stand 2026-11-27, 20:45: Gegenkontrolle CDP gegen Engine, als PDF
+
+Commit 9c417ba (plus 5d76288, e3c8533).
+
+Entscheidungen dieser Runde
+
+- der Engine-Renderer bleibt der Dokument-Renderer; "nicht loesen". Aufgezeichnet
+  in renderer.md, samt den gemessenen Zahlen von vorher (5641 von 46127 Zeilen
+  beruehren die Engine, davon textlayer zu 100 Prozent)
+- Schriften werden nicht gebuendelt (21,9 MB). Nachladen mit SHA-256 ist schon
+  der Standard (internal/ocr/models, `st -fetch-ocr-models`), 5bh ist damit zu
+- das vannevar-Ticket ist geloescht; vannevar bleibt unangetastet
+
+Gebaut: -pdf FILE, die Gegenkontrolle
+
+    st        -pdf FILE URL|FILE     getaggtes PDF ueber die Engine
+    st -cdp   -pdf FILE URL|FILE     getaggtes PDF ueber den kopflosen Browser
+
+- cmd/st/pdfout.go, ein Schalter fuer beide Wege, `browser.Page.HTML()` dafuer
+  neu als Zugang zum Quell-HTML
+- Tests offline: TestPDFOutOfALocalFile, TestPDFOutSaysWhenThereIsNothingToBuild
+- Messung (docs/messungen.md): Wikipedia Feuilleton in beiden Wegen 6 Seiten,
+  tagged, 1515 Woerter, 10638 Zeichen, ein Verweis Unterschied, 1,3 s gegen 3,9 s
+- Grenze im Text: gleicher Text heisst nicht gleiches Layout; das PDF wird in
+  beiden Wegen neu gesetzt
+
+Offen
+
+1. `suntoad-6ao.7` Punkt 2: Ref als stabiler Schluessel ueber Lesevorgaenge
+2. `suntoad-dsj`: Schreiber (pdfdoc, docx, epub) hinter die Naht - jetzt
+   ausdruecklich ohne die Absicht, den Renderer zu loesen, sondern nur als
+   Ordnung
+3. Ein Gegenkontrolle-Lauf auf einer Seite, die ohne Skripte leer ist, waere die
+   interessantere Messung als Wikipedia (dort sind beide Wege gleich)
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
