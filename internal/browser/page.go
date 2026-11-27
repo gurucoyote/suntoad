@@ -134,6 +134,12 @@ func IsURL(target string) bool {
 //
 // A file is laid out from its own directory, so relative images and links
 // resolve; a URL is fetched with the session, which keeps the cookies.
+// HTML is the source the page was built from: the bytes the server sent, or the
+// HTML a reader produced from a PDF or a Word file. It is what the document
+// builders (pdfdoc, docx, epub) put into the file, so a headless run can offer
+// the same document as the screen does (-pdf, suntoad-6ao).
+func (p *Page) HTML() string { return p.html }
+
 func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page, error) {
 	return LoadWith(ctx, s, target, cols, nil)
 }

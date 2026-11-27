@@ -65,7 +65,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
   with checksums, `st -fetch-ocr-models`), `pdfpage` (count and raster pages in
   pure Go) and `textpdf` (the layer, pdfkit, embedded font with ToUnicode).
 - `cmd/st/`: the browser itself, w3m-style keys; the binary is `st`; `-plain`
-  prints the text instead, which is also what the tests read. The same binary
+  prints the text instead, which is also what the tests read; `-pdf FILE`
+  writes a tagged PDF of the page and exits, in both ways. The same binary
   converts documents: `st any2html`, `st any2pdf`, `st any2md`
   (docs/design/convert-commands.md).
 - `textlayer/`: the text of a laid-out page as lines, blocks, headings,

@@ -74,6 +74,7 @@ func main() {
 	renderer := flag.String("renderer", "engine", "engine (our own browser, the default) or cdp (obscura/Chrome through the DevTools Protocol)")
 	cdp := flag.Bool("cdp", false, "read through the headless browser for this run (same as -renderer=cdp)")
 	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -cdp (empty = start obscura)")
+	pdfOut := flag.String("pdf", "", "write a tagged PDF of the page to this file and exit (both ways: engine and cdp)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
 	flag.Parse()
 
@@ -106,6 +107,7 @@ func main() {
 
 	if flag.NArg() != 1 {
 		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
+		fmt.Fprintln(os.Stderr, "       st [-cdp] -pdf FILE URL|FILE                    (tagged PDF of the page)")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		fmt.Fprintln(os.Stderr, "       st -pandoc                                      (what pandoc can read)")
 		os.Exit(2)
@@ -148,6 +150,10 @@ func main() {
 	way, note := initialWay(*renderer, *cdp)
 	if note != "" {
 		statusLine(note)
+	}
+	// A document, not a screen: one run, the way this run uses (suntoad-6ao).
+	if *pdfOut != "" {
+		os.Exit(writePDF(ctx, sess, way, *cdpURL, target, w, *pdfOut, *timeout))
 	}
 	for {
 		if *plain {

@@ -1815,3 +1815,31 @@ Grenze der Messung: der Start lief ueber den WSL-Pfad
 "UNC-Pfade werden nicht unterstuetzt" und startet das Programm trotzdem. Fuer
 einen Dauertest gehoert die Datei in ein Verzeichnis auf C:, nicht auf die
 WSL-Freigabe.
+
+## CDP gegen Engine: dasselbe PDF (2026-11-27)
+
+    st        -pdf /tmp/gegen-engine.pdf https://de.wikipedia.org/wiki/Feuilleton
+    st -cdp   -pdf /tmp/gegen-cdp.pdf    https://de.wikipedia.org/wiki/Feuilleton
+
+Beide Wege, 100 Spalten, gleiche Seite:
+
+    Groesse        674765 Bytes      675429 Bytes
+    Seiten         6                 6
+    Tagged         yes               yes
+    Woerter im Text 1515             1515
+    Zeichen         10638            10638
+    Verweise        256              257
+    gebaut in       1.3 s            3.9 s
+
+Der Unterschied ist ein einziger Verweis: das lebende DOM kennt eine
+Verknuepfung, die im gelieferten HTML nicht steht. Alles andere stimmt ueberein
+- gleicher Bauplan (`internal/pdfdoc`), gleiche Seite, gleiches Ergebnis.
+
+Gegenprobe an einer Seite, die ihre Inhalte erst im Browser baut
+(todomvc.com/examples/react/dist/): beide Wege liefern dasselbe kurze Dokument
+(543 Zeichen), weil ohne angelegte Eintraege nichts zu zeigen ist - der Weg
+allein macht aus einer leeren Seite kein reiches PDF.
+
+Grenze: gleiche Zeichenzahl heisst nicht gleiches Layout. Die Engines setzen
+den Umbruch je nach Breite anders, und das PDF wird in beiden Faellen neu
+gesetzt; verglichen wird hier der Inhalt und die Tag-Struktur, nicht das Bild.
