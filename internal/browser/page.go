@@ -115,7 +115,10 @@ type Page struct {
 	// the caller lays the page out again afterwards (suntoad-ehc).
 	More func(ctx context.Context, log func(string)) (int, error)
 
-	html    string
+	html string
+	// article is the page cut down to its article: what the reading view shows
+	// when it is asked for (DisplayArticle).
+	article string
 	baseURL string
 	root    *dom.Node     // the tree the page rendered into
 	mdLinks []mdhtml.Link // links of a Markdown page, attached after layout
@@ -345,6 +348,9 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	// headers and two footers, and two separate trees gave an element index
 	// whose geometry no longer matched the text.
 	source := p.sourceWithStorage(s)
+	if p.display == DisplayArticle && p.article != "" {
+		source = p.article
+	}
 	root, err := dom.Parse(source)
 	if err != nil {
 		return err

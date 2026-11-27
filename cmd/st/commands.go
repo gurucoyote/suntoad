@@ -76,11 +76,11 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "display", "ansicht", "view":
 		if rest == "" {
 			// Bare :display walks the views, so one word shows what there is.
-			return false, a.setDisplay(ctx, (a.page.Display()+1)%3)
+			return false, a.setDisplay(ctx, (a.page.Display()+1)%4)
 		}
 		d, ok := browser.ParseDisplay(rest)
 		if !ok {
-			a.msg = "unbekannte Ansicht: " + rest + " - read, md, html"
+			a.msg = "unbekannte Ansicht: " + rest + " - read, md, html, artikel"
 			return false, nil
 		}
 		return false, a.setDisplay(ctx, d)

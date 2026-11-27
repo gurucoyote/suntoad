@@ -1,0 +1,75 @@
+# Artikelansicht: nur der Text, ohne das Beiwerk
+
+Stand 2026-11-27, gebaut. Martins Wunsch: "nun brauchen wir noch etwas
+readability code aus dem lait projekt".
+
+## Was es ist
+
+Eine vierte Ansicht neben `read`, `md` und `html`:
+
+    :display artikel        nur der Artikel, Menues und Fusszeilen fallen weg
+    :display                schaltet weiter: read, md, html, artikel
+    st -plain -read URL     dasselbe ohne Bildschirm
+
+Die Ansicht ist eine Ansicht wie die anderen: sie hat eigene Zeilen, eigenen
+Index, Suche und Sprungtasten arbeiten darin. `:display read` bringt die ganze
+Seite zurueck, weil der Umbau nur die Anzeige betrifft und das HTML der Seite
+unangetastet bleibt.
+
+## Woher der Code kommt
+
+Aus lait, `pkg/webfetch` (`buildHTMLResult`, Commit 79db922 "Readability auf
+gerendertem Inhalt mit Notbremse"): `codeberg.org/readeck/go-readability/v2`
+plus ein Sicherheitsnetz. Uebernommen ist der Ablauf, nicht der Code:
+
+1. Readability laeuft auf dem HTML der Seite und liefert den Artikelknoten.
+2. Ein Wortzaehler der ganzen Seite und einer des Ergebnisses ergeben den Anteil.
+3. Bleibt weniger als 40 Prozent (lait: `readabilityMinShare = 0.4`), gilt die
+   Auswahl als Fehlgriff und die ganze Seite bleibt.
+
+Punkt 3 ist der Grund, warum das Netz eigenes Paket ist: eine misslungene
+Auswahl darf eine Seite nicht auf drei Zeilen schrumpfen.
+
+## Was das Netz nicht kann
+
+Es misst Menge, nicht Richtigkeit. Eine Seite, die fast nur aus Navigation
+besteht, hat in der Extraktion viel Text - dann ist die Navigation der
+"Artikel". Gemessen an der heise.de-Startseite: das Netz greift und meldet
+"extraction kept too little of the page", die Seite bleibt ganz. Eine
+Nachrichtenseite mit einem langen Artikel dagegen wird sauber geschnitten.
+
+## Messung (2026-11-27, 100 Spalten, Zeilen der Textausgabe)
+
+    Seite                                voll    artikel
+    de.wikipedia.org/wiki/Feuilleton      264       156
+    vuejs.org                             168       116
+    go.dev/doc/effective_go              2624      2355
+    heise.de (Startseite)                1849   abgelehnt, Seite bleibt
+    news.ycombinator.com                  189       186
+
+Wikipedia verliert 41 Prozent Zeilen und beginnt mit dem Artikeltext
+("aus Wikipedia, der freien Enzyklopaedie" und dann der erste Satz) statt mit
+dem Menue. Hacker News aendert sich kaum - dort ist die Liste die Seite, und das
+ist richtig so.
+
+## Warum keine Defuddle-Portierung
+
+In `/root/docs/defuddle-verstehen.md` steht die Messung vom 2026-11-10: Defuddle
+(TypeScript, MIT) ist auf normalen Textseiten gleichauf mit unserer Readability-Strecke
+und gewinnt bei Tabellen, Formeln und Fussnoten. Das Urteil dort war: nicht
+ersetzen. Ein Go-Port von Defuddle existiert in keinem unserer Baeume; was lait
+seitdem besser macht, ist das Drumherum (MathML zu LaTeX, Tabellen im
+Markdown-Schreiber, Fussnoten), nicht der Extraktor.
+
+Fuer suntoad ist davon ein Punkt offen und interessant: MathML zu LaTeX. Im
+Lese-Bildschirm setzt die Engine Formeln selbst; im Markdown- und Artikelweg
+zerfallen sie zu Zeichensalat. Das ist ein eigener Schritt, kein Teil dieser
+Ansicht.
+
+## Lizenz
+
+`codeberg.org/readeck/go-readability/v2` v2.1.1 ist MIT (ein Fork von Radhi
+Fadlillahs go-shiori/go-readability, der Portierung von Mozillas
+Readability.js). Mit ihm kommen drei weitere MIT-Module: go-shiori/dom,
+araddon/dateparse, gogs/chardet. Alle vier verlangen nur den Copyright-Hinweis,
+der mit dem Modul reist; suntoad bleibt BSD-3.

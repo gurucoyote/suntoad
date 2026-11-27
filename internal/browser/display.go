@@ -25,9 +25,10 @@ import (
 type Display int
 
 const (
-	DisplayRead Display = iota // the page as laid out (default)
-	DisplayMD                  // the page as Markdown
-	DisplayHTML                // the page's source as it came
+	DisplayRead    Display = iota // the page as laid out (default)
+	DisplayMD                     // the page as Markdown
+	DisplayHTML                   // the page's source as it came
+	DisplayArticle                // only the article, without the furniture
 )
 
 // String is the word the command line takes.
@@ -37,6 +38,8 @@ func (d Display) String() string {
 		return "md"
 	case DisplayHTML:
 		return "html"
+	case DisplayArticle:
+		return "artikel"
 	}
 	return "read"
 }
@@ -51,6 +54,8 @@ func ParseDisplay(word string) (Display, bool) {
 		return DisplayMD, true
 	case "html", "source", "src":
 		return DisplayHTML, true
+	case "artikel", "article", "readable", "lesen":
+		return DisplayArticle, true
 	}
 	return DisplayRead, false
 }
@@ -63,6 +68,12 @@ func (p *Page) SetDisplay(d Display, s *fetch.Session, ctx context.Context, cols
 			return err
 		}
 		p.display = DisplayRead
+		return nil
+	}
+	if d == DisplayArticle {
+		if err := p.Readable(ctx, s, cols); err != nil {
+			return err
+		}
 		return nil
 	}
 	if cols < 20 {

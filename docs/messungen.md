@@ -1843,3 +1843,20 @@ allein macht aus einer leeren Seite kein reiches PDF.
 Grenze: gleiche Zeichenzahl heisst nicht gleiches Layout. Die Engines setzen
 den Umbruch je nach Breite anders, und das PDF wird in beiden Faellen neu
 gesetzt; verglichen wird hier der Inhalt und die Tag-Struktur, nicht das Bild.
+
+## Artikelansicht: wie viel Zeilen das Beiwerk kostet (2026-11-27)
+
+    st -plain        -cols 100 URL    die ganze Seite
+    st -plain -read  -cols 100 URL    nur der Artikel
+
+    Seite                                voll    artikel
+    de.wikipedia.org/wiki/Feuilleton      264       156   (-41 %)
+    vuejs.org                             168       116   (-31 %)
+    go.dev/doc/effective_go              2624      2355   (-10 %)
+    heise.de (Startseite)                1849   abgelehnt (Netz), Seite bleibt
+    news.ycombinator.com                  189       186
+
+Das Netz greift genau dort, wo es soll: auf der heise-Startseite findet die
+Extraktion keinen Artikel, sie meldet "extraction kept too little of the page"
+und die Seite bleibt ganz. Auf Dokumentationsseiten ist der Gewinn klein, weil
+dort fast alles Artikel ist.
