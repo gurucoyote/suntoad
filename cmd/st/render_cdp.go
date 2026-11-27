@@ -17,6 +17,25 @@ type cdpSession struct {
 	note string
 }
 
+// pageSource is what a reading screen needs from a page, in our words: the lines
+// with their structure, the title, the address, and the ability to lay out
+// again at another width. It is the first cut of the renderer interface
+// (suntoad-6ao.5) and deliberately small.
+type pageSource interface {
+	Lines() []cdp.Line
+	Title() string
+	URL() string
+	Relayout(ctx context.Context, cols int) error
+	Browser() string
+}
+
+// Lines, Title, URL, Relayout and Browser make the session a pageSource.
+func (s *cdpSession) Lines() []cdp.Line                         { return s.page.Lines() }
+func (s *cdpSession) Title() string                             { return s.page.Title() }
+func (s *cdpSession) URL() string                               { return s.page.URL() }
+func (s *cdpSession) Relayout(ctx context.Context, c int) error { return s.page.Relayout(ctx, c) }
+func (s *cdpSession) Browser() string                           { return s.svc.Browser }
+
 // Close ends the page, then the browser we started. A browser the caller named
 // stays: it is not ours to stop.
 func (s *cdpSession) Close() {

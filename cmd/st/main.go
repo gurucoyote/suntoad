@@ -140,21 +140,22 @@ func main() {
 	if w == 0 {
 		w = 80
 	}
-	if *plain {
-		ctx, cancel := context.WithTimeout(ctx, *timeout)
-		defer cancel()
-		if *renderer == "cdp" {
-			session, err := openCDP(ctx, *cdpURL, target, w)
-			if err != nil {
-				// Ctrl-C or SIGTERM is not a failure to report: it is the user
-				// ending the run (suntoad-6ao.1).
-				if ctx.Err() != nil {
-					os.Exit(130)
-				}
-				fmt.Fprintf(os.Stderr, "st: %v\n", err)
-				os.Exit(1)
+	// The CDP way has its own two shapes: -plain prints, otherwise the reading
+	// screen. The full browser screen comes with the renderer interface
+	// (suntoad-6ao.5).
+	if *renderer == "cdp" {
+		session, err := openCDP(ctx, *cdpURL, target, w)
+		if err != nil {
+			// Ctrl-C or SIGTERM is not a failure to report: it is the user
+			// ending the run (suntoad-6ao.1).
+			if ctx.Err() != nil {
+				os.Exit(130)
 			}
-			defer session.Close()
+			fmt.Fprintf(os.Stderr, "st: %v\n", err)
+			os.Exit(1)
+		}
+		defer session.Close()
+		if *plain {
 			for _, l := range session.page.Lines() {
 				fmt.Println(l.Text)
 			}
@@ -162,6 +163,19 @@ func main() {
 			prof.Visit(session.page.URL(), session.page.Title())
 			return
 		}
+		if err := runCDPReader(ctx, session, w); err != nil {
+			fmt.Fprintf(os.Stderr, "st: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *renderer != "engine" {
+		fmt.Fprintf(os.Stderr, "st: unknown renderer %q (engine or cdp)\n", *renderer)
+		os.Exit(2)
+	}
+	if *plain {
+		ctx, cancel := context.WithTimeout(ctx, *timeout)
+		defer cancel()
 		page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "st: %v\n", err)
@@ -172,14 +186,6 @@ func main() {
 		}
 		prof.Visit(page.URL, page.Title)
 		return
-	}
-	if *renderer == "cdp" {
-		fmt.Fprintln(os.Stderr, "st: -renderer=cdp works with -plain for now; the screen path comes with the renderer interface (suntoad-6ao.5)")
-		os.Exit(2)
-	}
-	if *renderer != "engine" {
-		fmt.Fprintf(os.Stderr, "st: unknown renderer %q (engine or cdp)\n", *renderer)
-		os.Exit(2)
 	}
 	if err := run(ctx, sess, prof, target, w, *timeout); err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)

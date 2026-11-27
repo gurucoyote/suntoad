@@ -294,9 +294,19 @@ Loopback, und die Schalter weiten nur aus, was diese eine Instanz darf.
 
 
 
-**P2 - Schnittstelle** (`suntoad-6ao.5`): `Page` hinter `Renderer`/`View`,
-`cmd/st` programmiert gegen die Schnittstelle, `Ref` als Feld. Beweis:
-Verhaltensneutralität, `st -plain` auf fünf Seiten byte-gleich.
+**P2 - Schnittstelle** (`suntoad-6ao.5`, erster Schnitt gebaut am
+2026-11-27): `st -renderer=cdp URL` zeigt jetzt einen Lesebildschirm - Zeilen mit
+Struktur ("Überschrift 2: ...", "* Punkt"), Scrollen, Suchen, g/G, Neulesen bei
+Fenstergroesse. Dafuer gibt es in `cmd/st` die kleine Schnittstelle `pageSource`
+(Lines, Title, URL, Relayout, Browser), die `cdpSession` erfuellt; der
+Engine-Weg bleibt unangetastet, `browser.Page` ist noch nicht dahinter.
+
+Was der Lesebildschirm bewusst nicht kann: Link folgen, Formulare, Verlauf,
+Puffer, `:Befehle`. Das ist der Rest von `.5`.
+
+Neutralitaets-Baseline nach diesem Schritt (gemessen, `st -plain`, Zeilen):
+probe.html 23, form.html 23, Wikipedia Feuilleton 301, DuckDuckGo lite 102,
+todomvc/react 44 - dieselben Werte wie vor dem Schritt.
 
 **P3 - Zeilenbau vollständig** (`suntoad-6ao.7`): Stufen, Listen, Links,
 Tabellen, Felder und Refs aus dem AX-Baum; StaticText-Dopplung fallen lassen;

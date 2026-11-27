@@ -197,6 +197,24 @@ func (p *Page) axTree(ctx context.Context) (struct {
 	return tree, nil
 }
 
+// Relayout sets a new viewport width and reads the page again. Used on a
+// terminal resize, so the text rewraps without loading the page again.
+func (p *Page) Relayout(ctx context.Context, cols int) error {
+	if cols < 20 {
+		cols = 20
+	}
+	p.cols = cols
+	if _, err := p.conn.Call(ctx, p.session, "Emulation.setDeviceMetricsOverride", map[string]any{
+		"width":             int(float64(cols) * pxPerCol),
+		"height":            1000,
+		"deviceScaleFactor": 1,
+		"mobile":            false,
+	}); err != nil {
+		return err
+	}
+	return p.read(ctx)
+}
+
 // URL is the address the page ended up at.
 func (p *Page) URL() string { return p.url }
 
