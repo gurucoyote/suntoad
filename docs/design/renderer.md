@@ -287,6 +287,19 @@ wird nur geprüft, nicht beendet, und nach drei Sekunden Schweigen mit klarer
 Meldung abgelehnt. `SIGTERM` beendet st so sauber wie Strg-C (Exit 130, ohne
 Fehlermeldung).
 
+**Speichern im CDP-Bildschirm** (`:savePdf`, `:saveHtml`): Quelle ist das
+lebende DOM (`document.documentElement.outerHTML`), nicht die Antwort des
+Servers. Damit wird aus einer Seite, die erst durch Skripte entsteht, ebenfalls
+ein Dokument: gemessen an `todomvc.com/examples/react`, wo der gespeicherte
+Quelltext das fertig gebaute Formular enthält und die Serverantwort es nicht
+tut. `:savePdf` schickt den Auszug durch `internal/pdfdoc`, denselben Bau, den
+`html2pdf` benutzt: gemessen an Wikipedia/Feuilleton - 675 KB, 7 Seiten,
+`pdfinfo` sagt "Tagged: yes", Titel "Feuilleton – Wikipedia", der Text ist mit
+`pdftotext` lesbar, Dauer 0,9 s. Ein eigener Bauschritt war nicht nötig, der Bau
+lag schon als Paket vor; nur das Herausholen des DOM und das Dateibenennen
+(`:savePdf` ohne Namen nimmt den Titel, ohne was ein Dateiname nicht kann) sind
+neu.
+
 **Nachtrag 2026-11-27: Pdeathsig reicht nicht, es gibt ein Verzeichnis der Kinder.**
 Gemessen nach harten Abbrüchen (`tmux kill-session`, `kill -9`): vier
 obscura-Prozesse blieben liegen. Der Grund ist eine Eigenheit von Go:

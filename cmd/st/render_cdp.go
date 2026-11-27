@@ -37,6 +37,9 @@ type pageSource interface {
 	SubmitField(ctx context.Context, ref int) error
 	RefGen() int
 	Browser() string
+	// HTML is the page as it stands after its scripts ran: what a document is
+	// built from.
+	HTML(ctx context.Context) (string, error)
 }
 
 // Lines, Title, URL, Relayout and Browser make the session a pageSource.
@@ -54,6 +57,9 @@ func (s *cdpSession) SubmitField(ctx context.Context, ref int) error {
 	return s.page.SubmitField(ctx, ref)
 }
 func (s *cdpSession) RefGen() int { return s.page.RefGen() }
+func (s *cdpSession) HTML(ctx context.Context) (string, error) {
+	return s.page.HTML(ctx)
+}
 
 // NewPage opens another buffer on the same browser and reads it.
 func (s *cdpSession) NewPage(ctx context.Context, target string, cols int) (*cdp.Page, error) {

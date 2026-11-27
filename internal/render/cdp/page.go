@@ -27,6 +27,44 @@ type Page struct {
 	browser string
 }
 
+// HTML is the page as it stands now, after scripts ran: the live DOM, not the
+// bytes the server sent. That is what makes a tagged PDF from a script-built
+// page possible (suntoad-6ao.5).
+func (p *Page) HTML(ctx context.Context) (string, error) {
+	expr := `(() => {
+  const dt = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '';
+  const html = document.documentElement ? document.documentElement.outerHTML : '';
+  return (dt ? dt + '\n' : '') + html;
+})()`
+	raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    expr,
+		"returnByValue": true,
+	})
+	if err != nil {
+		return "", err
+	}
+	var res struct {
+		Result struct {
+			Value     string `json:"value"`
+			Subtype   string `json:"subtype"`
+			ClassName string `json:"className"`
+		} `json:"result"`
+		Exception struct {
+			Text string `json:"text"`
+		} `json:"exceptionDetails"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return "", err
+	}
+	if res.Exception.Text != "" {
+		return "", fmt.Errorf("the page could not be read as HTML: %s", res.Exception.Text)
+	}
+	if res.Result.Value == "" {
+		return "", fmt.Errorf("the page gave no HTML")
+	}
+	return res.Result.Value, nil
+}
+
 // Browser names the browser behind the page, as far as it says so.
 func (p *Page) Browser() string { return p.browser }
 

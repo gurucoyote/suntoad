@@ -29,6 +29,8 @@ type fakeSource struct {
 	submitted []int
 	gen       int
 	pages     map[string]*fakeSource
+	// html is what :saveHtml and :savePdf get as the page's source.
+	html string
 }
 
 func (f *fakeSource) Lines() []cdp.Line { return f.lines }
@@ -59,6 +61,13 @@ func (f *fakeSource) SubmitField(_ context.Context, ref int) error {
 }
 
 // RefGen is the read the fake's lines belong to.
+func (f *fakeSource) HTML(ctx context.Context) (string, error) {
+	if f.html == "" {
+		return "<html><body><p>fake</p></body></html>", nil
+	}
+	return f.html, nil
+}
+
 func (f *fakeSource) RefGen() int { return f.gen }
 
 // Navigate records where the reader went and returns to that page's lines.
