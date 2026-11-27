@@ -19,10 +19,13 @@ import (
 // the transport, the call/answer pairing and the line building can be tested
 // without a browser.
 type fakeBrowser struct {
-	hrefs   map[int]string
-	dom     []domLine
-	nodes   []axNode
-	clicked []string
+	hrefs    map[int]string
+	dom      []domLine
+	nodes    []axNode
+	clicked  []string
+	focused  []string
+	inserted []string
+	noFocus  bool
 }
 
 // start runs the fake endpoint and returns its HTTP base address.
@@ -85,6 +88,10 @@ func (f *fakeBrowser) serveWS(t *testing.T, w http.ResponseWriter, r *http.Reque
 
 		result := "{}"
 		switch req.Method {
+		case "Input.insertText":
+			text, _ := params["text"].(string)
+			f.inserted = append(f.inserted, text)
+			result = `{}`
 		case "Target.createTarget":
 			result = `{"targetId":"t1"}`
 		case "Target.attachToTarget":
@@ -102,7 +109,13 @@ func (f *fakeBrowser) serveWS(t *testing.T, w http.ResponseWriter, r *http.Reque
 			result = string(b)
 		case "Runtime.evaluate":
 			expr, _ := params["expression"].(string)
-			if strings.Contains(expr, "e.click()") {
+			if strings.Contains(expr, "e.focus()") {
+				f.focused = append(f.focused, expr)
+				result = `{"result":{"value":true}}`
+				if f.noFocus {
+					result = `{"result":{"value":false}}`
+				}
+			} else if strings.Contains(expr, "e.click()") {
 				f.clicked = append(f.clicked, expr)
 				result = `{"result":{"value":true}}`
 			} else if strings.Contains(expr, "MutationObserver") {

@@ -17,6 +17,31 @@ type Line struct {
 	List  bool // inside a list item
 	Ref   int  // the element this line came from, valid for one read
 	Click bool // the element can be clicked (button, summary, link)
+	// Field is set when the line is a form control, not text. A field is
+	// something one types into, not something one reads.
+	Field *Field
+}
+
+// FieldKind says what a form control is.
+type FieldKind string
+
+const (
+	FieldText     FieldKind = "text"
+	FieldCheck    FieldKind = "checkbox"
+	FieldRadio    FieldKind = "radio"
+	FieldSelect   FieldKind = "select"
+	FieldPassword FieldKind = "password"
+	FieldOther    FieldKind = "other"
+)
+
+// Field is one form control with what it needs to be operated: its label, its
+// current value, whether it is checked, and the ref that addresses it.
+type Field struct {
+	Kind    FieldKind
+	Label   string
+	Value   string
+	Name    string
+	Checked bool
 }
 
 // LinkSpan is one link inside a line: the rune range it covers and where it
@@ -250,7 +275,7 @@ func wrapLines(lines []Line, cols int) []Line {
 	out := make([]Line, 0, len(lines))
 	for _, l := range lines {
 		for i, p := range splitText(l.Text, cols) {
-			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click}
+			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click, Field: l.Field}
 			if i == 0 {
 				nl.Level = l.Level
 			}
@@ -380,7 +405,7 @@ func hasSpaceBefore(runes []rune, from, to int) bool {
 const domScript = `(() => {
   const out = [];
   let counter = 0;
-  const blocks = new Set(['H1','H2','H3','H4','H5','H6','P','LI','A','BLOCKQUOTE','PRE','TD','TH','DT','DD','BUTTON','LABEL','FIGCAPTION','SUMMARY','CAPTION']);
+  const blocks = new Set(['H1','H2','H3','H4','H5','H6','P','LI','A','BLOCKQUOTE','PRE','TD','TH','DT','DD','BUTTON','FIGCAPTION','SUMMARY','CAPTION']);
   const skip = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','SVG']);
   function links(el) {
     const found = [];
@@ -389,6 +414,31 @@ const domScript = `(() => {
       if (t) found.push({text: t, href: a.href});
     }
     return found;
+  }
+  // fields collects the form controls. They are appended after the text in
+  // document order of their own: a field is not a line of prose, and mixing it
+  // into the paragraph it sits in would break the reading order.
+  function fields() {
+    const out = [];
+    for (const el of document.querySelectorAll('input,textarea,select')) {
+      const type = (el.getAttribute('type') || '').toLowerCase();
+      if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'file') continue;
+      const ref = ++counter;
+      el.setAttribute('data-st-ref', String(ref));
+      let kind = 'text';
+      if (el.tagName === 'SELECT') kind = 'select';
+      else if (el.tagName === 'TEXTAREA') kind = 'text';
+      else if (type === 'checkbox' || type === 'radio' || type === 'password') kind = type;
+      else if (type) kind = type;
+      const labelEl = (el.labels && el.labels.length) ? el.labels[0] : null;
+      let label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (labelEl ? labelEl.textContent : '') || el.getAttribute('title') || '';
+      label = (label || '').replace(/\s+/g, ' ').trim();
+      let value = el.value || '';
+      if (el.tagName === 'SELECT' && el.selectedOptions && el.selectedOptions.length) value = el.selectedOptions[0].text;
+      out.push({text: '', level: 0, href: '', list: false, tag: el.tagName, ref: ref, click: false, links: [],
+                field: {kind: kind, label: label, name: el.getAttribute('name') || '', value: value, checked: !!el.checked}});
+    }
+    return out;
   }
   function walk(el, inList, href) {
     const tag = el.tagName;
@@ -407,6 +457,7 @@ const domScript = `(() => {
     for (const c of el.children) walk(c, list, link);
   }
   if (document.body) walk(document.body, false, '');
+  for (const f of fields()) out.push(f);
   return out;
 })()`
 
@@ -420,6 +471,16 @@ type domLine struct {
 	Ref   int       `json:"ref"`
 	Click bool      `json:"click"`
 	Links []domLink `json:"links"`
+	Field *domField `json:"field"`
+}
+
+// domField is one form control as the browser describes it.
+type domField struct {
+	Kind    string `json:"kind"`
+	Label   string `json:"label"`
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Checked bool   `json:"checked"`
 }
 
 // domLink is one link inside a block, as the browser describes it.
@@ -437,10 +498,32 @@ func linesFromDOM(raw json.RawMessage) []Line {
 	out := make([]Line, 0, len(entries))
 	for _, e := range entries {
 		text := strings.TrimSpace(e.Text)
-		if text == "" {
+		if text == "" && e.Field == nil {
 			continue
 		}
+		if e.Field != nil {
+			text = ""
+		}
 		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List, Ref: e.Ref, Click: e.Click}
+		if e.Field != nil {
+			line.Field = &Field{
+				Kind:    FieldKind(e.Field.Kind),
+				Label:   e.Field.Label,
+				Value:   e.Field.Value,
+				Name:    e.Field.Name,
+				Checked: e.Field.Checked,
+			}
+			if line.Field.Kind == "" {
+				line.Field.Kind = FieldOther
+			}
+			if line.Field.Label == "" {
+				line.Field.Label = line.Field.Name
+			}
+			if text == "" {
+				text = fieldText(line.Field)
+			}
+		}
+		line.Text = text
 		line.Links = linkSpans(text, e.Links)
 		if line.Link == "" && len(line.Links) > 0 {
 			line.Link = line.Links[0].Href
@@ -527,3 +610,33 @@ const settleScript = `new Promise((resolve) => {
 })`
 
 // whether it changed, small enough to send on every read.
+
+// fieldText is how a form control reads on screen: what it is, what it says it
+// is for, and what stands in it now. A password never shows its value - the
+// screen is a public place, a shoulder is not far.
+func fieldText(f *Field) string {
+	switch f.Kind {
+	case FieldCheck, FieldRadio:
+		mark := " "
+		if f.Checked {
+			mark = "x"
+		}
+		kind := "Kästchen"
+		if f.Kind == FieldRadio {
+			kind = "Auswahlknopf"
+		}
+		return fmt.Sprintf("[%s] %s: %s", mark, kind, f.Label)
+	case FieldSelect:
+		return fmt.Sprintf("Auswahlliste: %s: %s", f.Label, f.Value)
+	case FieldPassword:
+		if f.Value == "" {
+			return fmt.Sprintf("Passwort: %s", f.Label)
+		}
+		return fmt.Sprintf("Passwort: %s: %s", f.Label, strings.Repeat("*", 6))
+	default:
+		if f.Value == "" {
+			return fmt.Sprintf("Eingabe: %s", f.Label)
+		}
+		return fmt.Sprintf("Eingabe: %s: %s", f.Label, f.Value)
+	}
+}

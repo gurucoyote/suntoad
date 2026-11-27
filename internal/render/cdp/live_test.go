@@ -35,8 +35,13 @@ func TestLivePage(t *testing.T) {
 	headings, links, lists := 0, 0, 0
 	for i, l := range lines {
 		t.Logf("  Zeile %d: ref=%d click=%v level=%d text=%q", i+1, l.Ref, l.Click, l.Level, l.Text)
-		if i > 6 {
+		if i > 20 {
 			break
+		}
+	}
+	for i, l := range lines {
+		if l.Field != nil {
+			t.Logf("  Feld Zeile %d: %s (%v)", i+1, l.Text, l.Field.Label)
 		}
 	}
 	for _, l := range lines {
@@ -75,8 +80,13 @@ func TestLivePage(t *testing.T) {
 		target, page.Title(), len(lines), withLinks, headings, links, lists, time.Since(start).Seconds())
 	for i, l := range lines {
 		t.Logf("  Zeile %d: ref=%d click=%v level=%d text=%q", i+1, l.Ref, l.Click, l.Level, l.Text)
-		if i > 6 {
+		if i > 20 {
 			break
+		}
+	}
+	for i, l := range lines {
+		if l.Field != nil {
+			t.Logf("  Feld Zeile %d: %s (%v)", i+1, l.Text, l.Field.Label)
 		}
 	}
 	for _, l := range lines {

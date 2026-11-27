@@ -10,17 +10,25 @@ import (
 	"suntoad/internal/render/cdp"
 )
 
+// typedField is one SetText call.
+type typedField struct {
+	ref  int
+	text string
+}
+
 // fakeSource is a page as the reading screen sees it, without a browser.
 type fakeSource struct {
-	lines   []cdp.Line
-	title   string
-	url     string
-	browser string
-	layout  int
-	went    []string
-	clicks  []int
-	gen     int
-	pages   map[string]*fakeSource
+	lines     []cdp.Line
+	title     string
+	url       string
+	browser   string
+	layout    int
+	went      []string
+	clicks    []int
+	typed     []typedField
+	submitted []int
+	gen       int
+	pages     map[string]*fakeSource
 }
 
 func (f *fakeSource) Lines() []cdp.Line { return f.lines }
@@ -35,6 +43,18 @@ func (f *fakeSource) Relayout(_ context.Context, cols int) error {
 // Click records the refs the reader pressed.
 func (f *fakeSource) Click(_ context.Context, ref int) error {
 	f.clicks = append(f.clicks, ref)
+	return nil
+}
+
+// SetText records what was typed into which field.
+func (f *fakeSource) SetText(_ context.Context, ref int, text string) error {
+	f.typed = append(f.typed, typedField{ref: ref, text: text})
+	return nil
+}
+
+// SubmitField records which field's form was sent.
+func (f *fakeSource) SubmitField(_ context.Context, ref int) error {
+	f.submitted = append(f.submitted, ref)
 	return nil
 }
 
@@ -277,5 +297,77 @@ func TestCDPReaderClicksAButton(t *testing.T) {
 	}
 	if r.msg != "die Seite hat sich geändert - neu lesen" {
 		t.Fatalf("the message is %q", r.msg)
+	}
+}
+
+// TestCDPReaderSubmitsAField: S on a field line sends its form, with the same
+// key the engine path uses.
+func TestCDPReaderSubmitsAField(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "Eingabe: Suche: xyz", Ref: 3, Field: &cdp.Field{Kind: cdp.FieldText, Label: "Suche", Value: "xyz"}}}, url: "https://x.test/", gen: 1}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	r.submitField()
+	if len(src.submitted) != 1 || src.submitted[0] != 3 {
+		t.Fatalf("submitted %v", src.submitted)
+	}
+	// On a line that is not a field, S says so instead of sending something.
+	r.view.CursorRow = 0
+	src.lines[0].Field = nil
+	r.submitField()
+	if r.msg != "hier ist kein Feld" {
+		t.Fatalf("the message is %q", r.msg)
+	}
+}
+
+// TestCDPReaderTypesIntoAField: Enter on a field line opens the line with the
+// current value, and what is typed goes to the field.
+func TestCDPReaderTypesIntoAField(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "Eingabe: Suche", Ref: 8, Field: &cdp.Field{Kind: cdp.FieldText, Label: "Suche"}}}, url: "https://x.test/", gen: 1}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	go func() {
+		for _, ch := range "neu" {
+			r.events <- tcell.NewEventKey(tcell.KeyRune, ch, tcell.ModNone)
+		}
+		r.events <- tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)
+	}()
+	r.follow()
+	if len(src.typed) != 1 || src.typed[0].ref != 8 || src.typed[0].text != "neu" {
+		t.Fatalf("typed %+v", src.typed)
+	}
+}
+
+// TestCDPReaderSwitchesACheckbox: a checkbox is pressed, not typed into.
+func TestCDPReaderSwitchesACheckbox(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "[ ] Kästchen: merken", Ref: 11, Field: &cdp.Field{Kind: cdp.FieldCheck, Label: "merken"}}}, url: "https://x.test/", gen: 2}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	r.follow()
+	if len(src.clicks) != 1 || src.clicks[0] != 11 {
+		t.Fatalf("clicked %v", src.clicks)
+	}
+	if len(src.typed) != 0 {
+		t.Fatalf("it typed into a checkbox: %+v", src.typed)
 	}
 }

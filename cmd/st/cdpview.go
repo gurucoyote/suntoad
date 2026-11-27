@@ -215,6 +215,8 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 			r.view.MoveBottom()
 		case 'u':
 			r.goBack()
+		case 'S':
+			r.submitField()
 		case 'g':
 			if r.pending == 'g' {
 				r.view.MoveTop()
@@ -262,10 +264,12 @@ func (r *cdpReader) linkHere() *cdp.LinkSpan {
 	return nil
 }
 
-// follow goes to the link under the cursor. Where a line has no link but an
-// element that can be clicked - a button, a summary, a link that only reacts in
-// JavaScript - the click goes over its Ref instead.
+// follow acts on the line under the cursor: a field opens for typing, a
+// checkbox is switched, a link is followed, a button is pressed.
 func (r *cdpReader) follow() {
+	if r.fieldHere() {
+		return
+	}
 	sp := r.linkHere()
 	if sp == nil {
 		if r.actHere() {
@@ -275,11 +279,102 @@ func (r *cdpReader) follow() {
 		return
 	}
 	r.back = append(r.back, r.source.URL())
+	r.busy("lade " + sp.Href)
 	if err := r.source.Navigate(r.ctx, sp.Href); err != nil {
 		r.msg = err.Error()
 		return
 	}
 	r.afterLoad(sp.Href)
+}
+
+// fieldHere handles a form control on the line under the cursor and reports
+// whether the line was one.
+func (r *cdpReader) fieldHere() bool {
+	if r.view.CursorRow < 0 || r.view.CursorRow >= len(r.lines) {
+		return false
+	}
+	line := r.lines[r.view.CursorRow]
+	if line.Field == nil {
+		return false
+	}
+	if r.gen != r.source.RefGen() {
+		r.msg = "die Seite hat sich geändert - neu lesen"
+		return true
+	}
+	switch line.Field.Kind {
+	case cdp.FieldCheck, cdp.FieldRadio:
+		if err := r.source.Click(r.ctx, line.Ref); err != nil {
+			r.msg = err.Error()
+			return true
+		}
+		r.afterLoad(line.Field.Label)
+		return true
+	}
+	value, ok := r.ask(line.Field.Label+": ", line.Field.Value)
+	if !ok {
+		return true
+	}
+	r.busy("schreibe in " + line.Field.Label)
+	if err := r.source.SetText(r.ctx, line.Ref, value); err != nil {
+		r.msg = err.Error()
+		return true
+	}
+	r.afterLoad(line.Field.Label)
+	return true
+}
+
+// submitField sends the form of the field under the cursor - the same S as in
+// the engine path, so the keys do not fork between the two ways of reading.
+func (r *cdpReader) submitField() {
+	if r.view.CursorRow < 0 || r.view.CursorRow >= len(r.lines) {
+		return
+	}
+	line := r.lines[r.view.CursorRow]
+	if line.Field == nil {
+		r.msg = "hier ist kein Feld"
+		return
+	}
+	if r.gen != r.source.RefGen() {
+		r.msg = "die Seite hat sich geändert - neu lesen"
+		return
+	}
+	r.busy("sende " + line.Field.Label + " ab")
+	if err := r.source.SubmitField(r.ctx, line.Ref); err != nil {
+		r.msg = err.Error()
+		return
+	}
+	r.afterLoad(line.Field.Label)
+}
+
+// ask opens the input line with a starting value and returns what was typed;
+// ok is false when the visitor cancelled.
+func (r *cdpReader) ask(prefix, value string) (string, bool) {
+	r.ps.Start(prompt.PromptCommand, prefix, nil)
+	if value != "" {
+		r.ps.SetValue(value)
+	}
+	defer r.ps.Reset()
+	for {
+		r.draw()
+		ev := <-r.events
+		key, ok := ev.(*tcell.EventKey)
+		if !ok {
+			if _, resize := ev.(*tcell.EventResize); resize {
+				r.scr.Sync()
+			}
+			continue
+		}
+		if key.Key() == tcell.KeyCtrlC {
+			return "", false
+		}
+		res := r.ps.HandleEvent(input.FromTcell(key))
+		if res.Canceled {
+			return "", false
+		}
+		if res.Accepted {
+			return res.Value, true
+		}
+	}
 }
 
 // actHere clicks the element of the line under the cursor, if it can be
@@ -296,6 +391,7 @@ func (r *cdpReader) actHere() bool {
 		r.msg = "die Seite hat sich geändert - neu lesen"
 		return true
 	}
+	r.busy("drücke " + shorten(line.Text, 30))
 	if err := r.source.Click(r.ctx, line.Ref); err != nil {
 		r.msg = err.Error()
 		return true
@@ -311,12 +407,20 @@ func (r *cdpReader) goBack() {
 		return
 	}
 	target := r.back[len(r.back)-1]
+	r.busy("zurück nach " + target)
 	if err := r.source.Navigate(r.ctx, target); err != nil {
 		r.msg = err.Error()
 		return
 	}
 	r.back = r.back[:len(r.back)-1]
 	r.afterLoad(target)
+}
+
+// busy says what is going on before a call that takes seconds: a screenreader
+// user gets no other sign that the browser is working.
+func (r *cdpReader) busy(what string) {
+	r.msg = what
+	r.draw()
 }
 
 // afterLoad puts the reader at the top of what was just read.
@@ -352,6 +456,13 @@ func (r *cdpReader) draw() {
 	status := fmt.Sprintf("%s%s | CDP %s | q:Ende /:Suche", strings.TrimPrefix(progress, " | "), "", shorten(r.url, 30))
 	if sp := r.linkHere(); sp != nil {
 		status = fmt.Sprintf("[%s] %s | %s | Enter:folgen", shorten(linkText(r.lines[r.view.CursorRow], sp), 24), shorten(sp.Href, 40), strings.TrimPrefix(progress, " | "))
+	} else if row := r.view.CursorRow; row >= 0 && row < len(r.lines) && r.lines[row].Field != nil {
+		f := r.lines[row].Field
+		verb := "ändern S:absenden"
+		if f.Kind == cdp.FieldCheck || f.Kind == cdp.FieldRadio {
+			verb = "schalten"
+		}
+		status = fmt.Sprintf("[%s] %s | %s | Enter:%s", shorten(f.Label, 24), shorten(f.Value, 30), strings.TrimPrefix(progress, " | "), verb)
 	} else if row := r.view.CursorRow; row >= 0 && row < len(r.lines) && r.lines[row].Click && r.lines[row].Ref != 0 {
 		status = fmt.Sprintf("[%s] | %s | Enter:drücken", shorten(r.lines[row].Text, 30), strings.TrimPrefix(progress, " | "))
 	}

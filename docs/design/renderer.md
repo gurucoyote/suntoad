@@ -342,9 +342,26 @@ für Knöpfe und Skript-Links ohne Adresse; die Statuszeile zeigt sie als
 `[Druecken] | 3/3 | Enter:drücken`, und nach dem Klick wird die Seite neu gelesen
 (gemessen: Knopf ändert den Text von "noch nicht gedrueckt" auf "gedrueckt").
 
-**P5 - Formulare über CDP**: Klick auf die Mitte, Text per `insertText`, Enter
-per `dispatchKeyEvent`; Prüfstein ist die TodoMVC-Seite, die den Engine-Weg
-schon belegt hat.
+**P5 - Formulare über CDP** (gebaut am 2026-11-27, `suntoad-6ao.6`): Formulare
+sind eigene Zeilen, nicht Prosa - `Eingabe: Wikipedia durchsuchen`,
+`[x] Kästchen: Angemeldet bleiben`, `Auswahlliste: Sprache: de`,
+`Passwort: Passwort: ******` (ein Passwort zeigt nie seinen Wert). Eingetippt
+wird über `Input.insertText` nach Fokus und `select()`, also als Eingabe und
+nicht als Zuweisung an `.value`; wo ein Browser das nicht kann, gibt es einen
+Rückfall über den Property-Setter samt `input`/`change`-Ereignissen.
+Abgeschickt wird mit `S` über `form.requestSubmit()` - derselbe Schlüssel wie im
+Engine-Weg, damit die Tasten zwischen den beiden Wegen nicht auseinanderlaufen.
+Knöpfe und Skript-Links ohne Adresse gehen über den Ref (P4).
+
+Prüfstein und Beleg (27.11., echter Lauf in tmux): de.wikipedia.org/wiki/Feuilleton,
+Suchfeld als Zeile 356 `[Wikipedia durchsuchen] | Enter:ändern S:absenden`,
+`xyz` eingetippt, danach steht der Wert im Feld, `S` schickt ab und die
+Ergebnisseite "XYZ – Wikipedia" (127 Zeilen) lädt mit Verlauf.
+
+Was noch fehlt: Felder werden in Dokumentreihenfolge hinter den Text gehängt,
+nicht an ihre Stelle im Absatz; Select-Listen werden als Text gezeigt, das
+Auswählen einer anderen Option ist noch nicht gebaut; `dispatchKeyEvent` für
+Seiten, die auf Tastendrücke statt auf `requestSubmit` hören.
 
 **P6 - Schalter und Regel** (`suntoad-6ao.8`): `-renderer=engine|cdp|auto`;
 `auto` heißt: Engine zuerst, CDP nur, wenn die Seite unter einer Schwelle Text
