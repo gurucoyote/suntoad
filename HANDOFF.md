@@ -1246,3 +1246,43 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 12:55: Doppelpunktbefehle im CDP-Bildschirm, Aufraeumen gehaertet
+
+Commit 350b78e.
+
+- Der CDP-Lesebildschirm hat jetzt eine Doppelpunktzeile: `:e URL` lesen,
+  `:r` neu laden, `:ls` Verlauf mit Nummern, `:b N` dorthin, `:w DATEI` den
+  Text auf dem Schirm speichern, `:help`, `:q`. Die Befehlsliste steht als
+  eigene Seite im Programm (`cmd/st/cdpcmds.go`), damit sie nicht im
+  Tastenhueter verstreut ist.
+- `:w` schreibt, was auf dem Schirm steht - mit Ueberschrifts- und
+  Listenpraefixen. Wer den nackten Text will, nimmt `st -plain URL > datei`.
+- Nach `:ls` oder `:help` wird der Schirm einmal vollstaendig neu gezeichnet:
+  sonst bleiben Reste einer breiteren oder rechtslaeufigen Seite stehen
+  (gesehen an arabischem Text von example.com).
+- Aufraeumen: `Pdeathsig` haengt in Go am Thread, der das Kind startet, und ist
+  damit unzuverlaessig - nach `tmux kill-session` lagen vier obscura-Prozesse.
+  Jetzt schreibt `Launch` eine Notiz `~/.cache/suntoad-cdp/<pid>.pid`, `Stop`
+  loescht sie, und der naechste Start raeumt verwaiste Prozesse weg
+  (`Sweep()`). Gemessen: drei normale Laeufe hinterlassen nichts; nach `kill -9`
+  raeumt der naechste Start.
+- Zombies bleiben moeglich (niemand kann ein totes Kind reapen), halten aber
+  weder Port noch Speicher.
+
+Naechster Schritt: der Rest von `suntoad-6ao.5` - Puffer, Verlauf ueber mehrere
+Seiten, Speichern als PDF/HTML im CDP-Bildschirm. Danach duerfte `auto` auch am
+Bildschirm CDP nehmen.
+
+Was man nicht annehmen darf:
+
+- Die Befehlsliste des CDP-Bildschirms ist kuerzer als die des Engine-Wegs
+  (kein `:savePdf`, kein `:new`, kein `:ls` ueber Puffer, kein `:fc`).
+- `:w` speichert die Anzeige, nicht den Seitentext; `:w` nach `:ls` speichert
+  die Liste.
+- Vier Zombies aus dieser Sitzung koennen in der Prozesstabelle stehen; sie
+  sind harmlos und verschwinden mit dem naechsten Neustart des Systems.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
