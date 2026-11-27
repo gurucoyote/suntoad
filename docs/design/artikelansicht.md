@@ -73,3 +73,27 @@ Fadlillahs go-shiori/go-readability, der Portierung von Mozillas
 Readability.js). Mit ihm kommen drei weitere MIT-Module: go-shiori/dom,
 araddon/dateparse, gogs/chardet. Alle vier verlangen nur den Copyright-Hinweis,
 der mit dem Modul reist; suntoad bleibt BSD-3.
+
+## Formeln: MathML zu LaTeX (2026-11-27, nachgezogen)
+
+Der offene Punkt aus der Defuddle-Notiz ist gebaut: `internal/mathml` ersetzt
+jede `<math>`-Flaeche durch ihre LaTeX-Form, bevor gelesen wird.
+
+- im Markdown-Weg vor der Umwandlung, weil der Schreiber kein MathML kennt
+- im Artikel-Weg vor der Extraktion, weil eine Extraktion MathML als unbekanntes
+  Markup wegwirft - danach ist die Formel fort
+- im gelesenen Text steht sie als `$...$`; die doppelten Schraegstriche, die der
+  Markdown-Schreiber vor jedes Kommando setzt, nimmt `unescapeMath` innerhalb
+  der Formel wieder ab (sonst liest ein Screenreader "backslash backslash")
+
+Beleg (Standardabweichung, Wikipedia, 100 Spalten): in der ganzen Ansicht stehen
+0 LaTeX-Formeln (die Engine setzt MathML selbst als Zeichen), in der
+Artikelansicht 101 Zeilen mit `\sqrt`, `\frac`, `\sigma`. Aus der Notiz ist
+damit die Probe beantwortet, an der unsere alte Strecke scheiterte:
+
+    $\sqrt{\frac{9+1+1+1+0+0+4+16}{8}}$     statt  σ2=9+1+1+1+0+0+4+168=328=4
+
+Herkunft: lait `pkg/webfetch/mathml.go` und `rewriteMath` (Commit 79db922).
+Zwei kleine Verbesserungen beim Port: `mroot` behaelt seinen Wurzelexponenten
+(`\sqrt[3]{8}` statt `\sqrt{8}`), und Zahlen bleiben Zahlen (`\frac{9+1}{8}`
+statt `\frac{\text{9+1}}{8}`).

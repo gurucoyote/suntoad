@@ -18,6 +18,7 @@ import (
 	"net/url"
 
 	"suntoad/fetch"
+	"suntoad/internal/mathml"
 	"suntoad/internal/readable"
 )
 
@@ -29,7 +30,13 @@ func (p *Page) Readable(ctx context.Context, s *fetch.Session, cols int) error {
 	if err != nil {
 		return fmt.Errorf("article view: %w", err)
 	}
-	doc, err := readable.Extract(p.html, base)
+	// The formula goes to LaTeX before the extraction, as in lait: an
+	// extraction drops MathML as unknown markup, and afterwards it is gone.
+	source, err := mathml.RewriteHTML(p.html)
+	if err != nil {
+		source = p.html
+	}
+	doc, err := readable.Extract(source, base)
 	if err != nil {
 		return fmt.Errorf("article view: %w", err)
 	}

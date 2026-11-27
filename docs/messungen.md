@@ -1860,3 +1860,21 @@ Das Netz greift genau dort, wo es soll: auf der heise-Startseite findet die
 Extraktion keinen Artikel, sie meldet "extraction kept too little of the page"
 und die Seite bleibt ganz. Auf Dokumentationsseiten ist der Gewinn klein, weil
 dort fast alles Artikel ist.
+
+## MathML zu LaTeX: Formeln je Ansicht (2026-11-27)
+
+Seite de.wikipedia.org/wiki/Standardabweichung, 100 Spalten, gezaehlt wurden
+Zeilen mit `\sqrt`, `\frac` oder `\sigma`:
+
+    Ansicht          Formeln
+    read (Engine)         0     die Engine setzt MathML selbst als Zeichen
+    artikel             101
+
+Die Artikelansicht gibt die Formel als Text, den man lesen kann:
+
+    $\sqrt{\frac{9+1+1+1+0+0+4+16}{8}}$
+    ${\sigma}_{X}^{2} < {\sigma}_{Y}^{2}$
+    $\mu - \sigma$
+
+Vorher stand dort eine Zahlenkette ohne Bedeutung (siehe
+docs/defuddle-verstehen.md in /root/docs: "σ2=9+1+1+1+0+0+4+168=328=4").

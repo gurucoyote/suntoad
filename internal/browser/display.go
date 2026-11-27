@@ -18,6 +18,7 @@ import (
 
 	"suntoad/fetch"
 	"suntoad/internal/htmlmd"
+	"suntoad/internal/mathml"
 	"suntoad/nav"
 )
 
@@ -103,11 +104,43 @@ var (
 	htmlField = regexp.MustCompile(`(?i)<(input|select|textarea)[\s>]`)
 )
 
+// unescapeMath takes the Markdown escaping off the LaTeX inside $...$.
+//
+// Why: the converter escapes every backslash, because in Markdown a backslash
+// is a character with meaning - correct for a document, wrong for a formula that
+// a reader hears read out. "${\\sigma}^{2}$" is the same formula as
+// "${\sigma}^{2}$", and only the second one reads well.
+func unescapeMath(md string) string {
+	var b strings.Builder
+	inMath := false
+	for i := 0; i < len(md); i++ {
+		c := md[i]
+		if c == '$' {
+			inMath = !inMath
+			b.WriteByte(c)
+			continue
+		}
+		if inMath && c == '\\' && i+1 < len(md) && md[i+1] == '\\' {
+			b.WriteByte('\\')
+			i++
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
 // markdownLines shows the page as Markdown: headings with #, lists with their
 // marker, links as [text](target). Every link keeps its target, so Enter opens
 // what the line names.
 func markdownLines(page, base string, cols int) []Line {
-	md := htmlmd.ConvertGFM(bodyOnly(page))
+	// MathML first: a formula that arrives as a character run cannot be
+	// repaired later, and the converter has no handling for it.
+	source, err := mathml.RewriteHTML(bodyOnly(page))
+	if err != nil {
+		source = bodyOnly(page)
+	}
+	md := unescapeMath(htmlmd.ConvertGFM(source))
 	var out []Line
 	for text := range strings.SplitSeq(md, "\n") {
 		text = strings.TrimRight(text, " \t")

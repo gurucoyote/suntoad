@@ -48,6 +48,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `internal/readable/`: the page cut down to its article (`:display artikel`,
   `st -plain -read`), with the safety net from lait: an extraction that keeps
   less than 40 percent of the page's words is refused (`docs/design/artikelansicht.md`).
+- `internal/mathml/`: MathML to LaTeX before a page is read, so a formula stays a
+  formula in the Markdown and article views (ported from lait, `docs/design/artikelansicht.md`).
 - `internal/htmlmd/`: HTML to Markdown, taken from akmesh 2026-11-25, the writer
   behind `st any2md`.
 - `internal/browser/`: an address into display lines - fetch or read, lay out

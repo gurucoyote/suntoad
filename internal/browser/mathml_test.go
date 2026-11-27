@@ -1,0 +1,70 @@
+package browser
+
+// Formulas survive both text views: the Markdown view and the article view.
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"suntoad/fetch"
+)
+
+func mathPage(t *testing.T) (*Page, *fetch.Session) {
+	t.Helper()
+	sess := fetch.New()
+	p, err := LoadWith(context.Background(), sess, "../../testdata/math.html", 70, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	return p, sess
+}
+
+// TestMarkdownViewKeepsFormulas: the Markdown view carries LaTeX, not a character
+// run, and the navigation is still there (this is the whole page, not the article).
+func TestMarkdownViewKeepsFormulas(t *testing.T) {
+	p, sess := mathPage(t)
+	if err := p.SetDisplay(DisplayMD, sess, context.Background(), 70); err != nil {
+		t.Fatalf("markdown view: %v", err)
+	}
+	md := strings.Join(lineTexts(p.Lines), "\n")
+	if !strings.Contains(md, `\sqrt{`) {
+		t.Fatalf("the root is not LaTeX:\n%s", md)
+	}
+	if !strings.Contains(md, `\frac{9+1+1+1+0+0+4+16}{8}`) {
+		t.Fatalf("the fraction is not LaTeX:\n%s", md)
+	}
+	if !strings.Contains(md, `{\sigma}^{2}`) {
+		t.Fatalf("the square is not LaTeX:\n%s", md)
+	}
+	if strings.Contains(md, "<math") {
+		t.Fatalf("the markup survived:\n%s", md)
+	}
+}
+
+// TestArticleViewKeepsFormulas: the extraction would drop MathML as unknown
+// markup, so the rewrite runs before it - and the formula is still there.
+func TestArticleViewKeepsFormulas(t *testing.T) {
+	p, sess := mathPage(t)
+	if err := p.SetDisplay(DisplayArticle, sess, context.Background(), 70); err != nil {
+		t.Fatalf("article view: %v", err)
+	}
+	text := strings.Join(lineTexts(p.Lines), "\n")
+	if !strings.Contains(text, `\sqrt{`) || !strings.Contains(text, `{\sigma}^{2}`) {
+		t.Fatalf("the article lost the formulas:\n%s", text)
+	}
+	if strings.Contains(text, "Menuepunkt") {
+		t.Fatalf("the navigation came along:\n%s", text)
+	}
+}
+
+// TestUnescapeMathOnlyInsideFormulas: the double backslash the converter puts in
+// every LaTeX command comes off inside $...$, and nothing else changes.
+func TestUnescapeMathOnlyInsideFormulas(t *testing.T) {
+	in := `Preis: 5 \$ oder 6 \$ ... a ${\\sigma}^{2}$ und b \\\\ ausserhalb`
+	got := unescapeMath(in)
+	want := `Preis: 5 \$ oder 6 \$ ... a ${\sigma}^{2}$ und b \\\\ ausserhalb`
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+}
