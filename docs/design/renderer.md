@@ -308,9 +308,20 @@ Neutralitaets-Baseline nach diesem Schritt (gemessen, `st -plain`, Zeilen):
 probe.html 23, form.html 23, Wikipedia Feuilleton 301, DuckDuckGo lite 102,
 todomvc/react 44 - dieselben Werte wie vor dem Schritt.
 
-**P3 - Zeilenbau vollständig** (`suntoad-6ao.7`): Stufen, Listen, Links,
-Tabellen, Felder und Refs aus dem AX-Baum; StaticText-Dopplung fallen lassen;
-Messung: welche Seiten verlieren wie viel Text gegenüber dem Engine-Weg.
+**P3 - Zeilenbau** (`suntoad-6ao.7`, Stand 2026-11-27): Stufen, Listen und
+Links sind gebaut - jede Zeile trägt ihre Links mit Spanne
+(`LinkSpan{Start,End,Href}`), damit "Enter auf diesem Link" möglich ist, ohne das
+Ziel aus dem Text zu raten. Der Umbruch verschiebt die Spannen mit, und eine
+Spanne wird gekürzt, wenn ein Link über die Zeilengrenze fällt. Gemessen an
+de.wikipedia.org/wiki/Feuilleton: 42 Linkzeilen, die Spanne deckt genau den
+Linktext ("Jetzt spenden", Spalte 0-13, Ziel donate.wikimedia.org), und im
+Lesebildschirm wandert die Statuszeile beim Weiterschalten von einem Link zum
+nächsten (`hier klicken` → `dort klicken`, gemessen an einer lokalen Seite mit
+zwei Links in einem Absatz).
+
+Noch offen in diesem Ticket: Felder (Formularelemente) je Zeile, Tabellenzellen
+als Struktur, `Ref` als Schlüssel auf einen Knoten, und die Messung "welche
+Seiten verlieren wie viel Text gegenüber dem Engine-Weg".
 
 **P4 - Settle und Ref-Gültigkeit** (`suntoad-6ao.9`): auf DOM-Ruhe warten,
 Refs bei Mutation ungültig, Statuszeile sagt es, wenn eine Taste nach einem

@@ -44,8 +44,29 @@ func TestLivePage(t *testing.T) {
 			lists++
 		}
 	}
-	t.Logf("%s: %s (%d Zeilen, %d Ueberschriften, %d Linkzeilen, %d Listenzeilen) in %.1f s",
-		target, page.Title(), len(lines), headings, links, lists, time.Since(start).Seconds())
+	withLinks := 0
+	for _, l := range lines {
+		if len(l.Links) > 0 {
+			withLinks++
+		}
+	}
+	for i, l := range lines {
+		if len(l.Links) == 0 {
+			continue
+		}
+		sp := l.Links[0]
+		runes := []rune(l.Text)
+		shown := l.Text
+		if sp.End <= len(runes) {
+			shown = string(runes[sp.Start:sp.End])
+		}
+		t.Logf("  Link Zeile %d: %q -> %s (Spalte %d-%d)", i+1, shown, sp.Href, sp.Start, sp.End)
+		if withLinks > 0 && i > 40 {
+			break
+		}
+	}
+	t.Logf("%s: %s (%d Zeilen, %d Zeilen mit Link, %d Ueberschriften, %d Linkzeilen, %d Listenzeilen) in %.1f s",
+		target, page.Title(), len(lines), withLinks, headings, links, lists, time.Since(start).Seconds())
 	for _, l := range lines {
 		if l.Level > 0 {
 			t.Logf("  H%d %s", l.Level, l.Text)

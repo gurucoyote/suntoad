@@ -17,6 +17,8 @@ type fakeSource struct {
 	url     string
 	browser string
 	layout  int
+	went    []string
+	pages   map[string]*fakeSource
 }
 
 func (f *fakeSource) Lines() []cdp.Line { return f.lines }
@@ -25,6 +27,17 @@ func (f *fakeSource) URL() string       { return f.url }
 func (f *fakeSource) Browser() string   { return f.browser }
 func (f *fakeSource) Relayout(_ context.Context, cols int) error {
 	f.layout = cols
+	return nil
+}
+
+// Navigate records where the reader went and returns to that page's lines.
+func (f *fakeSource) Navigate(_ context.Context, url string) error {
+	f.went = append(f.went, url)
+	if page, ok := f.pages[url]; ok {
+		f.url = url
+		f.lines = page.lines
+		f.title = page.title
+	}
 	return nil
 }
 
@@ -113,5 +126,113 @@ func TestCDPReaderSearch(t *testing.T) {
 	r.search("nichtda")
 	if r.msg == "" {
 		t.Fatal("a missed search said nothing")
+	}
+}
+
+// TestCDPReaderFollowsAndGoesBack: Enter follows the link under the cursor, u
+// returns to where it came from.
+func TestCDPReaderFollowsAndGoesBack(t *testing.T) {
+	start := &fakeSource{
+		lines: []cdp.Line{{
+			Text:  "Erst hier, dann dort.",
+			Links: []cdp.LinkSpan{{Start: 0, End: 4, Href: "https://a.test/"}},
+		}},
+		title: "Start", url: "https://start.test/", browser: "Fake/1.0",
+	}
+	ziel := &fakeSource{
+		lines: []cdp.Line{{Text: "Zielseite mit Text"}},
+		title: "Ziel", url: "https://a.test/", browser: "Fake/1.0",
+	}
+	home := &fakeSource{lines: []cdp.Line{{Text: "Startseite"}}, title: "Start", url: "https://start.test/"}
+	start.pages = map[string]*fakeSource{"https://a.test/": ziel, "https://start.test/": home}
+	ziel.pages = map[string]*fakeSource{"https://start.test/": home}
+
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, start, 80)
+	r.fill()
+	if sp := r.linkHere(); sp == nil || sp.Href != "https://a.test/" {
+		t.Fatalf("the link under the cursor is %+v", sp)
+	}
+	r.follow()
+	if len(start.went) != 1 || start.went[0] != "https://a.test/" {
+		t.Fatalf("the reader went %v", start.went)
+	}
+	if r.view.Lines[0] == nil || string(r.view.Lines[0]) != "Zielseite mit Text" {
+		t.Fatalf("the new page is %q", string(r.view.Lines[0]))
+	}
+	r.goBack()
+	want := []string{"https://a.test/", "https://start.test/"}
+	if len(start.went) != 2 || start.went[0] != want[0] || start.went[1] != want[1] {
+		t.Fatalf("the reader went %v, want %v", start.went, want)
+	}
+	if r.msg != "Start" {
+		t.Fatalf("the message is %q", r.msg)
+	}
+}
+
+// TestCDPReaderFollowWithoutLink says so instead of navigating nowhere.
+func TestCDPReaderFollowWithoutLink(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "nur Text"}}, url: "https://x.test/"}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	r.follow()
+	if r.msg != "hier ist kein Link" {
+		t.Fatalf("the message is %q", r.msg)
+	}
+	if len(src.went) != 0 {
+		t.Fatalf("it navigated to %v", src.went)
+	}
+}
+
+// TestCDPReaderLinkColumns: the prefix a row gets ("* ", "Überschrift 2: ") is
+// not part of the page's text, so the cursor column is corrected before the link
+// is looked up; and moving right walks through several links in order.
+func TestCDPReaderLinkColumns(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{
+		{Text: "hier klicken", List: true, Links: []cdp.LinkSpan{{Start: 0, End: 4, Href: "https://eins.test/"}}},
+		{Text: "erst hier, dann dort", Links: []cdp.LinkSpan{
+			{Start: 5, End: 9, Href: "https://eins.test/"},
+			{Start: 16, End: 20, Href: "https://zwei.test/"},
+		}},
+	}, url: "https://x.test/"}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	if got := r.prefix[0]; got != 2 {
+		t.Fatalf("the list row got a prefix of %d runes", got)
+	}
+	// Row 0 is a list item: column 2 on screen is column 0 of the text.
+	r.view.CursorRow, r.view.CursorCol = 0, 2
+	if sp := r.linkHere(); sp == nil || sp.Href != "https://eins.test/" {
+		t.Fatalf("on the list row the link is %+v", sp)
+	}
+	// Row 1: at column 0 the next link to the right is the first one.
+	r.view.CursorRow, r.view.CursorCol = 1, 0
+	if sp := r.linkHere(); sp == nil || sp.Start != 5 {
+		t.Fatalf("at column 0 the link is %+v", sp)
+	}
+	// Further right it is the second one.
+	r.view.CursorCol = 17
+	if sp := r.linkHere(); sp == nil || sp.Href != "https://zwei.test/" {
+		t.Fatalf("at column 17 the link is %+v", sp)
 	}
 }

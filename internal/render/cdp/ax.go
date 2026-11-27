@@ -12,9 +12,29 @@ import (
 type Line struct {
 	Text  string
 	Level int    // heading level 1..6, 0 for none
-	Link  string // href of the link this line belongs to
-	List  bool   // inside a list item
-	Ref   int    // backend node id, for a later key on this line
+	Link  string // href of the first link on this line
+	Links []LinkSpan
+	List  bool // inside a list item
+	Ref   int  // backend node id, for a later key on this line
+}
+
+// LinkSpan is one link inside a line: the rune range it covers and where it
+// leads. The range is what makes "Enter on this link" possible - the target can
+// not be guessed from the text, it is remembered here.
+type LinkSpan struct {
+	Start int // rune offset in Line.Text, inclusive
+	End   int // rune offset, exclusive
+	Href  string
+}
+
+// LinkAt returns the link covering a column, or nil.
+func (l Line) LinkAt(col int) *LinkSpan {
+	for i := range l.Links {
+		if col >= l.Links[i].Start && col < l.Links[i].End {
+			return &l.Links[i]
+		}
+	}
+	return nil
 }
 
 // axNode is the part of one accessibility node this package uses.
@@ -210,26 +230,59 @@ func describe(l Line) string {
 	return strings.Join(parts, ", ")
 }
 
-// wrapLines breaks paragraphs into lines of at most cols runes. It is only
-// needed where the browser reports no line boxes: Obscura does not (measured
-// 2026-11-27: 0 InlineTextBox nodes on a Wikipedia page over 15 s, 1001
-// StaticText), Chrome does. The first piece keeps the heading level, all pieces
-// keep the link they belong to.
+// piece is one wrapped line with the rune offset it starts at in its paragraph.
+type piece struct {
+	Text  string
+	Start int
+}
+
+// wrapLines breaks paragraphs into lines of at most cols runes, and moves the
+// link spans along so "Enter on this link" keeps working after the wrap. It is
+// only needed where the browser reports no line boxes: Obscura does not
+// (measured 2026-11-27: 0 InlineTextBox nodes on a Wikipedia page over 15 s,
+// 1001 StaticText), Chrome does. The first piece keeps the heading level, all
+// pieces keep the list they belong to.
 func wrapLines(lines []Line, cols int) []Line {
 	if cols <= 0 {
 		return lines
 	}
 	out := make([]Line, 0, len(lines))
 	for _, l := range lines {
-		parts := wrapText(l.Text, cols)
-		if len(parts) == 0 {
+		for i, p := range splitText(l.Text, cols) {
+			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link}
+			if i == 0 {
+				nl.Level = l.Level
+			}
+			nl.Links = shiftSpans(l.Links, p.Start, len([]rune(p.Text)))
+			if nl.Link == "" && len(nl.Links) > 0 {
+				nl.Link = nl.Links[0].Href
+			}
+			out = append(out, nl)
+		}
+	}
+	return out
+}
+
+// shiftSpans cuts the spans down to one piece and moves them to its start.
+func shiftSpans(spans []LinkSpan, start, width int) []LinkSpan {
+	if len(spans) == 0 {
+		return nil
+	}
+	end := start + width
+	var out []LinkSpan
+	for _, sp := range spans {
+		a, b := sp.Start, sp.End
+		if b <= start || a >= end {
 			continue
 		}
-		first := l
-		first.Text = parts[0]
-		out = append(out, first)
-		for _, p := range parts[1:] {
-			out = append(out, Line{Text: p, Link: l.Link, List: l.List, Ref: l.Ref})
+		if a < start {
+			a = start
+		}
+		if b > end {
+			b = end
+		}
+		if b > a {
+			out = append(out, LinkSpan{Start: a - start, End: b - start, Href: sp.Href})
 		}
 	}
 	return out
@@ -237,50 +290,104 @@ func wrapLines(lines []Line, cols int) []Line {
 
 // wrapText breaks one paragraph at spaces, greedily, counting runes.
 func wrapText(text string, cols int) []string {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
-	}
-	var out []string
-	cur := []rune{}
-	for _, word := range strings.Fields(text) {
-		w := []rune(word)
-		if len(cur) > 0 && len(cur)+1+len(w) > cols {
-			out = append(out, string(cur))
-			cur = cur[:0]
-		}
-		for len(w) > cols {
-			if len(cur) > 0 {
-				out = append(out, string(cur))
-				cur = cur[:0]
-			}
-			out = append(out, string(w[:cols]))
-			w = w[cols:]
-		}
-		if len(cur) > 0 {
-			cur = append(cur, ' ')
-		}
-		cur = append(cur, w...)
-	}
-	if len(cur) > 0 {
-		out = append(out, string(cur))
+	pieces := splitText(text, cols)
+	out := make([]string, 0, len(pieces))
+	for _, p := range pieces {
+		out = append(out, p.Text)
 	}
 	return out
 }
 
+// splitText is wrapText with the offsets kept: where each piece begins in the
+// paragraph.
+func splitText(text string, cols int) []piece {
+	runes := []rune(text)
+	// Trim by runes, and remember how much was cut in front.
+	lead := 0
+	for lead < len(runes) && (runes[lead] == ' ' || runes[lead] == '\t' || runes[lead] == '\n') {
+		lead++
+	}
+	tail := len(runes)
+	for tail > lead && (runes[tail-1] == ' ' || runes[tail-1] == '\t' || runes[tail-1] == '\n') {
+		tail--
+	}
+	if lead >= tail {
+		return nil
+	}
+	runes = runes[lead:tail]
+	base := lead
+	if cols < 1 {
+		cols = 1
+	}
+	var out []piece
+	i := 0
+	for i < len(runes) {
+		// A word longer than the line is cut at the edge.
+		if i+cols <= len(runes) && !hasSpaceBefore(runes, i, i+cols) && i+cols < len(runes) && !isSpace(runes[i+cols]) {
+			// no break opportunity inside: fall through to the space search
+		}
+		end := i + cols
+		if end >= len(runes) {
+			out = append(out, piece{Text: string(runes[i:]), Start: base + i})
+			break
+		}
+		// Look back for the last space in the window.
+		cut := -1
+		for k := end; k > i; k-- {
+			if isSpace(runes[k]) || isSpace(runes[k-1]) {
+				cut = k
+				break
+			}
+		}
+		if cut <= i {
+			// Nothing but one long word: cut at the edge.
+			out = append(out, piece{Text: string(runes[i:end]), Start: base + i})
+			i = end
+			continue
+		}
+		out = append(out, piece{Text: strings.TrimRight(string(runes[i:cut]), " \t\n"), Start: base + i})
+		i = cut
+		for i < len(runes) && isSpace(runes[i]) {
+			i++
+		}
+	}
+	return out
+}
+
+// isSpace says whether a rune may be broken at.
+func isSpace(r rune) bool { return r == ' ' || r == '\t' || r == '\n' }
+
+// hasSpaceBefore reports whether a space sits in [from,to).
+func hasSpaceBefore(runes []rune, from, to int) bool {
+	for i := from; i < to && i < len(runes); i++ {
+		if isSpace(runes[i]) {
+			return true
+		}
+	}
+	return false
+}
+
 // domScript walks the document and returns one entry per text block: headings
-// with their level, list items, paragraphs, links, table cells.
+// with their level, list items, paragraphs, links, table cells. Each block also
+// names the links inside it, in document order.
 //
 // Why not the accessibility tree, which would be the semantic source? Measured
-// on 2026-11-27: Obscura reports an <h1> as role "generic" and has no line
-// boxes at all, so heading levels and lines would be missing; Chrome reports
-// both. The DOM has the structure in every browser, so it is the source P0
-// uses, and the accessibility tree stays as the fallback for a page whose DOM
-// gives nothing.
+// on 2026-11-27: Obscura reports an <h1> as role "generic" and has no line boxes
+// at all, so heading levels and lines would be missing; Chrome reports both. The
+// DOM has the structure in every browser, so it is the source, and the
+// accessibility tree stays as the fallback for a page whose DOM gives nothing.
 const domScript = `(() => {
   const out = [];
   const blocks = new Set(['H1','H2','H3','H4','H5','H6','P','LI','A','BLOCKQUOTE','PRE','TD','TH','DT','DD','BUTTON','LABEL','FIGCAPTION','SUMMARY','CAPTION']);
   const skip = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','SVG']);
+  function links(el) {
+    const found = [];
+    for (const a of el.querySelectorAll('a[href]')) {
+      const t = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t) found.push({text: t, href: a.href});
+    }
+    return found;
+  }
   function walk(el, inList, href) {
     const tag = el.tagName;
     if (!tag || skip.has(tag)) return;
@@ -288,7 +395,7 @@ const domScript = `(() => {
     const link = (tag === 'A' && el.getAttribute('href')) ? el.href : href;
     if (blocks.has(tag)) {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (t) out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag});
+      if (t) out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el)});
       return;
     }
     for (const c of el.children) walk(c, list, link);
@@ -299,11 +406,18 @@ const domScript = `(() => {
 
 // domLine is one entry of domScript's answer.
 type domLine struct {
-	Text  string `json:"text"`
-	Level int    `json:"level"`
-	Href  string `json:"href"`
-	List  bool   `json:"list"`
-	Tag   string `json:"tag"`
+	Text  string    `json:"text"`
+	Level int       `json:"level"`
+	Href  string    `json:"href"`
+	List  bool      `json:"list"`
+	Tag   string    `json:"tag"`
+	Links []domLink `json:"links"`
+}
+
+// domLink is one link inside a block, as the browser describes it.
+type domLink struct {
+	Text string `json:"text"`
+	Href string `json:"href"`
 }
 
 // linesFromDOM turns domScript's answer into lines.
@@ -318,7 +432,61 @@ func linesFromDOM(raw json.RawMessage) []Line {
 		if text == "" {
 			continue
 		}
-		out = append(out, Line{Text: text, Level: e.Level, Link: e.Href, List: e.List})
+		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List}
+		line.Links = linkSpans(text, e.Links)
+		if line.Link == "" && len(line.Links) > 0 {
+			line.Link = line.Links[0].Href
+		}
+		out = append(out, line)
 	}
 	return out
+}
+
+// linkSpans places each link in the block text. The browser reports the text a
+// link shows, not its offset: offsets in JavaScript count UTF-16 units and would
+// not match runes here. Searching in document order also settles the case of one
+// link text appearing twice.
+func linkSpans(text string, links []domLink) []LinkSpan {
+	if len(links) == 0 {
+		return nil
+	}
+	runes := []rune(text)
+	from := 0
+	var out []LinkSpan
+	for _, l := range links {
+		needle := []rune(strings.TrimSpace(l.Text))
+		if len(needle) == 0 || l.Href == "" {
+			continue
+		}
+		at := indexRunes(runes, needle, from)
+		if at < 0 {
+			at = indexRunes(runes, needle, 0)
+		}
+		if at < 0 {
+			continue
+		}
+		out = append(out, LinkSpan{Start: at, End: at + len(needle), Href: l.Href})
+		from = at + len(needle)
+	}
+	return out
+}
+
+// indexRunes finds needle in hay from position from on.
+func indexRunes(hay, needle []rune, from int) int {
+	if from < 0 || from > len(hay) {
+		return -1
+	}
+	for i := from; i+len(needle) <= len(hay); i++ {
+		match := true
+		for j := range needle {
+			if hay[i+j] != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
 }

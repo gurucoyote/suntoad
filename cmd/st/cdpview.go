@@ -24,12 +24,21 @@ type cdpReader struct {
 	events chan tcell.Event
 	ps     prompt.State
 	hist   []string
+	back   []string
 	msg    string
 	source pageSource
 	cols   int
 	title  string
 	url    string
 	host   string
+	// lines is the page as the browser gave it, one entry per viewer row: the
+	// viewer does not wrap, so a row is a line and the cursor column picks the
+	// link.
+	lines []cdp.Line
+	// prefix is how many runes each row got in front of the page's text (the
+	// heading level, the list mark): the link columns count from the page's
+	// text, not from the screen row.
+	prefix []int
 	// pending is a first key of a sequence: g waits for the second one.
 	pending rune
 }
@@ -69,9 +78,13 @@ func newCDPReader(ctx context.Context, scr tcell.Screen, source pageSource, cols
 // fill takes the page's lines into the viewer.
 func (r *cdpReader) fill() {
 	lines := r.source.Lines()
+	r.lines = lines
 	out := make([][]rune, 0, len(lines))
+	r.prefix = r.prefix[:0]
 	for _, l := range lines {
-		out = append(out, []rune(addPrefix(l)))
+		shown := addPrefix(l)
+		out = append(out, []rune(shown))
+		r.prefix = append(r.prefix, len([]rune(shown))-len([]rune(l.Text)))
 	}
 	r.view.Lines = out
 	r.view.CursorRow = 0
@@ -168,6 +181,8 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 		r.view.MoveUp()
 	case tcell.KeyPgDn:
 		r.view.MoveDown()
+	case tcell.KeyEnter:
+		r.follow()
 	case tcell.KeyHome:
 		r.view.MoveTop()
 	case tcell.KeyEnd:
@@ -194,6 +209,8 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 			r.view.MoveLineEnd()
 		case 'G':
 			r.view.MoveBottom()
+		case 'u':
+			r.goBack()
 		case 'g':
 			if r.pending == 'g' {
 				r.view.MoveTop()
@@ -210,6 +227,76 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 		}
 	}
 	return false
+}
+
+// linkHere is the link under the cursor. If the cursor stands anywhere else on a
+// line that has links, the first link of that line counts: on a screenreader the
+// line is the unit one is reading.
+func (r *cdpReader) linkHere() *cdp.LinkSpan {
+	if r.view.CursorRow < 0 || r.view.CursorRow >= len(r.lines) {
+		return nil
+	}
+	line := r.lines[r.view.CursorRow]
+	col := r.view.CursorCol
+	if r.view.CursorRow < len(r.prefix) {
+		col -= r.prefix[r.view.CursorRow]
+	}
+	if sp := line.LinkAt(col); sp != nil {
+		return sp
+	}
+	// Not on a link: the nearest one to the right, else the last. A line is the
+	// unit one reads on a screenreader, so a line with links should answer, and
+	// moving right should walk through them in order.
+	for i := range line.Links {
+		if line.Links[i].End > col {
+			return &line.Links[i]
+		}
+	}
+	if len(line.Links) > 0 {
+		return &line.Links[len(line.Links)-1]
+	}
+	return nil
+}
+
+// follow goes to the link under the cursor.
+func (r *cdpReader) follow() {
+	sp := r.linkHere()
+	if sp == nil {
+		r.msg = "hier ist kein Link"
+		return
+	}
+	r.back = append(r.back, r.source.URL())
+	if err := r.source.Navigate(r.ctx, sp.Href); err != nil {
+		r.msg = err.Error()
+		return
+	}
+	r.afterLoad(sp.Href)
+}
+
+// goBack returns to the address before the last followed link.
+func (r *cdpReader) goBack() {
+	if len(r.back) == 0 {
+		r.msg = "kein Verlauf"
+		return
+	}
+	target := r.back[len(r.back)-1]
+	if err := r.source.Navigate(r.ctx, target); err != nil {
+		r.msg = err.Error()
+		return
+	}
+	r.back = r.back[:len(r.back)-1]
+	r.afterLoad(target)
+}
+
+// afterLoad puts the reader at the top of what was just read.
+func (r *cdpReader) afterLoad(what string) {
+	r.fill()
+	r.view.MoveTop()
+	r.url = r.source.URL()
+	r.msg = r.source.Title()
+	if r.msg == "" {
+		r.msg = what
+	}
 }
 
 // search runs one literal search and says how it went.
@@ -232,8 +319,13 @@ func (r *cdpReader) draw() {
 	// The position comes first: with a long address the end of the line is the
 	// first thing a narrow terminal cuts off.
 	status := fmt.Sprintf("%s%s | CDP %s | q:Ende /:Suche", strings.TrimPrefix(progress, " | "), "", shorten(r.url, 30))
+	if sp := r.linkHere(); sp != nil {
+		status = fmt.Sprintf("[%s] %s | %s | Enter:folgen", shorten(linkText(r.lines[r.view.CursorRow], sp), 24), shorten(sp.Href, 40), strings.TrimPrefix(progress, " | "))
+	}
 	if r.msg != "" {
-		status = r.msg
+		// The message and the position together: after following a link the
+		// title matters, and so does where one stands in the new page.
+		status = r.msg + strings.TrimPrefix(progress, "")
 	}
 	r.view.Status = status
 	if err := r.view.RenderScreen(r.scr); err != nil {
@@ -244,4 +336,13 @@ func (r *cdpReader) draw() {
 		r.ps.Render(r.scr, h-1, w)
 	}
 	r.scr.Show()
+}
+
+// linkText is what the link says on the line, so the status line can name it.
+func linkText(l cdp.Line, sp *cdp.LinkSpan) string {
+	runes := []rune(l.Text)
+	if sp.Start < 0 || sp.End > len(runes) || sp.Start >= sp.End {
+		return l.Text
+	}
+	return string(runes[sp.Start:sp.End])
 }

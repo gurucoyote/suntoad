@@ -87,9 +87,21 @@ func (p *Page) load(ctx context.Context, target string) error {
 		}
 	}
 
-	// The navigation is started and its load awaited: a redirect chain is not
-	// settled when Page.navigate returns (measured on the engine side, and it is
-	// the same protocol here).
+	return p.navigateAndWait(ctx, target)
+}
+
+// Navigate goes to another address in the same tab and reads it. Following a
+// link and going back both need it.
+func (p *Page) Navigate(ctx context.Context, target string) error {
+	p.lines = nil
+	p.url = ""
+	return p.navigateAndWait(ctx, target)
+}
+
+// navigateAndWait starts the navigation and waits for its load: a redirect chain
+// is not settled when Page.navigate returns (measured on the engine side, and it
+// is the same protocol here).
+func (p *Page) navigateAndWait(ctx context.Context, target string) error {
 	if _, err := p.conn.Call(ctx, p.session, "Page.navigate", map[string]any{"url": target}); err != nil {
 		return fmt.Errorf("could not load %s: %w", target, err)
 	}

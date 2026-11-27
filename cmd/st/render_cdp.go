@@ -26,15 +26,17 @@ type pageSource interface {
 	Title() string
 	URL() string
 	Relayout(ctx context.Context, cols int) error
+	Navigate(ctx context.Context, url string) error
 	Browser() string
 }
 
 // Lines, Title, URL, Relayout and Browser make the session a pageSource.
-func (s *cdpSession) Lines() []cdp.Line                         { return s.page.Lines() }
-func (s *cdpSession) Title() string                             { return s.page.Title() }
-func (s *cdpSession) URL() string                               { return s.page.URL() }
-func (s *cdpSession) Relayout(ctx context.Context, c int) error { return s.page.Relayout(ctx, c) }
-func (s *cdpSession) Browser() string                           { return s.svc.Browser }
+func (s *cdpSession) Lines() []cdp.Line                            { return s.page.Lines() }
+func (s *cdpSession) Title() string                                { return s.page.Title() }
+func (s *cdpSession) URL() string                                  { return s.page.URL() }
+func (s *cdpSession) Relayout(ctx context.Context, c int) error    { return s.page.Relayout(ctx, c) }
+func (s *cdpSession) Browser() string                              { return s.svc.Browser }
+func (s *cdpSession) Navigate(ctx context.Context, u string) error { return s.page.Navigate(ctx, u) }
 
 // Close ends the page, then the browser we started. A browser the caller named
 // stays: it is not ours to stop.
