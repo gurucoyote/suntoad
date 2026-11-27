@@ -15,17 +15,16 @@ func TestLivePage(t *testing.T) {
 		t.Skip("SUNTOAD_LIVE_URL not set")
 	}
 	ep := os.Getenv("SUNTOAD_CDP_URL")
-	stop := func() {}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	if ep == "" {
-		var err error
-		ep, stop, err = Launch(ctx)
+		svc, err := Launch(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
+		ep = svc.Endpoint
+		defer svc.Stop()
 	}
-	defer stop()
 	start := time.Now()
 	page, err := Open(ctx, ep, target, 80)
 	if err != nil {

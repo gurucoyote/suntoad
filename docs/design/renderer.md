@@ -278,8 +278,21 @@ Gemessene Belege (80 Spalten, obscura 0.1.0-dev):
 Der Bildschirmweg (`-renderer=cdp` ohne `-plain`) kommt mit der Schnittstelle
 (P2): dort wird aus den Zeilen ein `View`.
 
-**P1 - Obscura als Dienst** (eigenes Ticket): Start/Stop, freier Port,
-`-cdp-url`, Statuszeile nennt den Weg, Aufräumen auch bei Abbruch.
+**P1 - Obscura als Dienst** (gebaut am 2026-11-27, `suntoad-6ao.1`):
+`cdp.Service` kapselt den Prozess - eigener freier Port, eigene Prozessgruppe,
+`Pdeathsig = SIGKILL` (stirbt st, stirbt obscura mit; mit `kill -9` gemessen),
+Stop schickt SIGTERM an die Gruppe und nach zwei Sekunden SIGKILL, mehrfach
+aufrufbar. Ein vom Aufrufer benannter Endpunkt (`-cdp-url`, `SUNTOAD_CDP_URL`)
+wird nur geprüft, nicht beendet, und nach drei Sekunden Schweigen mit klarer
+Meldung abgelehnt. `SIGTERM` beendet st so sauber wie Strg-C (Exit 130, ohne
+Fehlermeldung).
+
+Zwei Zugeständnisse, bewusst: obscura läuft mit `--allow-private-network` und
+`--allow-file-access`. Ohne sie verweigert es `http://127.0.0.1` und `file://`,
+was für einen Browser auf dem eigenen Rechner falsch wäre; der Port bleibt auf
+Loopback, und die Schalter weiten nur aus, was diese eine Instanz darf.
+
+
 
 **P2 - Schnittstelle** (`suntoad-6ao.5`): `Page` hinter `Renderer`/`View`,
 `cmd/st` programmiert gegen die Schnittstelle, `Ref` als Feld. Beweis:

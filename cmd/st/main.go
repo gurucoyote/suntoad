@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -116,7 +117,9 @@ func main() {
 	// The root context lives as long as the browser: one deadline for the whole
 	// session made every link fail after a minute ("context deadline exceeded",
 	// measured 2026-11-25). Each operation gets its own limit instead, below.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// SIGTERM as well as Ctrl-C: a killed st must still stop the browser it
+	// started (suntoad-6ao.1).
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	prof, err := profile.Open(*profName)
@@ -141,17 +144,22 @@ func main() {
 		ctx, cancel := context.WithTimeout(ctx, *timeout)
 		defer cancel()
 		if *renderer == "cdp" {
-			page, note, err := readWithCDP(ctx, *cdpURL, target, w)
+			session, err := openCDP(ctx, *cdpURL, target, w)
 			if err != nil {
+				// Ctrl-C or SIGTERM is not a failure to report: it is the user
+				// ending the run (suntoad-6ao.1).
+				if ctx.Err() != nil {
+					os.Exit(130)
+				}
 				fmt.Fprintf(os.Stderr, "st: %v\n", err)
 				os.Exit(1)
 			}
-			defer page.Close()
-			for _, l := range page.Lines() {
+			defer session.Close()
+			for _, l := range session.page.Lines() {
 				fmt.Println(l.Text)
 			}
-			statusLine(note)
-			prof.Visit(page.URL(), page.Title())
+			statusLine(session.note)
+			prof.Visit(session.page.URL(), session.page.Title())
 			return
 		}
 		page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
