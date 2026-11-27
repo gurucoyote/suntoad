@@ -1092,3 +1092,42 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 09:55: P3, Links mit Spanne je Zeile
+
+Commit e6b6c30, Ticket `suntoad-6ao.7` mit Notiz (noch offen: Felder,
+Tabellenzellen, Ref, Textverlust-Messung).
+
+- `cdp.Line.Links []LinkSpan{Start, End, Href}` in Runen, `LinkAt(col)`. Die
+  Spanne ist der Punkt, an dem "Enter auf diesem Link" moeglich wird - das Ziel
+  steht im Speicher, nicht in der Anzeige.
+- Der DOM-Auszug nennt je Block die Linktexte in Dokumentreihenfolge; die
+  Spannen sucht Go. Grund: JavaScript zaehlt UTF-16-Einheiten, Go Runen; die
+  Suche in Reihenfolge setzt auch doppelten Linktext richtig.
+- `wrapLines` verschiebt die Spannen mit dem Umbruch und kuerzt sie an der
+  Zeilengrenze; `shiftSpans` ist die Stelle dafuer.
+- `cdp.Page.Navigate` und `Relayout` arbeiten auf demselben Tab.
+- Lesebildschirm: Statuszeile nennt Linktext und Ziel (`[Jetzt spenden]
+  https://donate... | 23/349 | Enter:folgen`); Enter folgt, `u` geht zurueck;
+  das Zeilenpraefix (Ueberschrift, Punkt) wird von der Spalte abgezogen; bei
+  mehreren Links wandert die Auswahl beim Weiterschalten nach rechts.
+
+Gemessen: Wikipedia Feuilleton 42 Linkzeilen, Spanne deckt genau den Linktext;
+lokale Seite mit zwei Links in einem Absatz: `hier klicken` (eins.test), nach 18x
+`l` `dort klicken` (zwei.test); Enter auf der Hauptseite laedt sie, `u` bringt
+zurueck zum Feuilleton.
+
+Naechster Schritt: P4 (Settle und Ref-Gueltigkeit, `suntoad-6ao.9`) - bevor
+Formulare Sinn haben; oder Felder je Zeile aus `.7` nachziehen.
+
+Was man nicht annehmen darf:
+
+- Tabellenzellen sind heute Zeilen wie jede andere, ohne Spaltenbezug.
+- Formularelemente sind noch nicht erfasst: kein Feld, kein Absenden.
+- `Ref` ist gesetzt, aber nicht benutzt; es gibt noch keinen Schluessel, der auf
+  einen Knoten zeigt.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0. Meine tmux-Sitzungen (p3-p6) sind zu; die alten
+Sitzungen x1, s1, s2, e2 von Martin bleiben unberuehrt.
