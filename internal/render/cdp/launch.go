@@ -44,6 +44,7 @@ func (s *Service) Stop() {
 			_, _ = s.cmd.Process.Wait()
 			close(done)
 		}()
+		dropRecord(pid)
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):
@@ -74,6 +75,9 @@ func FindObscura() string {
 
 // Launch starts obscura serve on a free port and waits until it answers CDP.
 func Launch(ctx context.Context) (*Service, error) {
+	// A browser from a run that crashed is in the way (port, memory): clear the
+	// orphans before starting a new one.
+	_ = Sweep()
 	bin := FindObscura()
 	if bin == "" {
 		return nil, fmt.Errorf("obscura is not installed: set OBSCURA_PATH or put it in PATH")
@@ -97,6 +101,7 @@ func Launch(ctx context.Context) (*Service, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("could not start obscura: %w", err)
 	}
+	_ = writeRecord(cmd.Process.Pid, fmt.Sprintf("http://127.0.0.1:%d", port))
 	svc := &Service{Endpoint: fmt.Sprintf("http://127.0.0.1:%d", port), cmd: cmd}
 	if err := waitCDP(ctx, svc); err != nil {
 		svc.Stop()

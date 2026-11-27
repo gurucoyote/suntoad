@@ -113,3 +113,9 @@ func processAlive(pid int) bool {
 	}
 	return p.Signal(os.Signal(nil)) == nil
 }
+
+// contextWithTimeout keeps the test readable.
+func contextWithTimeout(t *testing.T, d time.Duration) (context.Context, context.CancelFunc) {
+	t.Helper()
+	return context.WithTimeout(context.Background(), d)
+}

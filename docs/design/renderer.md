@@ -287,6 +287,23 @@ wird nur geprüft, nicht beendet, und nach drei Sekunden Schweigen mit klarer
 Meldung abgelehnt. `SIGTERM` beendet st so sauber wie Strg-C (Exit 130, ohne
 Fehlermeldung).
 
+**Nachtrag 2026-11-27: Pdeathsig reicht nicht, es gibt ein Verzeichnis der Kinder.**
+Gemessen nach harten Abbrüchen (`tmux kill-session`, `kill -9`): vier
+obscura-Prozesse blieben liegen. Der Grund ist eine Eigenheit von Go:
+`Pdeathsig` hängt an dem Thread, der das Kind gestartet hat, und die Laufzeit
+verschiebt Goroutinen zwischen Threads - der Kernel sieht dann keinen sterbenden
+Elternteil. Deshalb schreibt `Launch` jetzt eine Notiz
+`~/.cache/suntoad-cdp/<pid>.pid`, `Stop` löscht sie, und jeder Start ruft
+`Sweep()`: Notizen ohne Prozess werden entfernt, Notizen mit einem verwaisten
+Prozess (`ppid == 1`) werden beendet, Notizen mit lebendem Elternteil bleiben
+unangetastet. Gemessen: nach drei normalen Läufen bleiben null Notizen und kein
+laufender obscura-Prozess; nach `kill -9` bleibt eine Notiz liegen und der
+nächste Start räumt sie weg.
+
+Zombies sind damit nicht wegzubekommen: tötet der Kernel das Kind, während der
+Elternteil schon tot ist, kann niemand mehr `wait()` rufen. Ein Zombie hält
+weder Port noch Speicher, nur einen Eintrag in der Prozesstabelle.
+
 Zwei Zugeständnisse, bewusst: obscura läuft mit `--allow-private-network` und
 `--allow-file-access`. Ohne sie verweigert es `http://127.0.0.1` und `file://`,
 was für einen Browser auf dem eigenen Rechner falsch wäre; der Port bleibt auf

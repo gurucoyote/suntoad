@@ -18,13 +18,21 @@ import (
 // renderer interface (suntoad-6ao.5) and are deliberately not here yet - the
 // status line says so, so nobody looks for them.
 type cdpReader struct {
-	ctx    context.Context
-	scr    tcell.Screen
-	view   *viewer.Viewer
-	events chan tcell.Event
-	ps     prompt.State
-	hist   []string
-	back   []string
+	ctx     context.Context
+	scr     tcell.Screen
+	view    *viewer.Viewer
+	events  chan tcell.Event
+	ps      prompt.State
+	hist    []string
+	cmdHist []string
+	quitNow bool
+	// helpOnly says the screen shows our help page, not a page from the web.
+	helpOnly bool
+	// repaint asks for a full screen sync once: a page with wide or right to
+	// left text leaves cells that the diff does not revisit (seen 2026-11-27).
+	repaint bool
+	// trail is the way that led here: what was read before, for :ls and back.
+	trail  []trailEntry
 	msg    string
 	source pageSource
 	cols   int
@@ -78,6 +86,22 @@ func newCDPReader(ctx context.Context, scr tcell.Screen, source pageSource, cols
 	}
 }
 
+// setLines puts plain lines on screen without a page behind them (:ls, :help).
+func (r *cdpReader) setLines(texts []string) {
+	// A listing is shorter than a page: without a scrub the tail of the page
+	// stays on screen behind it (seen on 2026-11-27 with Arabic text).
+	r.scr.Clear()
+	r.repaint = true
+	r.lines = nil
+	r.view.Lines = nil
+	r.prefix = r.prefix[:0]
+	for _, t := range texts {
+		r.view.Lines = append(r.view.Lines, []rune(t))
+		r.prefix = append(r.prefix, 0)
+	}
+	r.view.MoveTop()
+}
+
 // fill takes the page's lines into the viewer.
 func (r *cdpReader) fill() {
 	lines := r.source.Lines()
@@ -92,6 +116,7 @@ func (r *cdpReader) fill() {
 	r.view.Lines = out
 	r.view.CursorRow = 0
 	r.view.CursorCol = 0
+	r.helpOnly = false
 	r.gen = r.source.RefGen()
 	r.title = r.source.Title()
 	r.url = r.source.URL()
@@ -144,7 +169,7 @@ func (r *cdpReader) loop() error {
 					}
 				}
 			case *tcell.EventKey:
-				if quit := r.key(t); quit {
+				if quit := r.key(t); quit || r.quitNow {
 					return nil
 				}
 			}
@@ -161,8 +186,13 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 			return false
 		}
 		if res.Accepted {
+			kind := r.ps.Kind
 			r.ps.Reset()
-			r.search(res.Value)
+			if kind == prompt.PromptCommand {
+				r.command(res.Value)
+			} else {
+				r.search(res.Value)
+			}
 		}
 		return false
 	}
@@ -226,6 +256,8 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 			}
 		case '/':
 			r.ps.Start(prompt.PromptSearchForward, "", r.hist)
+		case ':':
+			r.ps.Start(prompt.PromptCommand, ":", r.cmdHist)
 		case 'n':
 			r.view.RepeatSearch(1)
 		case 'N':
@@ -278,7 +310,7 @@ func (r *cdpReader) follow() {
 		r.msg = "hier ist kein Link"
 		return
 	}
-	r.back = append(r.back, r.source.URL())
+	r.trail = append(r.trail, trailEntry{url: r.source.URL(), title: r.title})
 	r.busy("lade " + sp.Href)
 	if err := r.source.Navigate(r.ctx, sp.Href); err != nil {
 		r.msg = err.Error()
@@ -400,20 +432,30 @@ func (r *cdpReader) actHere() bool {
 	return true
 }
 
-// goBack returns to the address before the last followed link.
+// goBack returns to the address before the last step.
 func (r *cdpReader) goBack() {
-	if len(r.back) == 0 {
+	if len(r.trail) == 0 {
 		r.msg = "kein Verlauf"
 		return
 	}
-	target := r.back[len(r.back)-1]
-	r.busy("zurück nach " + target)
-	if err := r.source.Navigate(r.ctx, target); err != nil {
+	r.goTo(len(r.trail) - 1)
+}
+
+// goTo goes to one place of the trail, oldest first, and drops what lies beyond
+// it - the same way a back key works.
+func (r *cdpReader) goTo(i int) {
+	if i < 0 || i >= len(r.trail) {
+		r.msg = "so weit reicht der Verlauf nicht"
+		return
+	}
+	e := r.trail[i]
+	r.busy("zurück nach " + e.url)
+	if err := r.source.Navigate(r.ctx, e.url); err != nil {
 		r.msg = err.Error()
 		return
 	}
-	r.back = r.back[:len(r.back)-1]
-	r.afterLoad(target)
+	r.trail = r.trail[:i]
+	r.afterLoad(e.url)
 }
 
 // busy says what is going on before a call that takes seconds: a screenreader
@@ -453,7 +495,11 @@ func (r *cdpReader) draw() {
 	}
 	// The position comes first: with a long address the end of the line is the
 	// first thing a narrow terminal cuts off.
-	status := fmt.Sprintf("%s%s | CDP %s | q:Ende /:Suche", strings.TrimPrefix(progress, " | "), "", shorten(r.url, 30))
+	where := "CDP " + shorten(r.url, 28)
+	if r.helpOnly {
+		where = "Hilfe"
+	}
+	status := fmt.Sprintf("%s | %s | q:Ende /:Suche ::Befehl", strings.TrimPrefix(progress, " | "), where)
 	if sp := r.linkHere(); sp != nil {
 		status = fmt.Sprintf("[%s] %s | %s | Enter:folgen", shorten(linkText(r.lines[r.view.CursorRow], sp), 24), shorten(sp.Href, 40), strings.TrimPrefix(progress, " | "))
 	} else if row := r.view.CursorRow; row >= 0 && row < len(r.lines) && r.lines[row].Field != nil {
@@ -480,6 +526,13 @@ func (r *cdpReader) draw() {
 		r.ps.Render(r.scr, h-1, w)
 	}
 	r.scr.Show()
+	if r.repaint {
+		// A listed page can be narrower than the page before it, and a terminal
+		// keeps what tcell's cell diff does not touch. One sync, then the diff
+		// is fine again.
+		r.scr.Sync()
+		r.repaint = false
+	}
 }
 
 // linkText is what the link says on the line, so the status line can name it.
