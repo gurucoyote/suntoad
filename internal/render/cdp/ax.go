@@ -20,6 +20,9 @@ type Line struct {
 	// Field is set when the line is a form control, not text. A field is
 	// something one types into, not something one reads.
 	Field *Field
+	// Row numbers the table row a cell belongs to, 0 outside a table. It keeps
+	// the cells of two rows apart (suntoad-6ao.7).
+	Row int
 	// Tag is the element the line came from ("P", "LI", "H2"...). It decides
 	// whether a blank line follows: paragraphs are separated, list items are a
 	// list, not a row of paragraphs (suntoad-m0n).
@@ -289,7 +292,7 @@ func wrapLines(lines []Line, cols int) []Line {
 		}
 		prevTag = l.Tag
 		for i, p := range splitText(l.Text, cols) {
-			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click, Field: l.Field, Tag: l.Tag}
+			nl := Line{Text: p.Text, List: l.List, Ref: l.Ref, Link: l.Link, Click: l.Click, Field: l.Field, Tag: l.Tag, Row: l.Row}
 			if i == 0 {
 				nl.Level = l.Level
 			}
@@ -499,7 +502,8 @@ const domScript = `(() => {
     return {text: '', level: 0, href: '', list: false, tag: el.tagName, ref: ref, click: false, links: [],
             field: {kind: kind, label: label, name: el.getAttribute('name') || '', value: value, checked: !!el.checked, options: options}};
   }
-  function walk(el, inList, href) {
+  let rowCounter = 0;
+  function walk(el, inList, href, row) {
     const tag = el.tagName;
     if (!tag || skip.has(tag)) return;
     // A form control is where it stands: it goes into the list at this point,
@@ -510,17 +514,20 @@ const domScript = `(() => {
       return;
     }
     const list = inList || tag === 'UL' || tag === 'OL';
+    // A table row numbers itself: the cells of two rows must not be merged into
+    // one line (suntoad-6ao.7).
+    const r = tag === 'TR' ? ++rowCounter : row;
     const link = (tag === 'A' && el.getAttribute('href')) ? el.href : href;
     if (blocks.has(tag)) {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
       if (t) {
         const ref = ++counter;
         el.setAttribute('data-st-ref', String(ref));
-        out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el), ref: ref, click: (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || tag === 'LABEL')});
+        out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el), ref: ref, row: r, click: (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || tag === 'LABEL')});
       }
       return;
     }
-    for (const c of el.children) walk(c, list, link);
+    for (const c of el.children) walk(c, list, link, r);
   }
   if (document.body) walk(document.body, false, '');
   return out;
@@ -533,6 +540,7 @@ type domLine struct {
 	Href  string    `json:"href"`
 	List  bool      `json:"list"`
 	Tag   string    `json:"tag"`
+	Row   int       `json:"row"`
 	Ref   int       `json:"ref"`
 	Click bool      `json:"click"`
 	Links []domLink `json:"links"`
@@ -570,7 +578,7 @@ func linesFromDOM(raw json.RawMessage) []Line {
 		if e.Field != nil {
 			text = ""
 		}
-		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List, Ref: e.Ref, Click: e.Click, Tag: e.Tag}
+		line := Line{Text: text, Level: e.Level, Link: e.Href, List: e.List, Ref: e.Ref, Click: e.Click, Tag: e.Tag, Row: e.Row}
 		if e.Field != nil {
 			line.Field = &Field{
 				Kind:    FieldKind(e.Field.Kind),
@@ -596,6 +604,58 @@ func linesFromDOM(raw json.RawMessage) []Line {
 			line.Link = line.Links[0].Href
 		}
 		out = append(out, line)
+	}
+	return mergeCells(out)
+}
+
+// isCell says whether a block is a table cell.
+func isCell(tag string) bool { return tag == "TD" || tag == "TH" }
+
+// mergeCells puts the cells of one table row on one line, separated by " | ".
+//
+// Why: the DOM walk gives every cell its own entry, so a table read as a column
+// of loose words - "Name", "Wert", "Alpha", "1" - and the reader cannot tell
+// which belongs to which row (suntoad-6ao.7). A row is a line: the columns stay
+// together, and each cell's links move to their place in the joined text.
+func mergeCells(lines []Line) []Line {
+	out := make([]Line, 0, len(lines))
+	for i := 0; i < len(lines); {
+		if !isCell(lines[i].Tag) {
+			out = append(out, lines[i])
+			i++
+			continue
+		}
+		start := i
+		rowNum := lines[i].Row
+		for i < len(lines) && isCell(lines[i].Tag) && lines[i].Row == rowNum {
+			i++
+		}
+		row := lines[start:i]
+		if len(row) == 1 {
+			out = append(out, row[0])
+			continue
+		}
+		merged := row[0]
+		merged.Tag = "TR"
+		merged.Links = append([]LinkSpan(nil), row[0].Links...)
+		merged.Click = false
+		for _, cell := range row[1:] {
+			// " | " between the cells, three runes.
+			offset := len([]rune(merged.Text)) + 3
+			merged.Text += " | " + cell.Text
+			for _, s := range cell.Links {
+				merged.Links = append(merged.Links, LinkSpan{
+					Start: s.Start + offset,
+					End:   s.End + offset,
+					Href:  s.Href,
+				})
+			}
+			merged.Click = merged.Click || cell.Click
+		}
+		if merged.Link == "" && len(merged.Links) > 0 {
+			merged.Link = merged.Links[0].Href
+		}
+		out = append(out, merged)
 	}
 	return out
 }
