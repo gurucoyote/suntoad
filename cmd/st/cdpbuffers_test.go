@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gdamore/tcell/v2"
+
 	"suntoad/internal/render/cdp"
 )
 
@@ -84,5 +86,39 @@ func TestTheLastBufferIsNotClosed(t *testing.T) {
 	}
 	if !strings.Contains(r.msg, "letzte Puffer bleibt") {
 		t.Fatalf("the message is %q", r.msg)
+	}
+}
+
+// TestHistoryListsEveryPageAndOpensOne: v shows what the session has read, and
+// Enter opens the line under the cursor in the current buffer.
+func TestHistoryListsEveryPageAndOpensOne(t *testing.T) {
+	start := &fakeSource{lines: []cdp.Line{{Text: "Start"}}, title: "Start", url: "https://start.test/"}
+	ziel := &fakeSource{lines: []cdp.Line{{Text: "Ziel"}}, title: "Ziel", url: "https://ziel.test/"}
+	home := &fakeSource{lines: []cdp.Line{{Text: "Startseite"}}, title: "Start", url: "https://start.test/"}
+	start.pages = map[string]*fakeSource{"https://ziel.test/": ziel, "https://start.test/": home}
+	ziel.pages = map[string]*fakeSource{"https://start.test/": home}
+
+	r := newTestReader(t, start)
+	r.all = []trailEntry{{url: "https://start.test/", title: "Start"}}
+	r.openURL("https://ziel.test/")
+	if len(r.all) != 2 || r.all[1].url != "https://ziel.test/" {
+		t.Fatalf("the history is %+v", r.all)
+	}
+
+	r.key(tcell.NewEventKey(tcell.KeyRune, 'v', tcell.ModNone))
+	if r.pick == nil || len(r.pick) != 2 {
+		t.Fatalf("v gave %v", r.pick)
+	}
+	if len(r.view.Lines) != 2 || !strings.Contains(string(r.view.Lines[0]), "Start") {
+		t.Fatalf("the listing is %v", r.view.Lines)
+	}
+
+	r.view.CursorRow = 0
+	r.key(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
+	if r.url != "https://start.test/" {
+		t.Fatalf("Enter opened %q", r.url)
+	}
+	if r.pick != nil {
+		t.Fatal("the picking list stayed open")
 	}
 }

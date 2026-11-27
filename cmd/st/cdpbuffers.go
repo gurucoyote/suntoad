@@ -156,3 +156,46 @@ func (r *cdpReader) buffersIn(name, arg string) bool {
 	}
 	return true
 }
+
+// listAll shows every page this screen has read, oldest first: the history of
+// the session, across buffers. Enter opens the line under the cursor.
+func (r *cdpReader) listAll() {
+	if len(r.all) == 0 {
+		r.msg = "der Verlauf ist leer"
+		return
+	}
+	r.pick = append([]trailEntry(nil), r.all...)
+	texts := make([]string, 0, len(r.all))
+	for i, e := range r.all {
+		name := e.title
+		if name == "" {
+			name = e.url
+		}
+		texts = append(texts, fmt.Sprintf("%d. %s - %s", i+1, name, e.url))
+	}
+	r.setLines(texts)
+	r.msg = fmt.Sprintf("%d Seiten im Verlauf - Enter oeffnet die Zeile, q beendet", len(texts))
+}
+
+// pickHere opens the history line under the cursor in this buffer.
+func (r *cdpReader) pickHere() {
+	if r.pick == nil {
+		return
+	}
+	row := r.view.CursorRow
+	if row < 0 || row >= len(r.pick) {
+		r.msg = "keine Zeile unter dem Cursor"
+		return
+	}
+	url := r.pick[row].url
+	r.pick = nil
+	if r.url != "" && r.url != url {
+		r.trail = append(r.trail, trailEntry{url: r.url, title: r.title})
+	}
+	r.busy("lade " + url)
+	if err := r.source.Navigate(r.ctx, url); err != nil {
+		r.msg = err.Error()
+		return
+	}
+	r.afterLoad(url)
+}

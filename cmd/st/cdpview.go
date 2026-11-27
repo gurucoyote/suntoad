@@ -40,6 +40,10 @@ type cdpReader struct {
 	// lines, place and way back (suntoad-6ao.5).
 	bufs []*cdpBuffer
 	idx  int
+	// all is every page this screen has read, in order: the history, for v.
+	all []trailEntry
+	// pick is the list on screen that Enter opens from (v), nil otherwise.
+	pick []trailEntry
 	// newPage opens another page on the same browser, nil when the screen has
 	// no session that could.
 	newPage func(ctx context.Context, url string, cols int) (pageSource, error)
@@ -144,6 +148,11 @@ func (r *cdpReader) fill() {
 	r.title = r.source.Title()
 	r.url = r.source.URL()
 	r.host = r.source.Browser()
+	// Every read is a page of the session history, with the first one: the first
+	// page never passes afterLoad (seen 2026-11-27: v listed only the second).
+	if len(r.all) == 0 || r.all[len(r.all)-1].url != r.url {
+		r.all = append(r.all, trailEntry{url: r.url, title: r.title})
+	}
 }
 
 // addPrefix marks a line by what it is, the way a screenreader user hears
@@ -242,7 +251,11 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 	case tcell.KeyPgDn:
 		r.view.MoveDown()
 	case tcell.KeyEnter:
-		r.follow()
+		if r.pick != nil {
+			r.pickHere()
+		} else {
+			r.follow()
+		}
 	case tcell.KeyHome:
 		r.view.MoveTop()
 	case tcell.KeyEnd:
@@ -251,6 +264,8 @@ func (r *cdpReader) key(ev *tcell.EventKey) bool {
 		switch ev.Rune() {
 		case 'q':
 			return true
+		case 'v':
+			r.listAll()
 		case 'j':
 			r.view.MoveDown()
 		case 'k':
@@ -506,6 +521,7 @@ func (r *cdpReader) busy(what string) {
 // afterLoad puts the reader at the top of what was just read.
 func (r *cdpReader) afterLoad(what string) {
 	r.fill()
+	r.pick = nil
 	r.view.MoveTop()
 	r.url = r.source.URL()
 	r.msg = r.source.Title()

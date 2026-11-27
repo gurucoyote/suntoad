@@ -21,7 +21,7 @@ type trailEntry struct {
 // needs the browser around it - buffers, tabs, history of several pages,
 // converting documents. The engine screen has those (suntoad-6ao.5 is the rest
 // of this list).
-var cdpCommands = []string{"b", "bd", "bn", "bp", "buffers", "cdp", "e", "help", "hist", "ls", "onew", "open", "puffer", "q", "quit", "r", "reload", "saveHtml", "savePdf", "tb", "trail", "w", "y"}
+var cdpCommands = []string{"b", "bd", "bn", "bp", "buffers", "cdp", "e", "help", "hist", "ls", "onew", "open", "puffer", "q", "quit", "r", "reload", "saveDocx", "saveHtml", "savePdf", "tb", "trail", "w", "y"}
 
 // command runs one line typed after the colon.
 func (r *cdpReader) command(line string) {
@@ -70,6 +70,8 @@ func (r *cdpReader) command(line string) {
 		r.savePDF(arg)
 	case "saveHtml", "savehtml":
 		r.saveHTMLFile(arg)
+	case "saveDocx", "savedocx":
+		r.saveDOCX(arg)
 	case "help":
 		r.showHelp()
 	default:
@@ -184,7 +186,7 @@ func (r *cdpReader) showHelp() {
 		"/: Suche, n N: nächster vorheriger Treffer",
 		"Enter: Link folgen, Knopf drücken, Feld ändern",
 		"S: das Formular des Feldes absenden",
-		"u: einen Schritt zurück",
+		"u: einen Schritt zurück, v: alle gelesenen Seiten (Enter öffnet)",
 		":cdp: zurück in den eigenen Browser",
 		"q: Ende",
 		"",
@@ -201,6 +203,7 @@ func (r *cdpReader) showHelp() {
 		":hist       der Verlauf dieses Puffers, :tb 2 dorthin",
 		":savePdf F  ein getaggtes PDF der Seite sichern",
 		":saveHtml F den Quelltext der Seite nach dem Skript sichern",
+		":saveDocx F ein Word-Dokument der Seite sichern",
 		":cdp        der eigene Browser übernimmt die Seite",
 		":help       diese Seite",
 		"",

@@ -8,7 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"suntoad/fetch"
+	"suntoad/internal/docx"
 	"suntoad/internal/pdfdoc"
+	"suntoad/internal/webfonts"
 )
 
 // savePDF builds a tagged PDF from the page on screen. The source is the live
@@ -106,4 +109,59 @@ func absName(name string) string {
 		return name
 	}
 	return filepath.Join(wd, name)
+}
+
+// saveDOCX builds a Word document from the page as it stands. The source is the
+// live DOM, as with the PDF, so a script-built page becomes a document too; the
+// pictures are fetched on the way.
+func (r *cdpReader) saveDOCX(name string) {
+	if name == "" {
+		name = docName(r.title, r.url, ".docx")
+	}
+	if !strings.HasSuffix(strings.ToLower(name), ".docx") {
+		name += ".docx"
+	}
+	path := absName(name)
+	r.busy("baue das Word-Dokument " + path)
+	ctx, cancel := context.WithTimeout(r.ctx, 2*time.Minute)
+	defer cancel()
+	html, err := r.source.HTML(ctx)
+	if err != nil {
+		r.msg = err.Error()
+		return
+	}
+	out, err := os.Create(path)
+	if err != nil {
+		r.msg = err.Error()
+		return
+	}
+	defer out.Close()
+	sess := fetch.New()
+	ua := sess.Engine().UserAgent
+	load := func(u string) ([]byte, error) { return loadImage(sess.Client(), ua, u) }
+	// A page that names a Google font carries its conditions as
+	// word/fonts/LICENSES.txt; without a name there is nothing to embed.
+	var fonts []webfonts.Family
+	note := ""
+	if fam := webfonts.Detect([]byte(html)); fam != "" {
+		g := webfonts.Google{Client: sess.Client()}
+		if f, err := g.Fetch(ctx, fam); err == nil {
+			fonts = append(fonts, f)
+		} else {
+			// A family that is not on Google's server (a system font from the
+			// page's own CSS, e.g. Menlo) cannot be embedded; the long error
+			// would only be noise on the status line.
+			note = " (Schrift " + fam + " nicht eingebettet)"
+		}
+	}
+	if err := docx.FromHTMLFonts(out, []byte(html), r.url, load, fonts); err != nil {
+		r.msg = "kein docx: " + err.Error()
+		return
+	}
+	info, _ := out.Stat()
+	size := int64(0)
+	if info != nil {
+		size = info.Size()
+	}
+	r.msg = fmt.Sprintf("%s: %d KB geschrieben%s", path, size/1024, note)
 }

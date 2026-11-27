@@ -300,6 +300,15 @@ lag schon als Paket vor; nur das Herausholen des DOM und das Dateibenennen
 (`:savePdf` ohne Namen nimmt den Titel, ohne was ein Dateiname nicht kann) sind
 neu.
 
+**`saveDocx` und der Verlauf im CDP-Bildschirm**, noch am selben Tag: das Word-
+Dokument entsteht aus demselben DOM-Auszug über `internal/docx` (Bilder werden
+geholt, Schriften nur eingebettet, wenn die Seite eine Google-Schrift nennt -
+eine Systemschrift wie Menlo lässt sich nicht holen, und das steht kurz da).
+Gemessen an Wikipedia/Feuilleton: 324 KB, 15 Dateien im ZIP, zwei Bilder,
+Text in `word/document.xml`. Der Verlauf (`v`) sammelt jede gelesene Seite des
+Bildschirms über alle Puffer, Enter öffnet die Zeile unter dem Cursor im
+aktuellen Puffer - belegt mit example.com und Feuilleton in einem Lauf.
+
 **Nachtrag 2026-11-27: Pdeathsig reicht nicht, es gibt ein Verzeichnis der Kinder.**
 Gemessen nach harten Abbrüchen (`tmux kill-session`, `kill -9`): vier
 obscura-Prozesse blieben liegen. Der Grund ist eine Eigenheit von Go:
