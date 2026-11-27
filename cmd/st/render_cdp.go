@@ -15,6 +15,11 @@ type cdpSession struct {
 	page *cdp.Page
 	svc  *cdp.Service
 	note string
+	// endpoint is where the browser answers: a buffer opened later goes there
+	// too, so one run has one browser.
+	endpoint string
+	// extra are the tabs of later buffers; Close takes them with it.
+	extra []*cdp.Page
 }
 
 // pageSource is what a reading screen needs from a page, in our words: the lines
@@ -50,12 +55,26 @@ func (s *cdpSession) SubmitField(ctx context.Context, ref int) error {
 }
 func (s *cdpSession) RefGen() int { return s.page.RefGen() }
 
+// NewPage opens another buffer on the same browser and reads it.
+func (s *cdpSession) NewPage(ctx context.Context, target string, cols int) (*cdp.Page, error) {
+	page, err := cdp.Open(ctx, s.endpoint, target, cols)
+	if err != nil {
+		return nil, err
+	}
+	s.extra = append(s.extra, page)
+	return page, nil
+}
+
 // Close ends the page, then the browser we started. A browser the caller named
 // stays: it is not ours to stop.
 func (s *cdpSession) Close() {
 	if s == nil {
 		return
 	}
+	for _, p := range s.extra {
+		_ = p.Close()
+	}
+	s.extra = nil
 	if s.page != nil {
 		_ = s.page.Close()
 	}
@@ -89,6 +108,7 @@ func openCDP(ctx context.Context, endpoint, target string, cols int) (*cdpSessio
 
 	statusLine("cdp: reading " + target)
 	start := time.Now()
+	session.endpoint = session.svc.Endpoint
 	session.page, err = cdp.Open(ctx, session.svc.Endpoint, target, cols)
 	if err != nil {
 		session.Close()

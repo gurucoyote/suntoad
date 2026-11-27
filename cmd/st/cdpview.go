@@ -35,13 +35,20 @@ type cdpReader struct {
 	// left text leaves cells that the diff does not revisit (seen 2026-11-27).
 	repaint bool
 	// trail is the way that led here: what was read before, for :ls and back.
-	trail  []trailEntry
-	msg    string
-	source pageSource
-	cols   int
-	title  string
-	url    string
-	host   string
+	trail []trailEntry
+	// bufs are the pages held open, idx says which is on screen. A switch keeps
+	// lines, place and way back (suntoad-6ao.5).
+	bufs []*cdpBuffer
+	idx  int
+	// newPage opens another page on the same browser, nil when the screen has
+	// no session that could.
+	newPage func(ctx context.Context, url string, cols int) (pageSource, error)
+	msg     string
+	source  pageSource
+	cols    int
+	title   string
+	url     string
+	host    string
 	// lines is the page as the browser gave it, one entry per viewer row: the
 	// viewer does not wrap, so a row is a line and the cursor column picks the
 	// link.
@@ -71,6 +78,17 @@ func runCDPReader(ctx context.Context, source pageSource, cols int) error {
 		cols = w
 	}
 	r := newCDPReader(ctx, scr, source, cols)
+	if opener, ok := source.(interface {
+		NewPage(context.Context, string, int) (*cdp.Page, error)
+	}); ok {
+		r.newPage = func(ctx context.Context, url string, cols int) (pageSource, error) {
+			page, err := opener.NewPage(ctx, url, cols)
+			if err != nil {
+				return nil, err
+			}
+			return page, nil
+		}
+	}
 	r.fill()
 	go r.pump()
 	return r.loop()
@@ -79,7 +97,7 @@ func runCDPReader(ctx context.Context, source pageSource, cols int) error {
 // newCDPReader builds the reader around a screen, so a test can hand in a
 // simulated one.
 func newCDPReader(ctx context.Context, scr tcell.Screen, source pageSource, cols int) *cdpReader {
-	return &cdpReader{
+	r := &cdpReader{
 		ctx:    ctx,
 		scr:    scr,
 		view:   &viewer.Viewer{},
@@ -87,6 +105,8 @@ func newCDPReader(ctx context.Context, scr tcell.Screen, source pageSource, cols
 		source: source,
 		cols:   cols,
 	}
+	r.bufs = []*cdpBuffer{{src: source}}
+	return r
 }
 
 // setLines puts plain lines on screen without a page behind them (:ls, :help).

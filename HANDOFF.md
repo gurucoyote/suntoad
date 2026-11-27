@@ -1359,3 +1359,34 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 14:40: Puffer im CDP-Lesebildschirm (Teil von 6ao.5)
+
+- `:ls` zeigt jetzt die offenen Puffer (mit `*` am aktuellen), `:b 2` wechselt,
+  `:bn`/`:bp` blättern, `:onew URL` oeffnet eine Seite in einem neuen Puffer,
+  `:bd` schliesst den aktuellen (der letzte bleibt).
+- Ein Wechsel behaelt alles, was den Puffer ausmacht: Zeilen, Leseposition,
+  Verlauf und Meldung. Belegt: example.com und Feuilleton nebeneinander,
+  `:b 1` zurueck auf example.com, `:bn` wieder zum Feuilleton.
+- Der Verlauf des Puffers heisst jetzt `:hist`, und `:tb 2` springt dorthin -
+  `:ls`/`:b` sind fuer Puffer, wie im eigenen Browser.
+- Alle Puffer teilen sich einen Browser: `NewPage` oeffnet einen weiteren Tab am
+  selben Endpunkt, `Close` nimmt sie mit.
+
+Was daran noch fehlt (Rest von 6ao.5):
+
+- `:savePdf`, `:saveHtml`, `:saveDocx` im CDP-Bildschirm. Der Weg dafuer ist
+  klar (das DOM als `outerHTML` holen und durch denselben PDF-Bau schicken, der
+  heute in `cmd/html2pdf` steckt), aber der Bau muss dafuer aus `package main`
+  in ein eigenes Paket wandern - das ist der naechste Schritt.
+- Verlauf ueber Puffer hinweg (ein Seitenverlauf wie `v` im eigenen Browser).
+
+Was man nicht annehmen darf:
+
+- `:onew` liest die Seite sofort; es gibt kein Tab, das nur vorbereitet wartet.
+- Ein Puffer ohne Titel zeigt seine Adresse.
+- Die Anzahl Puffer ist unbegrenzt; jeder kostet einen Tab im Browser.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.

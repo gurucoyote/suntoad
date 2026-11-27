@@ -21,7 +21,7 @@ type trailEntry struct {
 // needs the browser around it - buffers, tabs, history of several pages,
 // converting documents. The engine screen has those (suntoad-6ao.5 is the rest
 // of this list).
-var cdpCommands = []string{"b", "cdp", "e", "help", "ls", "open", "q", "quit", "r", "reload", "w", "y"}
+var cdpCommands = []string{"b", "bd", "bn", "bp", "buffers", "cdp", "e", "help", "hist", "ls", "onew", "open", "puffer", "q", "quit", "r", "reload", "tb", "trail", "w", "y"}
 
 // command runs one line typed after the colon.
 func (r *cdpReader) command(line string) {
@@ -34,6 +34,10 @@ func (r *cdpReader) command(line string) {
 		name, arg = line[:i], strings.TrimSpace(line[i+1:])
 	}
 	r.cmdHist = append(r.cmdHist, line)
+	// Buffers first: :ls, :b, :bn, :bp, :onew, :bd.
+	if r.buffersIn(name, arg) {
+		return
+	}
 	switch name {
 	case "q", "quit":
 		r.quitNow = true
@@ -45,12 +49,12 @@ func (r *cdpReader) command(line string) {
 		r.openURL(arg)
 	case "r", "reload":
 		r.reload()
-	case "ls":
+	case "hist", "trail":
 		r.listTrail()
-	case "b":
+	case "tb":
 		n, err := strconv.Atoi(arg)
 		if err != nil || n < 1 {
-			r.msg = "welche Nummer? :ls zeigt den Verlauf mit Nummern"
+			r.msg = "welche Nummer? :hist zeigt den Verlauf mit Nummern"
 			return
 		}
 		r.goTo(n - 1)
@@ -142,7 +146,7 @@ func (r *cdpReader) listTrail() {
 		texts = append(texts, l.Text)
 	}
 	r.setLines(texts)
-	r.msg = "Verlauf - :b 2 geht dorthin, u einen Schritt zurück"
+	r.msg = "Verlauf - :tb 2 geht dorthin, u einen Schritt zurück"
 }
 
 // saveText writes what is on screen to a file, as plain text: the reading
@@ -184,9 +188,13 @@ func (r *cdpReader) showHelp() {
 		"",
 		":e URL      eine Adresse lesen",
 		":r          dieselbe Seite neu laden",
-		":ls         der Verlauf",
-		":b 2        dorthin zurück",
+		":ls         die offenen Puffer",
+		":b 2        zu Puffer 2",
 		":w DATEI    den Text auf dem Schirm speichern",
+		":onew URL   eine Seite in einem neuen Puffer",
+		":bn :bp     einen Puffer weiter oder zurück",
+		":bd         den Puffer schließen",
+		":hist       der Verlauf dieses Puffers, :tb 2 dorthin",
 		":cdp        der eigene Browser übernimmt die Seite",
 		":help       diese Seite",
 		"",

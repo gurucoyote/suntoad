@@ -61,7 +61,7 @@ func TestCommandHelpAndUnknown(t *testing.T) {
 	for _, l := range r.view.Lines {
 		joined += string(l) + "\n"
 	}
-	for _, want := range []string{":e URL", ":ls", ":w DATEI", "S: das Formular"} {
+	for _, want := range []string{":e URL", ":ls", ":w DATEI", "S: das Formular", ":onew URL"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("the help does not mention %q", want)
 		}
@@ -81,14 +81,14 @@ func TestCommandTrailAndBack(t *testing.T) {
 	if len(r.trail) != 1 || r.trail[0].url != "https://start.test/" {
 		t.Fatalf("the trail is %+v", r.trail)
 	}
-	r.command("ls")
+	r.command("hist")
 	if len(r.view.Lines) != 2 {
 		t.Fatalf("the listing has %d lines", len(r.view.Lines))
 	}
 	if !strings.Contains(string(r.view.Lines[0]), "1. Start") {
 		t.Fatalf("the first line is %q", string(r.view.Lines[0]))
 	}
-	r.command("b 1")
+	r.command("tb 1")
 	if len(start.went) != 2 || start.went[1] != "https://start.test/" {
 		t.Fatalf("it went %v", start.went)
 	}

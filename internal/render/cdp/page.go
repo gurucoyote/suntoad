@@ -23,7 +23,12 @@ type Page struct {
 	// refGen counts the reads: a Ref belongs to one read, and a key pressed
 	// after the page changed carries the generation it was taken from.
 	refGen int
+	// browser is the name the endpoint gave itself, for the status line.
+	browser string
 }
+
+// Browser names the browser behind the page, as far as it says so.
+func (p *Page) Browser() string { return p.browser }
 
 // Open creates a tab, attaches to it, sets the viewport to cols columns, loads
 // url and reads the page.
