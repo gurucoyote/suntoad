@@ -1797,3 +1797,21 @@ als Abnahme festgelegt:
 Zweimal hintereinander derselbe Wert, wie vor dem Pin. Die Engine-Grenze
 (unicode-range nicht modelliert) besteht in v0.49.0 unveraendert; das ist keine
 Ueberraschung, sondern der Beleg, dass der Pin nichts verschlechtert hat.
+
+## Interaktiver Bildschirm in einem echten Windows-Fenster (2026-11-27)
+
+Geprueft mit der gebauten st.exe, gestartet aus WSL heraus:
+
+    cmd.exe /c start "" "\\\\wsl.localhost\\golang\\tmp\\st-jil-lauf.exe" https://example.com/
+
+Der Prozess laeuft in einer Konsole (tasklist: Session Console, 131 MB), Martin
+liest ihn mit NVDA vom eigenen Bildschirm. Urteil: "sah gut aus windows" - die
+Seite erscheint, die Statuszeile steht, das Blaettern reagiert. Damit ist
+`suntoad-jil` zu, und der stumme Fall ohne Konsole (`suntoad-0qg`) bleibt davon
+getrennt: dort gibt es jetzt eine Meldung statt eines Fensters.
+
+Grenze der Messung: der Start lief ueber den WSL-Pfad
+(`\\\\wsl.localhost\\golang\\tmp`), cmd.exe meldet dabei einmal
+"UNC-Pfade werden nicht unterstuetzt" und startet das Programm trotzdem. Fuer
+einen Dauertest gehoert die Datei in ein Verzeichnis auf C:, nicht auf die
+WSL-Freigabe.
