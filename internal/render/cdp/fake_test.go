@@ -19,13 +19,17 @@ import (
 // the transport, the call/answer pairing and the line building can be tested
 // without a browser.
 type fakeBrowser struct {
-	hrefs    map[int]string
-	dom      []domLine
-	nodes    []axNode
-	clicked  []string
-	focused  []string
-	inserted []string
-	noFocus  bool
+	hrefs   map[int]string
+	dom     []domLine
+	nodes   []axNode
+	clicked []string
+	keys    int
+	selects []string
+	// submitAnswer is what the submit script gets back: "form" or "key".
+	submitAnswer string
+	focused      []string
+	inserted     []string
+	noFocus      bool
 }
 
 // start runs the fake endpoint and returns its HTTP base address.
@@ -88,6 +92,9 @@ func (f *fakeBrowser) serveWS(t *testing.T, w http.ResponseWriter, r *http.Reque
 
 		result := "{}"
 		switch req.Method {
+		case "Input.dispatchKeyEvent":
+			f.keys++
+			result = `{}`
 		case "Input.insertText":
 			text, _ := params["text"].(string)
 			f.inserted = append(f.inserted, text)
@@ -109,22 +116,39 @@ func (f *fakeBrowser) serveWS(t *testing.T, w http.ResponseWriter, r *http.Reque
 			result = string(b)
 		case "Runtime.evaluate":
 			expr, _ := params["expression"].(string)
-			if strings.Contains(expr, "e.focus()") {
+			// The order matters: the DOM script names selectedIndex too.
+			switch {
+			case strings.Contains(expr, "const out = [];"):
+				b, _ := json.Marshal(map[string]any{"result": map[string]any{"value": f.dom}})
+				result = strings.Replace(string(b), `"value":null`, `"value":[]`, 1)
+			case strings.Contains(expr, "const want ="):
+				f.selects = append(f.selects, expr)
+				answer := "null"
+				for _, d := range f.dom {
+					if d.Tag == "SELECT" {
+						answer = "true"
+					}
+				}
+				result = `{"result":{"value":` + answer + `}}`
+			case strings.Contains(expr, "requestSubmit"):
+				answer := f.submitAnswer
+				if answer == "" {
+					answer = "form"
+				}
+				result = `{"result":{"value":"` + answer + `"}}`
+			case strings.Contains(expr, "e.focus()"):
 				f.focused = append(f.focused, expr)
 				result = `{"result":{"value":true}}`
 				if f.noFocus {
 					result = `{"result":{"value":false}}`
 				}
-			} else if strings.Contains(expr, "e.click()") {
+			case strings.Contains(expr, "e.click()"):
 				f.clicked = append(f.clicked, expr)
 				result = `{"result":{"value":true}}`
-			} else if strings.Contains(expr, "MutationObserver") {
+			case strings.Contains(expr, "MutationObserver"):
 				result = `{"result":{"value":true}}`
-			} else if strings.Contains(expr, "document.title") {
+			case strings.Contains(expr, "document.title"):
 				result = `{"result":{"value":["Fake-Seite","https://fake.test/seite"]}}`
-			} else {
-				b, _ := json.Marshal(map[string]any{"result": map[string]any{"value": f.dom}})
-				result = strings.Replace(string(b), `"value":null`, `"value":[]`, 1)
 			}
 		}
 		writeServerFrame(conn, []byte(fmt.Sprintf(`{"id":%d,"result":%s}`, req.ID, result)))
@@ -331,4 +355,13 @@ func TestClickAddressesTheRef(t *testing.T) {
 	if !strings.Contains(f.clicked[0], "data-st-ref") || !strings.Contains(f.clicked[0], "5") {
 		t.Fatalf("the click was %q", f.clicked[0])
 	}
+}
+
+// mustJSON marshals a fake answer; a test helper may panic on its own data.
+func mustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
 }

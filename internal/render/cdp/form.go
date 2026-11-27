@@ -29,6 +29,44 @@ func (p *Page) SetText(ctx context.Context, ref int, text string) error {
 	if json.Unmarshal(raw, &res) != nil || !res.Result.Value {
 		return fmt.Errorf("field %d is not on the page any more - read it again", ref)
 	}
+	// A select list has no typing: the choice is set by its text, and the page
+	// is told, because a form sees a change event and nothing else.
+	if p.lines != nil {
+		selExpr := fmt.Sprintf(`(() => {
+  const e = document.querySelector('[data-st-ref=\"%d\"]');
+  if (!e || e.tagName !== 'SELECT') return null;
+  const want = %q.trim().toLowerCase();
+  for (let i = 0; i < e.options.length; i++) {
+    const t = (e.options[i].text || '').trim().toLowerCase();
+    if (t === want || t.startsWith(want)) {
+      // Both ways: the index for Chrome, the value for a browser whose
+      // selectedIndex does not move (Obscura).
+      e.selectedIndex = i;
+      e.value = e.options[i].value;
+      e.dispatchEvent(new Event('change', {bubbles: true}));
+      return true;
+    }
+  }
+  return false;
+})()`, ref, text)
+		rawSel, errSel := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+			"expression":    selExpr,
+			"returnByValue": true,
+		})
+		if errSel == nil {
+			var sel struct {
+				Result struct {
+					Value *bool `json:"value"`
+				} `json:"result"`
+			}
+			if json.Unmarshal(rawSel, &sel) == nil && sel.Result.Value != nil {
+				if *sel.Result.Value {
+					return p.read(ctx)
+				}
+				return fmt.Errorf("keine solche Auswahl: %s", text)
+			}
+		}
+	}
 	if _, err := p.conn.Call(ctx, p.session, "Input.insertText", map[string]any{"text": text}); err != nil {
 		// A browser that cannot type still takes the value; the page just does
 		// not hear the keystrokes.
@@ -71,16 +109,18 @@ func (p *Page) setValueByScript(ctx context.Context, ref int, text string) error
 
 // SubmitField sends the form a control belongs to, the way the engine path does
 // it with S: requestSubmit runs the page's own validation and submit handlers,
-// which is what a person pressing Enter in the field would get.
+// which is what a person pressing Enter in the field would get. A control
+// without a form gets real key events instead, because such a page listens for
+// them and nothing else.
 func (p *Page) SubmitField(ctx context.Context, ref int) error {
 	expr := fmt.Sprintf(`(() => {
   const e = document.querySelector('[data-st-ref=\"%d\"]');
-  if (!e) return false;
+  if (!e) return 'gone';
   const form = e.form || (e.closest ? e.closest('form') : null);
-  if (form && form.requestSubmit) { form.requestSubmit(); return true; }
-  if (form && form.submit) { form.submit(); return true; }
-  e.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
-  return true;
+  if (form && form.requestSubmit) { form.requestSubmit(); return 'form'; }
+  if (form && form.submit) { form.submit(); return 'form'; }
+  e.focus();
+  return 'key';
 })()`, ref)
 	raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
 		"expression":    expr,
@@ -91,15 +131,38 @@ func (p *Page) SubmitField(ctx context.Context, ref int) error {
 	}
 	var res struct {
 		Result struct {
-			Value bool `json:"value"`
+			Value string `json:"value"`
 		} `json:"result"`
 	}
-	if json.Unmarshal(raw, &res) != nil || !res.Result.Value {
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return err
+	}
+	switch res.Result.Value {
+	case "gone":
 		return fmt.Errorf("field %d is not on the page any more - read it again", ref)
+	case "key":
+		if err := p.pressEnter(ctx); err != nil {
+			return err
+		}
 	}
 	wait, cancel := context.WithTimeout(ctx, 5*time.Second)
 	_, _ = p.conn.WaitEvent(wait, "Page.loadEventFired", p.session)
 	cancel()
 	p.lines = nil
 	return p.read(ctx)
+}
+
+// pressEnter sends a real Enter key to the focused element: keyDown, the
+// character, keyUp - the way a terminal would.
+func (p *Page) pressEnter(ctx context.Context) error {
+	for _, ev := range []map[string]any{
+		{"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13},
+		{"type": "char", "text": "\r", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13},
+		{"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13},
+	} {
+		if _, err := p.conn.Call(ctx, p.session, "Input.dispatchKeyEvent", ev); err != nil {
+			return fmt.Errorf("could not press Enter: %w", err)
+		}
+	}
+	return nil
 }

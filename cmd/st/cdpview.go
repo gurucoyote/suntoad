@@ -348,7 +348,19 @@ func (r *cdpReader) fieldHere() bool {
 		r.afterLoad(line.Field.Label)
 		return true
 	}
-	value, ok := r.ask(line.Field.Label+": ", line.Field.Value)
+	prefix := line.Field.Label + ": "
+	if len(line.Field.Options) > 1 {
+		// A select list says what it offers: on a screenreader there is no
+		// arrow to reveal the choices.
+		prefix = fmt.Sprintf("%s (%s): ", line.Field.Label, shorten(strings.Join(line.Field.Options, ", "), 60))
+	}
+	start := line.Field.Value
+	if line.Field.Kind == cdp.FieldSelect {
+		// A select list is chosen, not edited: an empty line so the typing does
+		// not have to be rubbed out first.
+		start = ""
+	}
+	value, ok := r.ask(prefix, start)
 	if !ok {
 		return true
 	}

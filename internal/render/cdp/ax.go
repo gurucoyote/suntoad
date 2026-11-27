@@ -42,6 +42,8 @@ type Field struct {
 	Value   string
 	Name    string
 	Checked bool
+	// Options are the choices of a select list, in order.
+	Options []string
 }
 
 // LinkSpan is one link inside a line: the rune range it covers and where it
@@ -415,34 +417,46 @@ const domScript = `(() => {
     }
     return found;
   }
-  // fields collects the form controls. They are appended after the text in
-  // document order of their own: a field is not a line of prose, and mixing it
-  // into the paragraph it sits in would break the reading order.
-  function fields() {
-    const out = [];
-    for (const el of document.querySelectorAll('input,textarea,select')) {
-      const type = (el.getAttribute('type') || '').toLowerCase();
-      if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'file') continue;
-      const ref = ++counter;
-      el.setAttribute('data-st-ref', String(ref));
-      let kind = 'text';
-      if (el.tagName === 'SELECT') kind = 'select';
-      else if (el.tagName === 'TEXTAREA') kind = 'text';
-      else if (type === 'checkbox' || type === 'radio' || type === 'password') kind = type;
-      else if (type) kind = type;
-      const labelEl = (el.labels && el.labels.length) ? el.labels[0] : null;
-      let label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (labelEl ? labelEl.textContent : '') || el.getAttribute('title') || '';
-      label = (label || '').replace(/\s+/g, ' ').trim();
-      let value = el.value || '';
-      if (el.tagName === 'SELECT' && el.selectedOptions && el.selectedOptions.length) value = el.selectedOptions[0].text;
-      out.push({text: '', level: 0, href: '', list: false, tag: el.tagName, ref: ref, click: false, links: [],
-                field: {kind: kind, label: label, name: el.getAttribute('name') || '', value: value, checked: !!el.checked}});
+  // fieldEntry turns one form control into an entry of the list.
+  function fieldEntry(el) {
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'file') return null;
+    const ref = ++counter;
+    el.setAttribute('data-st-ref', String(ref));
+    let kind = 'text';
+    if (el.tagName === 'SELECT') kind = 'select';
+    else if (el.tagName === 'TEXTAREA') kind = 'text';
+    else if (type === 'checkbox' || type === 'radio' || type === 'password') kind = type;
+    else if (type) kind = type;
+    const labelEl = (el.labels && el.labels.length) ? el.labels[0] : null;
+    let label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (labelEl ? labelEl.textContent : '') || el.getAttribute('title') || '';
+    label = (label || '').replace(/\s+/g, ' ').trim();
+    let value = el.value || '';
+    if (el.tagName === 'SELECT') {
+      // Obscura reports no selectedOptions and a frozen selectedIndex (measured
+      // 2026-11-27: after setting index 1, the value was "en" but the index still
+      // read 0), so the chosen option is found by its value.
+      let chosen = null;
+      for (const o of el.options) { if (o.value === el.value) { chosen = o; break; } }
+      if (!chosen && el.selectedOptions && el.selectedOptions.length) chosen = el.selectedOptions[0];
+      if (!chosen && el.options && el.selectedIndex >= 0) chosen = el.options[el.selectedIndex];
+      if (chosen) value = chosen.text;
     }
-    return out;
+    let options = [];
+    if (el.tagName === 'SELECT') { for (const o of el.options) options.push(o.text); }
+    return {text: '', level: 0, href: '', list: false, tag: el.tagName, ref: ref, click: false, links: [],
+            field: {kind: kind, label: label, name: el.getAttribute('name') || '', value: value, checked: !!el.checked, options: options}};
   }
   function walk(el, inList, href) {
     const tag = el.tagName;
     if (!tag || skip.has(tag)) return;
+    // A form control is where it stands: it goes into the list at this point,
+    // not behind the whole page, so the reading order is the document's.
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      const entry = fieldEntry(el);
+      if (entry) out.push(entry);
+      return;
+    }
     const list = inList || tag === 'UL' || tag === 'OL';
     const link = (tag === 'A' && el.getAttribute('href')) ? el.href : href;
     if (blocks.has(tag)) {
@@ -457,7 +471,6 @@ const domScript = `(() => {
     for (const c of el.children) walk(c, list, link);
   }
   if (document.body) walk(document.body, false, '');
-  for (const f of fields()) out.push(f);
   return out;
 })()`
 
@@ -476,11 +489,12 @@ type domLine struct {
 
 // domField is one form control as the browser describes it.
 type domField struct {
-	Kind    string `json:"kind"`
-	Label   string `json:"label"`
-	Name    string `json:"name"`
-	Value   string `json:"value"`
-	Checked bool   `json:"checked"`
+	Kind    string   `json:"kind"`
+	Label   string   `json:"label"`
+	Name    string   `json:"name"`
+	Value   string   `json:"value"`
+	Checked bool     `json:"checked"`
+	Options []string `json:"options"`
 }
 
 // domLink is one link inside a block, as the browser describes it.
@@ -512,6 +526,7 @@ func linesFromDOM(raw json.RawMessage) []Line {
 				Value:   e.Field.Value,
 				Name:    e.Field.Name,
 				Checked: e.Field.Checked,
+				Options: e.Field.Options,
 			}
 			if line.Field.Kind == "" {
 				line.Field.Kind = FieldOther
@@ -627,6 +642,9 @@ func fieldText(f *Field) string {
 		}
 		return fmt.Sprintf("[%s] %s: %s", mark, kind, f.Label)
 	case FieldSelect:
+		if len(f.Options) > 1 {
+			return fmt.Sprintf("Auswahlliste: %s: %s (%d von %d)", f.Label, f.Value, selectedIndex(f.Options, f.Value)+1, len(f.Options))
+		}
 		return fmt.Sprintf("Auswahlliste: %s: %s", f.Label, f.Value)
 	case FieldPassword:
 		if f.Value == "" {
@@ -639,4 +657,14 @@ func fieldText(f *Field) string {
 		}
 		return fmt.Sprintf("Eingabe: %s: %s", f.Label, f.Value)
 	}
+}
+
+// selectedIndex finds what is chosen in a select list, 0 when nothing matches.
+func selectedIndex(options []string, value string) int {
+	for i, o := range options {
+		if o == value {
+			return i
+		}
+	}
+	return 0
 }

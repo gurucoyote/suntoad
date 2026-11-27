@@ -375,10 +375,22 @@ Suchfeld als Zeile 356 `[Wikipedia durchsuchen] | Enter:ändern S:absenden`,
 `xyz` eingetippt, danach steht der Wert im Feld, `S` schickt ab und die
 Ergebnisseite "XYZ – Wikipedia" (127 Zeilen) lädt mit Verlauf.
 
-Was noch fehlt: Felder werden in Dokumentreihenfolge hinter den Text gehängt,
-nicht an ihre Stelle im Absatz; Select-Listen werden als Text gezeigt, das
-Auswählen einer anderen Option ist noch nicht gebaut; `dispatchKeyEvent` für
-Seiten, die auf Tastendrücke statt auf `requestSubmit` hören.
+Nachgezogen am selben Tag (die drei Reste):
+
+- Felder stehen jetzt an ihrer Stelle im Dokument, nicht hinter dem Text: der
+  DOM-Auszug nimmt ein Formularelement auf, wo er es antrifft
+  (gemessen an `testdata/form.html`: Überschrift, Eingabe, Knopf, Eingabe,
+  Passwort, Kästchen, Auswahlliste, Notiz, Knopf, Absatz - in dieser Folge).
+- Eine Auswahlliste ist wählbar: Enter öffnet die Zeile mit den Optionen im
+  Klartext ("Sprache (Deutsch, Englisch):"), die Eingabe wählt die Option über
+  ihren Text. Zwei Eigenheiten von Obscura dabei gefunden und umgangen: es
+  meldet keine `selectedOptions` und sein `selectedIndex` bewegt sich nicht
+  (nach dem Setzen von 1 stand `value` auf "en", der Index aber weiter auf 0).
+  Deshalb wird die gewählte Option über ihren Wert gefunden und beim Setzen
+  beides geschrieben. Gemessen: Deutsch -> Englisch (2 von 2).
+- Ein Formularelement ohne `<form>` bekommt echte Tastendrücke
+  (`Input.dispatchKeyEvent`: keyDown, char, keyUp) statt eines synthetischen
+  Klicks, weil solche Seiten auf Tasten hören und nichts anderes.
 
 **P6 - Schalter und Regel** (`suntoad-6ao.8`, gebaut am 2026-11-27, am selben
 Tag von Martin korrigiert): Der eigene Browser ist immer die Vorgabe. Der
