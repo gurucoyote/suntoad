@@ -1491,3 +1491,43 @@ Adresse), jetzt ueber `cdpAddress` als `file://`.
 Naechster Schritt: `suntoad-m0n` bauen (Leerzeile zwischen Absaetzen, lange
 Woerter nicht trennen) - beide Punkte sind im Umbruch des CDP-Wegs zu Hause, also
 in `internal/render/cdp/ax.go`.
+
+
+## Stand 2026-11-27, 18:55: m0n zu - Leerzeile und lange Woerter im CDP-Weg
+
+Commit 56ec49b, Ticket `suntoad-m0n` zu, Messung in `docs/messungen.md`
+nachgezogen.
+
+- Jede Zeile trägt jetzt ihr Element (`Line.Tag`); `blankBefore` setzt eine
+  Leerzeile zwischen Absätze und Überschriften, aber nicht vor Verknüpfungen,
+  Knöpfen, Tabellenzellen und nicht zwischen Listeneinträgen. Navigation und
+  Tabellen bleiben zusammen.
+- Ein Wort, das nicht in die Zeile passt, wird nicht mehr zerschnitten: es steht
+  allein, die Zeile läuft über die Breite - genau wie bei der Engine.
+- Beleg: dieselbe Kontrollseite bei 40 Spalten ist in beiden Wegen jetzt gleich
+  (Kompositum ungeteilt, Leerzeile zwischen den Absätzen); Wikipedia/Feuilleton
+  im CDP-Weg 322 Inhaltszeilen und 34 Leerzeilen statt 0.
+
+Damit ist der Umbruchvergleich abgeschlossen: der Ein-Wort-Fehler bleibt ein
+Engine-Fehler (`suntoad-cp4`), die beiden Schwächen des CDP-Wegs sind weg.
+
+Nächste Schritte, wenn es weitergehen soll:
+
+1. `suntoad-c2u`: den Engine-Fehler upstream melden, mit dem Absatzbeispiel aus
+   `docs/messungen.md` (14 Zeilen gegen 1) und einem minimalen HTML, das den
+   Fehler zeigt - das minimale Beispiel fehlt noch.
+2. `suntoad-5qb`: Engine-Klon auf v0.49.0 ziehen (Rückstand v0.48.0).
+3. `suntoad-jil`: den interaktiven Bildschirm in einem echten Windows-Fenster
+   prüfen.
+
+Was man nicht annehmen darf:
+
+- Eine Zeile kann jetzt breiter als das Fenster sein; der Text ist vollständig,
+  die Anzeige schneidet nur ab.
+- Die Leerzeilen hängen am Element: wo eine Seite ihre Absätze als DIV ohne P
+  baut, bleibt es beim Block ohne Luft.
+- Die Zahl der Leerzeilen ist zwischen den Wegen nicht vergleichbar (der CDP-Weg
+  stellt mehr Elemente als eigene Zeile).
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
