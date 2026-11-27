@@ -1390,3 +1390,41 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 15:05: Speichern im CDP-Bildschirm
+
+Commit 60904c2.
+
+- `:saveHtml DATEI` schreibt das lebende DOM (nach den Skripten), `:savePdf
+  DATEI` baut daraus ein getaggtes PDF über `internal/pdfdoc` - denselben Bau,
+  den `html2pdf` benutzt.
+- Ohne Dateinamen fällt der Name auf den Titel zurück, befreit von Zeichen, die
+  ein Dateiname nicht halten kann.
+- Beleg: Wikipedia/Feuilleton als PDF 675 KB, 7 Seiten, `pdfinfo` sagt
+  "Tagged: yes", Titel "Feuilleton - Wikipedia", Text mit `pdftotext` lesbar,
+  0,9 s. `todomvc/react` gespeichert: 3 KB mit dem fertig gebauten Formular, das
+  die Serverantwort nicht enthält.
+- Der PDF-Bau lag schon als Paket vor; neu sind nur das Herausholen des DOM und
+  das Benennen.
+
+Damit ist vom Rest aus 6ao.5 noch offen:
+
+1. `:saveDocx` im CDP-Weg (der DOCX-Bau hängt heute am Engine-Weg).
+2. Ein Seitenverlauf über Puffer hinweg (wie `v` im eigenen Browser).
+
+Danach bleiben die Punkte, die nichts mit dem Renderer zu tun haben:
+`suntoad-cp4` und `suntoad-c2u` (die Engine bricht Absätze wortweise um),
+`suntoad-5ah.11` (vannevar stilllegen, wartet auf Martin).
+
+Was man nicht annehmen darf:
+
+- Das PDF entsteht aus dem DOM, nicht aus dem Layout des kopflosen Browsers: das
+  Layout ist wieder das der Engine. Das ist Absicht - getaggte Struktur gibt es
+  nur dort.
+- Bilder eines fernen Servers holt der Bau beim Setzen; ohne Netz fehlen sie.
+- `:savePdf` dauert je Seite unterschiedlich (Wikipedia 0,9 s für den Bau, das
+  Holen des DOM kommt dazu).
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
