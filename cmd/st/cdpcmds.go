@@ -21,7 +21,7 @@ type trailEntry struct {
 // needs the browser around it - buffers, tabs, history of several pages,
 // converting documents. The engine screen has those (suntoad-6ao.5 is the rest
 // of this list).
-var cdpCommands = []string{"b", "e", "help", "ls", "open", "q", "quit", "r", "reload", "w", "y"}
+var cdpCommands = []string{"b", "cdp", "e", "help", "ls", "open", "q", "quit", "r", "reload", "w", "y"}
 
 // command runs one line typed after the colon.
 func (r *cdpReader) command(line string) {
@@ -60,10 +60,31 @@ func (r *cdpReader) command(line string) {
 			return
 		}
 		r.saveText(arg)
+	case "cdp":
+		r.askCDP(arg)
 	case "help":
 		r.showHelp()
 	default:
 		r.msg = fmt.Sprintf("unbekannter Befehl %q - :help zeigt die Liste", name)
+	}
+}
+
+// askCDP is :cdp in the reading screen: our own browser takes the same address,
+// with its buffers, history and commands. Asking for "cdp on" says the headless
+// browser is already reading.
+func (r *cdpReader) askCDP(arg string) {
+	switch strings.TrimSpace(arg) {
+	case "", "off":
+		if r.url == "" {
+			r.msg = "keine Adresse zum Weitergeben"
+			return
+		}
+		r.switchTo = "engine"
+		r.quitNow = true
+	case "on":
+		r.msg = "der Kopflose Browser liest schon"
+	default:
+		r.msg = "cdp, cdp on oder cdp off"
 	}
 }
 
@@ -156,6 +177,7 @@ func (r *cdpReader) showHelp() {
 		"Enter: Link folgen, Knopf drücken, Feld ändern",
 		"S: das Formular des Feldes absenden",
 		"u: einen Schritt zurück",
+		":cdp: zurück in den eigenen Browser",
 		"q: Ende",
 		"",
 		"Befehle (Doppelpunkt)",
@@ -165,6 +187,7 @@ func (r *cdpReader) showHelp() {
 		":ls         der Verlauf",
 		":b 2        dorthin zurück",
 		":w DATEI    den Text auf dem Schirm speichern",
+		":cdp        der eigene Browser übernimmt die Seite",
 		":help       diese Seite",
 		"",
 		"Was hier fehlt: Puffer, mehrere Seiten, :save als PDF/HTML.",

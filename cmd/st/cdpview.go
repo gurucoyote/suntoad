@@ -26,6 +26,9 @@ type cdpReader struct {
 	hist    []string
 	cmdHist []string
 	quitNow bool
+	// switchTo is set by :cdp: the reader leaves and our own browser takes the
+	// same address.
+	switchTo string
 	// helpOnly says the screen shows our help page, not a page from the web.
 	helpOnly bool
 	// repaint asks for a full screen sync once: a page with wide or right to
@@ -170,6 +173,9 @@ func (r *cdpReader) loop() error {
 				}
 			case *tcell.EventKey:
 				if quit := r.key(t); quit || r.quitNow {
+					if r.switchTo != "" {
+						return &switchRequest{way: r.switchTo, url: r.url}
+					}
 					return nil
 				}
 			}

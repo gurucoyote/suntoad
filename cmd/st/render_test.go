@@ -1,78 +1,118 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+
+	"suntoad/internal/browser"
+	"suntoad/internal/render/cdp"
 )
 
-// TestDecideRenderer: the way a target is read. A web page goes through the
-// headless browser, a file stays with our own readers, and the visitor's word
-// wins over both.
-func TestDecideRenderer(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("HOME", dir)
-	t.Setenv("OBSCURA_PATH", "/usr/bin/true")
-
+// TestInitialWay: our own browser is the way, always. The headless one is asked
+// for - by -cdp, by -renderer=cdp, and in the running browser by :cdp.
+func TestInitialWay(t *testing.T) {
 	cases := []struct {
-		mode, target, cdpURL string
-		want                 string
-		note                 bool
+		renderer string
+		cdpFlag  bool
+		want     string
+		note     bool
 	}{
-		{"auto", "https://example.com/", "", "cdp", false},
-		{"auto", "http://example.com/", "", "cdp", false},
-		{"auto", "testdata/probe.html", "", "engine", false},
-		{"auto", "file:///tmp/x.pdf", "", "engine", false},
-		{"auto", "/root/suntoad/testdata/probe.html", "", "engine", false},
-		{"auto", "notes.md", "", "engine", false},
-		{"engine", "https://example.com/", "", "engine", false},
-		{"cdp", "https://example.com/", "", "cdp", false},
-		{"cdp", "notes.md", "", "cdp", false},
-		{"auto", "https://example.com/", "http://127.0.0.1:9333", "cdp", false},
+		{"engine", false, "engine", false},
+		{"cdp", false, "cdp", false},
+		{"engine", true, "cdp", false},
+		{"auto", false, "engine", false}, // the old name of the default
+		{"quatsch", false, "engine", true},
 	}
 	for _, c := range cases {
-		got, note := decideRenderer(c.mode, c.target, c.cdpURL, false)
+		got, note := initialWay(c.renderer, c.cdpFlag)
 		if got != c.want {
-			t.Fatalf("%s %q: way %q, want %q", c.mode, c.target, got, c.want)
+			t.Fatalf("%q cdp=%v: way %q, want %q", c.renderer, c.cdpFlag, got, c.want)
 		}
 		if (note != "") != c.note {
-			t.Fatalf("%s %q: note %q", c.mode, c.target, note)
+			t.Fatalf("%q cdp=%v: note %q", c.renderer, c.cdpFlag, note)
 		}
 	}
 }
 
-// TestDecideRendererWithoutObscura: auto falls back to the engine and says why,
-// instead of failing on a page it could read.
-func TestDecideRendererWithoutObscura(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("OBSCURA_PATH", "")
-	t.Setenv("PATH", t.TempDir())
-	way, note := decideRenderer("auto", "https://example.com/", "", false)
-	if way != "engine" {
-		t.Fatalf("without obscura the way is %q", way)
+// TestEngineAsksForCDP: :cdp hands the page over, :cdp off says the browser is
+// already reading, a wrong word explains itself.
+func TestEngineAsksForCDP(t *testing.T) {
+	a := &app{page: &browser.Page{URL: "https://x.test/seite"}}
+	a.askCDP("")
+	if a.switchWay != "cdp" || a.switchURL != "https://x.test/seite" {
+		t.Fatalf("switch is %q to %q", a.switchWay, a.switchURL)
 	}
-	if !strings.Contains(note, "obscura nicht gefunden") {
-		t.Fatalf("the note is %q", note)
+	a.switchWay = ""
+	a.askCDP("off")
+	if a.switchWay != "" || !strings.Contains(a.msg, "eigene Browser liest schon") {
+		t.Fatalf("cdp off: switch %q msg %q", a.switchWay, a.msg)
 	}
-	// A named endpoint needs no obscura binary.
-	if way, _ := decideRenderer("auto", "https://example.com/", "http://127.0.0.1:9333", false); way != "cdp" {
-		t.Fatalf("with a named endpoint the way is %q", way)
-	}
-	// An unknown mode is the engine's, with a word about it.
-	way, note = decideRenderer("quatsch", "https://example.com/", "", false)
-	if way != "engine" || note == "" {
-		t.Fatalf("unknown mode: way %q note %q", way, note)
+	a.askCDP("vielleicht")
+	if !strings.Contains(a.msg, "cdp on oder cdp off") {
+		t.Fatalf("the message is %q", a.msg)
 	}
 }
 
-// TestDecideRendererInteractive: the full browser screen stays with the engine in
-// auto mode - the CDP screen is a reading screen, not yet a replacement.
-func TestDecideRendererInteractive(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("OBSCURA_PATH", "/usr/bin/true")
-	if way, note := decideRenderer("auto", "https://example.com/", "", true); way != "engine" || note != "" {
-		t.Fatalf("interactive auto: way %q note %q", way, note)
+// TestReaderAsksForTheOwnBrowser: :cdp in the reading screen leaves for our own
+// browser with the same address, and the loop reports the switch.
+func TestReaderAsksForTheOwnBrowser(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "Text"}}, url: "https://x.test/seite"}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
 	}
-	if way, _ := decideRenderer("cdp", "https://example.com/", "", true); way != "cdp" {
-		t.Fatalf("an explicit cdp is not honoured: %q", way)
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	r.command("cdp")
+	if r.switchTo != "engine" || !r.quitNow {
+		t.Fatalf("switch %q quit %v", r.switchTo, r.quitNow)
+	}
+	r2 := newCDPReader(ctx, scr, &fakeSource{url: "https://y.test/"}, 80)
+	r2.fill()
+	r2.command("cdp on")
+	if r2.switchTo != "" || !strings.Contains(r2.msg, "liest schon") {
+		t.Fatalf("cdp on: switch %q msg %q", r2.switchTo, r2.msg)
+	}
+}
+
+// TestSwitchEndsTheLoopWithARequest: the screen leaves with a request, not with
+// silence, so main can hand over instead of quitting.
+func TestSwitchEndsTheLoopWithARequest(t *testing.T) {
+	src := &fakeSource{lines: []cdp.Line{{Text: "Text"}}, url: "https://x.test/seite"}
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(80, 24)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := newCDPReader(ctx, scr, src, 80)
+	r.fill()
+	done := make(chan error, 1)
+	go func() { done <- r.loop() }()
+	r.events <- tcell.NewEventKey(tcell.KeyRune, ':', tcell.ModNone)
+	for _, ch := range "cdp" {
+		r.events <- tcell.NewEventKey(tcell.KeyRune, ch, tcell.ModNone)
+	}
+	r.events <- tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)
+	select {
+	case err := <-done:
+		var sw *switchRequest
+		if !errors.As(err, &sw) {
+			t.Fatalf("the loop ended with %v", err)
+		}
+		if sw.way != "engine" || sw.url != "https://x.test/seite" {
+			t.Fatalf("the request is %+v", sw)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the loop did not end")
 	}
 }

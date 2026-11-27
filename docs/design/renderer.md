@@ -380,26 +380,27 @@ nicht an ihre Stelle im Absatz; Select-Listen werden als Text gezeigt, das
 Auswählen einer anderen Option ist noch nicht gebaut; `dispatchKeyEvent` für
 Seiten, die auf Tastendrücke statt auf `requestSubmit` hören.
 
-**P6 - Schalter und Regel** (`suntoad-6ao.8`, gebaut am 2026-11-27):
-`-renderer=auto|engine|cdp`, Vorgabe `auto`. Die Regel, die jetzt gilt:
+**P6 - Schalter und Regel** (`suntoad-6ao.8`, gebaut am 2026-11-27, am selben
+Tag von Martin korrigiert): Der eigene Browser ist immer die Vorgabe. Der
+kopflose Browser wird auf Anfrage genommen, nie von selbst:
 
-| `auto` und ... | Weg | warum |
-| --- | --- | --- |
-| Webadresse (http, https), `-plain` | cdp | moderne Seiten entstehen erst im Browser; der Text ist vollständiger (Wikipedia 349 statt 301 Zeilen, todomvc mit App-Text) |
-| Webadresse, Bildschirm | engine | der CDP-Bildschirm ist ein Lesebildschirm; Puffer, Verlauf und `:Befehle` hat nur der Engine-Weg (`suntoad-6ao.5`) |
-| lokale Datei, PDF, EPUB, DOCX, Markdown | engine | unsere Leser lesen das besser als jeder Browser, und ein lokales HTML hat kein Skript, auf das man warten müsste |
-| obscura fehlt | engine, mit Meldung | `obscura nicht gefunden - lese mit der Engine (OBSCURA_PATH setzen)` |
-| obscura startet nicht | engine, mit Meldung | `cdp nicht verfügbar - lese mit der Engine` - der Browser ist eine Bequemlichkeit, keine Bedingung |
+- `-cdp` (gleichbedeutend `-renderer=cdp`) für einen Lauf
+- `:cdp` im laufenden Browser schaltet um: die Seite geht an den kopflosen
+  Browser, `:cdp` im Lesebildschirm gibt sie an den eigenen Browser zurück.
+  `:cdp on` und `:cdp off` sagen ausdrücklich, was gemeint ist; ein Wort, das
+  schon gilt, wird nur gemeldet.
+- Beim Umschalten wird die Seite unter derselben Adresse neu gelesen. Die
+  Leseposition geht dabei verloren - zwei Bildschirme, zwei Zustände; das ist
+  ehrlicher als eine Position, die auf der anderen Seite nichts bedeutet.
 
-Das weicht vom ersten Entwurf ab, der "Engine zuerst, CDP nur bei zu wenig Text"
-vorsah. Zwei Messungen haben die Regel gedreht: der CDP-Weg ist a) inhaltlich
-der bessere Leser für Skript-Seiten und b) mit Settle rund 1,5 bis 2 s langsamer.
-"Engine zuerst" hätte also auf jeder Seite die langsamere Variante zweimal
-bezahlt - erst laden, dann feststellen, dass zu wenig Text da ist, dann noch
-einmal im Browser.
+Ein erster Entwurf hatte CDP als Vorgabe für Webadressen mit `-plain`. Martin
+hat das am 2026-11-27 zurückgenommen: "cdp soll nicht auto default sein, das ist
+immer der eigene browser." Der Grund liegt auf der Hand - der eigene Browser ist
+das Produkt, der kopflose Browser ein zweiter Leser, der noch nicht alles kann
+(keine Puffer, kein Verlauf über mehrere Seiten, kein Speichern als PDF).
 
-`-renderer=engine` und `-renderer=cdp` überschreiben die Regel ganz; ein
-unbekannter Wert liest mit der Engine und sagt es.
+`st -plain URL` liest damit wieder mit dem eigenen Browser, wie vor dem
+26.11.-Umbau. `-cdp -plain URL` gibt den Text des kopflosen Browsers.
 
 ### Kosten und Fallen, die jetzt schon feststehen
 

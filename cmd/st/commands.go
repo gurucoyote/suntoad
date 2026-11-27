@@ -31,6 +31,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	}
 	name, rest := splitCommand(line)
 	switch name {
+	case "cdp":
+		a.askCDP(rest)
 	case "q", "quit":
 		// While editing, :q leaves the editor and keeps the browser running.
 		if a.edit != nil {
@@ -496,6 +498,8 @@ func helpPage() *browser.Page {
 		":y [a-z] datei   die Auswahl (V) in eine Datei schreiben",
 		":pa [a-z] datei  ein Register an eine Datei anhaengen (p setzt im Editor ein)",
 		":pandoc [alle]    ob pandoc da ist und welche Formate es liest",
+		":cdp [on|off]     die Seite mit dem kopflosen Browser (obscura) lesen, oder",
+		"                 zurueck in diesen; ohne Wort umschalten",
 		":reload           die Seite neu laden (auch: r, :e)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

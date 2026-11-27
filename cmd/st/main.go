@@ -9,9 +9,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
-	"net/url"
 	"os"
 	"os/signal"
 	"slices"
@@ -27,7 +27,6 @@ import (
 	"suntoad/internal/browser"
 	"suntoad/internal/docread"
 	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/render/cdp"
 	"suntoad/internal/ui/input"
 	"suntoad/internal/ui/prompt"
 	"suntoad/internal/viewer"
@@ -72,8 +71,9 @@ func main() {
 	fetchModels := flag.Bool("fetch-ocr-models", false, "download the OCR models into the profile and check them, then exit")
 	ocrCache := flag.Bool("ocr-cache", true, "keep the pages read of a scan, so a second visit costs nothing (-ocr-cache=false to switch off)")
 	showPandoc := flag.Bool("pandoc", false, "list pandoc and the formats it can read, then exit")
-	renderer := flag.String("renderer", "auto", "auto (cdp for web pages, engine for files), engine (own layout) or cdp (obscura/Chrome through the DevTools Protocol)")
-	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -renderer=cdp (empty = start obscura)")
+	renderer := flag.String("renderer", "engine", "engine (our own browser, the default) or cdp (obscura/Chrome through the DevTools Protocol)")
+	cdp := flag.Bool("cdp", false, "read through the headless browser for this run (same as -renderer=cdp)")
+	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -cdp (empty = start obscura)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
 	flag.Parse()
 
@@ -105,7 +105,7 @@ func main() {
 	}
 
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: st [-renderer auto|engine|cdp] [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		fmt.Fprintln(os.Stderr, "       st -pandoc                                      (what pandoc can read)")
 		os.Exit(2)
@@ -142,110 +142,114 @@ func main() {
 	if w == 0 {
 		w = 80
 	}
-	// Which way reads this target: auto sends web pages through the headless
-	// browser and keeps files on our own readers (suntoad-6ao.8).
-	way, note := decideRenderer(*renderer, target, *cdpURL, !*plain)
+	// Our own browser is the way, always. The headless browser is asked for, by
+	// -cdp (or -renderer=cdp) and while browsing by :cdp - and :cdp brings the
+	// reader back to our browser again.
+	way, note := initialWay(*renderer, *cdp)
 	if note != "" {
 		statusLine(note)
 	}
-	// The CDP way has its own two shapes: -plain prints, otherwise the reading
-	// screen. The full browser screen comes with the renderer interface
-	// (suntoad-6ao.5).
-	if way == "cdp" {
-		session, err := openCDP(ctx, *cdpURL, target, w)
-		if err != nil {
-			// Ctrl-C or SIGTERM is not a failure to report: it is the user
-			// ending the run (suntoad-6ao.1).
-			if ctx.Err() != nil {
-				os.Exit(130)
-			}
-			if *renderer == "auto" {
-				// The headless browser is a convenience, not a condition: if it
-				// will not start, the page is still read, by the engine.
-				statusLine("cdp nicht verfügbar - lese mit der Engine")
-			} else {
-				fmt.Fprintf(os.Stderr, "st: %v\n", err)
-				os.Exit(1)
-			}
-		} else {
-			defer session.Close()
-			if *plain {
+	for {
+		if *plain {
+			// One run, no switching: -plain prints and ends.
+			if way == "cdp" {
+				session, err := openCDP(ctx, *cdpURL, target, w)
+				if err != nil {
+					// Ctrl-C or SIGTERM is not a failure to report: it is the
+					// user ending the run (suntoad-6ao.1).
+					if ctx.Err() != nil {
+						os.Exit(130)
+					}
+					fmt.Fprintf(os.Stderr, "st: %v\n", err)
+					os.Exit(1)
+				}
 				for _, l := range session.page.Lines() {
 					fmt.Println(l.Text)
 				}
 				statusLine(session.note)
 				prof.Visit(session.page.URL(), session.page.Title())
+				session.Close()
 				return
 			}
-			if err := runCDPReader(ctx, session, w); err != nil {
+			pctx, cancel := context.WithTimeout(ctx, *timeout)
+			page, err := browser.LoadWith(pctx, sess, target, w, statusLine)
+			cancel()
+			if err != nil {
 				fmt.Fprintf(os.Stderr, "st: %v\n", err)
 				os.Exit(1)
 			}
+			for _, l := range page.Lines {
+				fmt.Println(l.Text)
+			}
+			prof.Visit(page.URL, page.Title)
 			return
 		}
-	}
-	if *plain {
-		ctx, cancel := context.WithTimeout(ctx, *timeout)
-		defer cancel()
-		page, err := browser.LoadWith(ctx, sess, target, w, statusLine)
+		var sw *switchRequest
+		var err error
+		if way == "cdp" {
+			sw, err = runCDPWay(ctx, *cdpURL, target, w)
+		} else {
+			sw, err = runEngineWay(ctx, sess, prof, target, w, *timeout)
+		}
 		if err != nil {
+			if ctx.Err() != nil {
+				os.Exit(130)
+			}
 			fmt.Fprintf(os.Stderr, "st: %v\n", err)
 			os.Exit(1)
 		}
-		for _, l := range page.Lines {
-			fmt.Println(l.Text)
+		if sw == nil {
+			return
 		}
-		prof.Visit(page.URL, page.Title)
-		return
-	}
-	if err := run(ctx, sess, prof, target, w, *timeout); err != nil {
-		fmt.Fprintf(os.Stderr, "st: %v\n", err)
-		os.Exit(1)
+		target, way = sw.url, sw.way
 	}
 }
 
-// decideRenderer says which way reads a target, and what the visitor should know
-// about that choice.
-//
-//	auto: a web page (http, https) goes through the headless browser, because that
-//	      is where the web of today works; a file stays with our readers, which
-//	      read PDF, EPUB, DOCX, Markdown and text better than any browser, and a
-//	      local HTML file has no scripts worth waiting for.
-//	engine, cdp: the visitor's word, no second guessing.
-//
-// interactive says the visitor wants the full browser screen, which today only the
-// engine has: buffers, history, commands, forms in place. The CDP screen is a
-// reading screen (suntoad-6ao.5 has the rest), so auto keeps it for what it is
-// good at - text - and not as a surprise replacement for the browser.
-func decideRenderer(mode, target, cdpURL string, interactive bool) (way, note string) {
-	switch mode {
-	case "engine":
-		return "engine", ""
-	case "cdp":
-		return "cdp", ""
-	case "auto":
-		if !isWebAddress(target) {
-			return "engine", ""
-		}
-		if interactive {
-			return "engine", ""
-		}
-		if cdpURL == "" && cdp.FindObscura() == "" {
-			return "engine", "obscura nicht gefunden - lese mit der Engine (OBSCURA_PATH setzen)"
-		}
-		return "cdp", ""
-	}
-	return "engine", fmt.Sprintf("unbekannter Renderer %q - lese mit der Engine", mode)
+// switchRequest is the one way out of a screen that is not "quit": the visitor
+// asked for the other renderer with :cdp.
+type switchRequest struct {
+	way string // "cdp" or "engine"
+	url string
 }
 
-// isWebAddress is http or https and nothing else: a file, a scan, a Markdown
-// note has a better reader here than the browser.
-func isWebAddress(target string) bool {
-	u, err := url.Parse(target)
+func (s *switchRequest) Error() string { return "switch to " + s.way }
+
+// runEngineWay is our own browser, screen and keys (suntoad-6ao.8).
+func runEngineWay(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, w int, op time.Duration) (*switchRequest, error) {
+	err := run(ctx, sess, prof, target, w, op)
+	var sw *switchRequest
+	if errors.As(err, &sw) {
+		return sw, nil
+	}
+	return nil, err
+}
+
+// runCDPWay is the headless browser and its reading screen.
+func runCDPWay(ctx context.Context, cdpURL, target string, w int) (*switchRequest, error) {
+	session, err := openCDP(ctx, cdpURL, target, w)
 	if err != nil {
-		return false
+		return nil, err
 	}
-	return u.Scheme == "http" || u.Scheme == "https"
+	defer session.Close()
+	err = runCDPReader(ctx, session, w)
+	var sw *switchRequest
+	if errors.As(err, &sw) {
+		return sw, nil
+	}
+	return nil, err
+}
+
+// initialWay says which way the run starts: our browser, unless the headless one
+// was asked for. A word about anything else.
+func initialWay(renderer string, cdpFlag bool) (way, note string) {
+	if cdpFlag || renderer == "cdp" {
+		return "cdp", ""
+	}
+	if renderer == "engine" || renderer == "auto" {
+		// "auto" was a default once; it now means the default, which is ours.
+		return "engine", ""
+	}
+	return "engine", fmt.Sprintf("unbekannter Renderer %q - lese mit dem eigenen Browser", renderer)
 }
 
 // entry is one place in the history: the page as it was shown, and how far
@@ -291,6 +295,10 @@ type app struct {
 	curCtx context.Context
 	// quit is set by q, Q and Ctrl-C; the loop returns after the key.
 	quit bool
+	// switchWay is set by :cdp: the loop leaves with a switchRequest and the
+	// other renderer takes the same address.
+	switchWay string
+	switchURL string
 	// suspending is true while Ctrl-Z holds the terminal. The pump must not
 	// read a Fini'd screen as a closed terminal in that time.
 	suspending atomic.Bool
@@ -490,10 +498,28 @@ func (a *app) loop(ctx context.Context) error {
 			a.msg = ""
 			a.dispatch(ev)
 			cancel()
+			if a.switchWay != "" {
+				return &switchRequest{way: a.switchWay, url: a.switchURL}
+			}
 			if a.quit {
 				return nil
 			}
 		}
+	}
+}
+
+// askCDP is :cdp in our own browser: the headless one reads the same address, and
+// the screen hands over. Asking for "cdp off" here says the browser already has
+// the page.
+func (a *app) askCDP(arg string) {
+	switch strings.TrimSpace(arg) {
+	case "", "on":
+		a.switchWay = "cdp"
+		a.switchURL = a.page.URL
+	case "off":
+		a.msg = "der eigene Browser liest schon"
+	default:
+		a.msg = "cdp, cdp on oder cdp off"
 	}
 }
 
