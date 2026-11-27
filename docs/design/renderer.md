@@ -363,9 +363,26 @@ nicht an ihre Stelle im Absatz; Select-Listen werden als Text gezeigt, das
 Auswählen einer anderen Option ist noch nicht gebaut; `dispatchKeyEvent` für
 Seiten, die auf Tastendrücke statt auf `requestSubmit` hören.
 
-**P6 - Schalter und Regel** (`suntoad-6ao.8`): `-renderer=engine|cdp|auto`;
-`auto` heißt: Engine zuerst, CDP nur, wenn die Seite unter einer Schwelle Text
-liefert - und die Statuszeile sagt, welcher Weg gelesen hat.
+**P6 - Schalter und Regel** (`suntoad-6ao.8`, gebaut am 2026-11-27):
+`-renderer=auto|engine|cdp`, Vorgabe `auto`. Die Regel, die jetzt gilt:
+
+| `auto` und ... | Weg | warum |
+| --- | --- | --- |
+| Webadresse (http, https), `-plain` | cdp | moderne Seiten entstehen erst im Browser; der Text ist vollständiger (Wikipedia 349 statt 301 Zeilen, todomvc mit App-Text) |
+| Webadresse, Bildschirm | engine | der CDP-Bildschirm ist ein Lesebildschirm; Puffer, Verlauf und `:Befehle` hat nur der Engine-Weg (`suntoad-6ao.5`) |
+| lokale Datei, PDF, EPUB, DOCX, Markdown | engine | unsere Leser lesen das besser als jeder Browser, und ein lokales HTML hat kein Skript, auf das man warten müsste |
+| obscura fehlt | engine, mit Meldung | `obscura nicht gefunden - lese mit der Engine (OBSCURA_PATH setzen)` |
+| obscura startet nicht | engine, mit Meldung | `cdp nicht verfügbar - lese mit der Engine` - der Browser ist eine Bequemlichkeit, keine Bedingung |
+
+Das weicht vom ersten Entwurf ab, der "Engine zuerst, CDP nur bei zu wenig Text"
+vorsah. Zwei Messungen haben die Regel gedreht: der CDP-Weg ist a) inhaltlich
+der bessere Leser für Skript-Seiten und b) mit Settle rund 1,5 bis 2 s langsamer.
+"Engine zuerst" hätte also auf jeder Seite die langsamere Variante zweimal
+bezahlt - erst laden, dann feststellen, dass zu wenig Text da ist, dann noch
+einmal im Browser.
+
+`-renderer=engine` und `-renderer=cdp` überschreiben die Regel ganz; ein
+unbekannter Wert liest mit der Engine und sagt es.
 
 ### Kosten und Fallen, die jetzt schon feststehen
 
