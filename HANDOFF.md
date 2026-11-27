@@ -1024,3 +1024,37 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete, eins mehr),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 09:20: P1 fertig, obscura als Dienst gehaertet
+
+Commit 41e083d, Ticket `suntoad-6ao.1` zu.
+
+- `cdp.Service`: eigener freier Port, eigene Prozessgruppe, `Pdeathsig =
+  SIGKILL` - stirbt st (auch per `kill -9`), stirbt obscura mit; gemessen.
+- `Stop` schickt SIGTERM an die Gruppe und nach zwei Sekunden SIGKILL, ist
+  mehrfach aufrufbar; `Attach` prueft einen benannten Endpunkt (`-cdp-url`,
+  `SUNTOAD_CDP_URL`) und lehnt Schweigen nach drei Sekunden mit klarer Meldung
+  ab, ohne den fremden Prozess anzufassen.
+- `SIGTERM` beendet st so sauber wie Strg-C: Exit 130, keine Fehlermeldung.
+- obscura laeuft mit `--allow-private-network` und `--allow-file-access`, sonst
+  verweigert es `http://127.0.0.1` und `file://`. Port bleibt Loopback.
+- Statuszeile nennt den Browser: "Chrome/145.0.0.0 started in 0.2 s, 2 lines in
+  8.3 s".
+- Tests: eine in der Testdatei gebaute `fakeobscura` (antwortet `/json/version`)
+  fuer Launch/Stop/doppelten Stop, toter Port, `OBSCURA_PATH`.
+
+Naechster Schritt: P2, die Schnittstelle `Renderer`/`View` (`suntoad-6ao.5`) -
+dort bekommt der CDP-Weg auch den Bildschirm statt nur `-plain`.
+
+Was man nicht annehmen darf:
+
+- `--allow-private-network` und `--allow-file-access` sind Zugestaendnisse an
+  einen lokalen Browser; wer obscura fernbedienbar macht, muss sie wieder
+  wegnehmen.
+- Der CDP-Weg liest weiter nur mit `-plain`; der Bildschirm kommt mit P2.
+- Die Test-fakeobscura baut beim Test ein kleines Go-Programm; das kostet eine
+  Sekunde und braucht die Go-Toolchain (kein Netz).
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
