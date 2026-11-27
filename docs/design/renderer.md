@@ -447,3 +447,49 @@ das Produkt, der kopflose Browser ein zweiter Leser, der noch nicht alles kann
   nicht mehr können müssen als CDP selbst, damit Chrome einspringen kann.
 - PDF aus Obscura ist rasterbasiert (JPEG-Seiten). Für getaggte PDFs bleibt
   die eigene Engine der einzige Weg.
+
+## Wie tief der Eingriff wirklich geht (gemessen 2026-11-27)
+
+Frage Martins: "wie tief ist der Eingriff, den Renderer völlig zu lösen?" Die
+Zahlen aus dem Baum, nicht aus dem Gefühl:
+
+    package             Zeilen mit Engine-Bezug   Zeilen im Paket
+    internal/browser         1980                    5244
+    textlayer                1194                    1194
+    internal/pdfdoc           864                    3368
+    internal/epub             620                     944
+    internal/docx             525                    1849
+    fetch                     357                     728
+    cmd/_probe                101                     101
+    zusammen                 5641 von 46127 Go-Zeilen (12 Prozent)
+
+Die Bezüge sind erstaunlich schmal: 268 Stellen, 25 verschiedene Bezeichner aus
+sechs Paketen. Davon ist der Löwenanteil der Baum (`dom.Node` 133 mal,
+`dom.Element` 30, `dom.Parse` 17) - das ist der normale DOM, den jeder Renderer
+liefert. Der Male-Strom ist der zweite Block (`paint.GlyphRun`, `paint.Path`,
+`paint.Rect`, `paint.Mark`, `paint.StructuredCanvas`, zusammen etwa 40 Stellen),
+und genau daran hängen `textlayer` und `internal/pdfdoc`: sie schneiden den
+Strom mit, weil die Engine keinen öffentlichen Weg in ihr Layout gibt.
+
+Drei Tiefen, drei Preise:
+
+1. Bildschirm (Lesen, Verweise, Formulare). Heute schon gelöst: die Naht heißt
+   `pageSource` und hat zwei Fassungen. Ein dritter Renderer kostet hier Fast
+   nichts, weil er nur `Lines`, `Title`, `URL`, `Relayout`, `Click`, `SetText`,
+   `HTML`, `Navigate`, `NewPage` erfüllen muss. Das ist gebaut und erprobt.
+2. Dokumente (PDF getaggt, docx, epub). Das ist die teure Stelle: `textlayer`
+   ist zu 100 Prozent Engine-bezogen, es ist der Mitschneider des Male-Stroms.
+   Ein anderer Renderer mit Tagging müsste denselben Strom in einer gemeinsamen
+   Sprache liefern - ein eigenes Paket für die Aufzeichnung, nicht nur eine
+   Methode in der Naht. Größenordnung: `textlayer` (1194 Zeilen) und der
+   Engine-Teil von `pdfdoc` (864) müssen sich von `paint` lösen können, ohne
+   dass das getaggte PDF ärmer wird. Das ist Wochen, nicht Tage, und der
+   Ausgang (bleibt es so gut lesbar?) ist offen.
+3. Den Renderer ganz durch eigenen Code ersetzen (CSS, Layout, Textmessung).
+   Das ist die Engine neu schreiben - zwei Jahre Arbeit eines fremden Projekts.
+   Dafür gibt es keinen Grund: der Austausch genügt, wenn er an der Naht sitzt.
+
+Ehrlich dazugesagt: Punkt 1 ist fertig, das war der billige Teil. Wer "den
+Renderer völlig lösen" sagt, meint Punkt 2, und dort hängt alles am Male-Strom
+der Engine. Solange `textlayer` den Strom mitschneiden muss, ist der Renderer
+nicht austauschbar, sondern nur die Lesefläche.
