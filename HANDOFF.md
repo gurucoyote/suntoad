@@ -1166,3 +1166,44 @@ Was man nicht annehmen darf:
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-27, 11:45: P5, Formulare ueber CDP
+
+Commit 2140966, Ticket `suntoad-6ao.6` zu (P0 und P5).
+
+- Formularelemente sind eigene Zeilen mit Klartext: `Eingabe: Wikipedia
+  durchsuchen: xyz`, `[x] Kaestchen: Angemeldet bleiben`, `Auswahlliste: Sprache:
+  de`, `Passwort: Passwort: ******` (nie der Wert).
+- Enter auf einem Feld oeffnet die Eingabezeile mit dem aktuellen Wert; getippt
+  wird per `Input.insertText` nach Fokus und `select()`, also als Eingabe - eine
+  Zuweisung an `.value` sehen React-Seiten nicht.
+- Kaestchen und Auswahlknoepfe werden mit Enter geschaltet (ueber den Ref).
+- `S` sendet das Formular ab (`form.requestSubmit`), derselbe Schluessel wie im
+  Engine-Weg.
+- Vor jedem langen Aufruf sagt die Statuszeile, was laeuft ("lade ...",
+  "schreibe in ...", "sende ... ab") - auf dem Screenreader ist das der einzige
+  Hinweis, dass der Browser arbeitet.
+
+Beleg (echter Lauf in tmux): de.wikipedia.org/wiki/Feuilleton, Suchfeld als
+`[Wikipedia durchsuchen] | Enter:aendern S:absenden`, `xyz` eingetippt, Wert
+steht im Feld, `S` schickt ab, die Ergebnisseite "XYZ – Wikipedia" laedt.
+
+Naechster Schritt: P6, der Schalter (`suntoad-6ao.8`): `-renderer=auto`,
+CDP als Vorgabe, Engine als Rueckfall; danach die Reste aus `.6`: Felder an
+ihrer Stelle im Absatz, Auswahl aus Select-Listen, `dispatchKeyEvent` fuer
+Seiten ohne `requestSubmit`.
+
+Was man nicht annehmen darf:
+
+- Felder stehen hinter dem Text, nicht an ihrer Stelle im Absatz (bewusst:
+  Lesereihenfolge vor Nachbau des Layouts).
+- Eine Auswahlliste zeigt nur die gewaehlte Option; eine andere Option ist noch
+  nicht waehlbar.
+- Seiten, die auf echte Tastendruecke statt auf `requestSubmit` hoeren, koennen
+  das Absenden verweigern - dann fehlt `dispatchKeyEvent`.
+- Der Lesebildschirm hat weiterhin keinen Verlauf ueber mehrere Puffer, kein
+  `:Befehl`, kein Speichern; das ist der Rest von `suntoad-6ao.5`.
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (35 Pakete),
+`scripts/build.sh` exit 0.
