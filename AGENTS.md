@@ -91,6 +91,9 @@ keeps a one-line trace to this repository. The prose that led there stays in
   questions, deliberately without a promise.
 - `docs/design/pandoc.md`: pandoc als optionale Quelle fuer Formate, die
   suntoad nicht selbst liest - Reihenfolge, Grenzen, Belege.
+- `docs/design/ui-schichten.md`: the draft for stage 2 - the writers (pdfdoc,
+  docx, epub) behind one seam, `doc.Document` and `docout`, plus what the seam
+  really needs (settle, refs, relayout). Tickets, no code (suntoad-dsj).
 - `docs/design/pdf-forms.md`: fillable PDF forms (AcroForm) from HTML forms,
   with what the two libraries do and do not offer. Epic suntoad-kpo.
 - `docs/messungen.md`: measured numbers with the command that produced them.
