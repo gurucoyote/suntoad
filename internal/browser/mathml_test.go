@@ -68,3 +68,33 @@ func TestUnescapeMathOnlyInsideFormulas(t *testing.T) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 }
+
+// TestMarkdownViewTurnsFootnotesIntoMarkdownFootnotes: the marker stays in the
+// text as [^1], the note becomes a definition at the end, and the note list does
+// not repeat it.
+func TestMarkdownViewTurnsFootnotesIntoMarkdownFootnotes(t *testing.T) {
+	sess := fetch.New()
+	p, err := LoadWith(context.Background(), sess, "../../testdata/footnotes.html", 70, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if err := p.SetDisplay(DisplayMD, sess, context.Background(), 70); err != nil {
+		t.Fatalf("markdown view: %v", err)
+	}
+	md := strings.Join(lineTexts(p.Lines), "\n")
+	if !strings.Contains(md, "Beleg[^1]") {
+		t.Fatalf("the marker is not in place:\n%s", md)
+	}
+	if !strings.Contains(md, "[^1]: Erste Quelle, ein Buch aus dem Jahr 1999.") {
+		t.Fatalf("the first note is not a definition:\n%s", md)
+	}
+	if !strings.Contains(md, "[^2]: Zweite Quelle, ein Aufsatz.") {
+		t.Fatalf("the second note is not a definition:\n%s", md)
+	}
+	if n := strings.Count(md, "Erste Quelle"); n != 1 {
+		t.Fatalf("the note text appears %d times, want once:\n%s", n, md)
+	}
+	if strings.Contains(md, "↑") {
+		t.Fatalf("the return arrow is in the text:\n%s", md)
+	}
+}

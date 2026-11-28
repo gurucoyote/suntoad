@@ -48,6 +48,8 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `internal/readable/`: the page cut down to its article (`:display artikel`,
   `st -plain -read`), with the safety net from lait: an extraction that keeps
   less than 40 percent of the page's words is refused (`docs/design/artikelansicht.md`).
+- `internal/footnotes/`: footnote markers to Markdown footnotes (`[^1]` in the
+  text, `[^1]: text` at the end), the note list entry is removed with them.
 - `internal/mathml/`: MathML to LaTeX before a page is read, so a formula stays a
   formula in the Markdown and article views (ported from lait, `docs/design/artikelansicht.md`).
 - `internal/htmlmd/`: HTML to Markdown, taken from akmesh 2026-11-25, the writer

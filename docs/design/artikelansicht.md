@@ -97,3 +97,25 @@ Herkunft: lait `pkg/webfetch/mathml.go` und `rewriteMath` (Commit 79db922).
 Zwei kleine Verbesserungen beim Port: `mroot` behaelt seinen Wurzelexponenten
 (`\sqrt[3]{8}` statt `\sqrt{8}`), und Zahlen bleiben Zahlen (`\frac{9+1}{8}`
 statt `\frac{\text{9+1}}{8}`).
+
+## Fussnoten als Markdown-Fussnoten (2026-11-28, nachgezogen)
+
+Punkt 3 der Defuddle-Notiz ist gebaut: `internal/footnotes` macht aus
+`<sup><a href="#cite_note-1">[1]</a></sup>` ein `[^1]` im Text und aus dem
+Notiz-Eintrag eine Zeile `[^1]: Text` am Ende.
+
+- der Notiz-Eintrag verschwindet dabei aus der Seite, sonst staende der Text
+  zweimal untereinander (einmal als Liste, einmal als Definition); entfernt wird
+  nur ein Eintrag, der einen Rueckpfeil traegt - das ist das Merkmal einer
+  Fussnotenliste
+- der Markdown-Schreiber setzt vor die Klammern Schraegstriche (`\\[^1\\]`,
+  weil `[` in Markdown einen Verweis beginnt); `unescapeFootnotes` nimmt sie
+  wieder ab
+- ein einfaches `<sup>3</sup>` ohne Verweis bleibt, wie es ist: ohne Ziel gibt es
+  keine Notiz
+
+Beleg (Feuilleton, Wikipedia, 100 Spalten, Markdown-Ansicht): fuenf Definitionen
+am Ende, Marker `[^1]`, `[^2]` mitten im Text, keine Rueckpfeile.
+
+Dazu neu: `st -plain -display read|md|html|artikel URL` - die Ansicht auch ohne
+Bildschirm, damit man eine Ansicht messen kann, ohne sie zu bedienen.

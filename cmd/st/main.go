@@ -74,6 +74,7 @@ func main() {
 	renderer := flag.String("renderer", "engine", "engine (our own browser, the default) or cdp (obscura/Chrome through the DevTools Protocol)")
 	cdp := flag.Bool("cdp", false, "read through the headless browser for this run (same as -renderer=cdp)")
 	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -cdp (empty = start obscura)")
+	displayName := flag.String("display", "", "which view to print with -plain: read, md, html, artikel (empty = read)")
 	readOnly := flag.Bool("read", false, "show only the article, without menus, cookie bars and footers")
 	pdfOut := flag.String("pdf", "", "write a tagged PDF of the page to this file and exit (both ways: engine and cdp)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
@@ -107,7 +108,7 @@ func main() {
 	}
 
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-read] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-read] [-display read|md|html|artikel] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st [-cdp] -pdf FILE URL|FILE                    (tagged PDF of the page)")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		fmt.Fprintln(os.Stderr, "       st -pandoc                                      (what pandoc can read)")
@@ -184,6 +185,17 @@ func main() {
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "st: %v\n", err)
 				os.Exit(1)
+			}
+			if *displayName != "" {
+				view, ok := browser.ParseDisplay(*displayName)
+				if !ok {
+					fmt.Fprintf(os.Stderr, "st: unknown view %q - read, md, html, artikel\n", *displayName)
+					os.Exit(2)
+				}
+				if err := page.SetDisplay(view, sess, ctx, w); err != nil {
+					fmt.Fprintf(os.Stderr, "st: %v\n", err)
+					os.Exit(1)
+				}
 			}
 			if *readOnly {
 				// The article view, headless: same extraction the screen uses

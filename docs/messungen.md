@@ -1878,3 +1878,14 @@ Die Artikelansicht gibt die Formel als Text, den man lesen kann:
 
 Vorher stand dort eine Zahlenkette ohne Bedeutung (siehe
 docs/defuddle-verstehen.md in /root/docs: "σ2=9+1+1+1+0+0+4+168=328=4").
+
+## Fussnoten in der Markdown-Ansicht (2026-11-28)
+
+    st -plain -display md -cols 100 https://de.wikipedia.org/wiki/Feuilleton
+
+    Definitionen am Ende      5
+    Marker im Text            [^1], [^2]
+    Rueckpfeile in der Ausgabe  0
+
+Vorher standen die Nummern als "[1]" im Text und die Notizen als Liste am Ende,
+ohne Verbindung zwischen beiden.

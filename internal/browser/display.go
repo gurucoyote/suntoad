@@ -16,7 +16,10 @@ import (
 	"regexp"
 	"strings"
 
+	"golang.org/x/net/html"
+
 	"suntoad/fetch"
+	"suntoad/internal/footnotes"
 	"suntoad/internal/htmlmd"
 	"suntoad/internal/mathml"
 	"suntoad/nav"
@@ -104,6 +107,37 @@ var (
 	htmlField = regexp.MustCompile(`(?i)<(input|select|textarea)[\s>]`)
 )
 
+// footnoteMarker matches a footnote marker as the converter escapes it:
+// "\[^1\]" instead of "[^1]".
+var footnoteMarker = regexp.MustCompile(`\\\[\^(\d{1,3})\\\]`)
+
+// unescapeFootnotes takes the escaping off a footnote marker. The converter
+// escapes the brackets, because in Markdown a bracket starts a link - right for
+// a document, wrong for a marker whose whole point is to be recognised.
+func unescapeFootnotes(md string) string {
+	return footnoteMarker.ReplaceAllString(md, "[^$1]")
+}
+
+// prepare rewrites a page's HTML for the text views: formulas become LaTeX and
+// footnote markers become Markdown footnotes. The note definitions come back to
+// be put after the text. A page with neither is returned untouched and unparsed.
+func prepare(page string) (string, []string) {
+	if !strings.Contains(page, "<math") && !strings.Contains(page, "<sup") {
+		return page, nil
+	}
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		return page, nil
+	}
+	mathml.Rewrite(doc)
+	defs := footnotes.Rewrite(doc)
+	var b strings.Builder
+	if err := html.Render(&b, doc); err != nil {
+		return page, nil
+	}
+	return b.String(), defs
+}
+
 // unescapeMath takes the Markdown escaping off the LaTeX inside $...$.
 //
 // Why: the converter escapes every backslash, because in Markdown a backslash
@@ -134,13 +168,14 @@ func unescapeMath(md string) string {
 // marker, links as [text](target). Every link keeps its target, so Enter opens
 // what the line names.
 func markdownLines(page, base string, cols int) []Line {
-	// MathML first: a formula that arrives as a character run cannot be
-	// repaired later, and the converter has no handling for it.
-	source, err := mathml.RewriteHTML(bodyOnly(page))
-	if err != nil {
-		source = bodyOnly(page)
+	// Formulas and footnotes first: a formula that arrives as a character run
+	// cannot be repaired later, and a note marker without its text is a number
+	// nobody can follow.
+	source, defs := prepare(bodyOnly(page))
+	md := unescapeFootnotes(unescapeMath(htmlmd.ConvertGFM(source)))
+	if len(defs) > 0 {
+		md = strings.TrimRight(md, "\n") + "\n\n" + strings.Join(defs, "\n") + "\n"
 	}
-	md := unescapeMath(htmlmd.ConvertGFM(source))
 	var out []Line
 	for text := range strings.SplitSeq(md, "\n") {
 		text = strings.TrimRight(text, " \t")
