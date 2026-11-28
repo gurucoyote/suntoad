@@ -1749,3 +1749,39 @@ CDP-Weg deckt das ab).
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (37 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-28, 11:00: breite Tabellen senkrecht (suntoad-045 zu)
+
+Commit 0a2f585.
+
+Entscheidung Martins: senkrechte Form mit Feldnamen. Gebaut in beiden Wegen:
+
+- Markdown: `flattenWideTables` setzt die Tabelle im DOM um - eine Zelle kann
+  einen Zeilenumbruch enthalten, im Markdown-Text schnitte ein Schnitt an "|"
+  durch Zellen
+- CDP: `setTablesUpright` in `wrapLines`, die Kopfzeile traegt dort "TH", damit
+  die Spaltennamen bekannt sind
+- eine Tabelle, die ins Fenster passt, bleibt Tabelle; sonst je Zeile ein Block,
+  je Feld eine Zeile "Feldname: Wert"
+- nur regelmaessige Tabellen (eine Kopfzeile, keine verbundenen Zellen, gleiche
+  Zellenzahl in jeder Zeile). Wikipedias Staatenliste hat rowspan/colspan und
+  bleibt Raster - dort stuenden Werte sonst unter falschem Namen; ihre
+  Fortsetzungszeilen tragen jetzt vier Leerzeichen Einzug
+
+Belege: testdata/wide-table.html bei 40 Spalten senkrecht, bei 100 Spalten
+Raster, in beiden Wegen; Tests `TestWideTableIsSetUpright` in
+internal/browser und internal/render/cdp.
+
+Damit ist die Defuddle-Notiz abgearbeitet: MathML (zu), Fussnoten (zu), Tabellen
+(zu, mit der Einschraenkung oben), Nachlade-Aufloesung (deckt der CDP-Weg ab).
+
+Offen
+
+1. `suntoad-6ao.7` Punkt 2: Ref als stabiler Schluessel ueber Lesevorgaenge
+2. `suntoad-dsj`: Schreiber hinter die Naht (nur Ordnung)
+3. Neue Ansicht `-display` steht in der Hilfe; eine kurze Beschreibung im
+   Handbuch fehlt noch (README oder docs/design/artikelansicht.md ist da)
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (37 Pakete),
+`scripts/build.sh` exit 0.
