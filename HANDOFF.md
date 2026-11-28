@@ -1785,3 +1785,39 @@ Offen
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (37 Pakete),
 `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-28, 22:00: Ref-Schluessel und Stufe-2-Entwurf
+
+Commits eeb9d1c (Ref), a35fe39 (Entwurf).
+
+Ref haelt ueber einen Umbau (suntoad-6ao.7 zu, damit auch der Epic-Punkt)
+
+- die Ref-Nummer lebt auf `window.__stRefSeq`; ein Element mit `data-st-ref`
+  behaelt seine Nummer ueber Lesevorgaenge
+- ein Relayout zaehlt nicht als neuer Lesevorgang (`RefGen` bleibt), ein Klick
+  oder ein neues Dokument schon - sonst verweigert die Ansicht das Tippen in ein
+  Feld, das noch dasteht
+- Click, SetText, SubmitField, SetChoice haengen alle an `data-st-ref`
+- live belegt: `TestLiveRefsSurviveARelayout` (Obscura, testdata/form.html):
+  Feld "Suchbegriff" behaelt Ref 2 ueber 80 auf 40 Spalten und nimmt danach Text
+  an; ein nie vergebener Ref wird nicht geklickt
+- Doku: docs/design/renderer.md, "Der Ref-Schluessel haelt ueber einen Umbau"
+
+Stufe 2 (suntoad-dsj zu, Entwurf, kein Code)
+
+- `docs/design/ui-schichten.md`: Befund - die Schreiber (pdfdoc, docx, epub)
+  nehmen schon HTML als Bytes, dreimal da ist der Weg dorthin (cdpsave.go,
+  pdfout.go, convert.go), und docread ist von keinem der beiden Wege erreichbar
+- Schnitt: `doc.Document` mit `FromPage`/`FromFile`, `docout` mit PDF/DOCX/HTML
+  aus einem Eingang, plus die sechs Punkte, die die Naht wirklich braucht
+- vier Tickets geschnitten: suntoad-dcw (internal/doc, zuerst), suntoad-sg3
+  (docout), suntoad-5zm (cmd/st benutzt beide), suntoad-dh0 (Punkte nach
+  renderer.md); Abhaengigkeiten gesetzt
+- offene Frage im Dokument: bleibt `pdfdoc.BuildURL` ein eigener Eingang in
+  docout (vermutlich ja - doppeltes Setzen kostet Zeit und gewinnt nichts)
+
+Naechster Schritt: suntoad-dcw bauen (klein, offline pruefbar).
+
+Pruefkette: gofmt leer, vet, test ./... gruen (37 Pakete), `scripts/build.sh`
+exit 0. Arbeitsbaum sauber.
