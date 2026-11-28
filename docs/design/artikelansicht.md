@@ -119,3 +119,33 @@ am Ende, Marker `[^1]`, `[^2]` mitten im Text, keine Rueckpfeile.
 
 Dazu neu: `st -plain -display read|md|html|artikel URL` - die Ansicht auch ohne
 Bildschirm, damit man eine Ansicht messen kann, ohne sie zu bedienen.
+
+## Tabellen im Markdown-Weg (2026-11-28, geprueft)
+
+Punkt 2 der Defuddle-Notiz galt fuer KleinKais html-to-markdown ohne
+Tabellen-Plugin. Unser Schreiber ist ein anderer (`internal/htmlmd` aus akmesh)
+und gibt Tabellen richtig aus:
+
+    Name | Wert
+    --- | ---
+    Alpha | 1
+    Beta | 2
+
+An der Wikipedia-Liste der Staaten Europas stehen bei 120 und bei 200 Spalten
+je 275 Zeilen mit Zellen. Verloren geht also nichts.
+
+Was auffaellt, ist etwas anderes: eine Tabellenzeile, die breiter ist als das
+Fenster, wird umbrochen, und die Fortsetzungszeile beginnt mit " | ". Aus einer
+Kopfzeile mit sieben Spalten werden so mehrere Zeilen, die wie eigene Zellen
+aussehen:
+
+     | Amtssprache
+     | Regional- und Minderheitensprache
+     | Hauptstadt
+
+Das ist kein Fehler des Schreibers, sondern des Umbruchs danach. Eine Loesung
+ist eine Entscheidung: eine breite Zeile ungebrochen lassen (dann schneidet der
+Bildschirm sie ab, und ein Screenreader bekommt den Rest nicht) oder je Zeile
+ein Feld pro Zeile setzen, also senkrecht statt nebeneinander. Die zweite Form
+liest sich in einem schmalen Fenster besser und verliert den Zusammenhang der
+Zeile. Ticket suntoad-9tq; die Entscheidung liegt bei Martin.
