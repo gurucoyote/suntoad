@@ -281,6 +281,7 @@ func wrapLines(lines []Line, cols int) []Line {
 	if cols <= 0 {
 		return lines
 	}
+	lines = setTablesUpright(lines, cols)
 	out := make([]Line, 0, len(lines)+len(lines)/3)
 	prevTag := ""
 	for _, l := range lines {
@@ -563,6 +564,71 @@ type domLink struct {
 	Href string `json:"href"`
 }
 
+// setTablesUpright sets a table whose row does not fit the window upright: one
+// line per field, each with its column's name in front, rows separated by a blank
+// line (Martin, 2026-11-28, suntoad-045).
+//
+// A row that fits stays a row of "a | b | c": the grid is the shorter form when
+// there is room, and the CDP way knows no cell spans, so the names always fit the
+// columns here.
+func setTablesUpright(lines []Line, cols int) []Line {
+	out := make([]Line, 0, len(lines))
+	var names []string
+	for i := 0; i < len(lines); {
+		if lines[i].Tag != "TR" && lines[i].Tag != "TH" {
+			out = append(out, lines[i])
+			i++
+			continue
+		}
+		start := i
+		for i < len(lines) && (lines[i].Tag == "TR" || lines[i].Tag == "TH") {
+			i++
+		}
+		group := lines[start:i]
+		header := []Line(nil)
+		if group[0].Tag == "TH" {
+			names = strings.Split(group[0].Text, " | ")
+			header = group[:1]
+			group = group[1:]
+		}
+		if len(group) == 0 {
+			out = append(out, lines[start:i]...)
+			continue
+		}
+		widest := 0
+		for _, row := range group {
+			if n := len([]rune(row.Text)); n > widest {
+				widest = n
+			}
+		}
+		if widest <= cols {
+			// It fits: the header row is read as a row, like the others.
+			out = append(out, header...)
+			out = append(out, group...)
+			continue
+		}
+		for _, row := range group {
+			fields := strings.Split(row.Text, " | ")
+			for c, field := range fields {
+				name := fmt.Sprintf("Feld %d", c+1)
+				if c < len(names) && strings.TrimSpace(names[c]) != "" {
+					name = strings.TrimSpace(names[c])
+				}
+				f := row
+				f.Text = name + ": " + field
+				// The first field of a row opens a block, so a blank line separates
+				// the rows; the others follow it without a gap.
+				f.Tag = "TD"
+				if c == 0 {
+					f.Tag = "P"
+				}
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
 // linesFromDOM turns domScript's answer into lines.
 func linesFromDOM(raw json.RawMessage) []Line {
 	var entries []domLine
@@ -608,6 +674,16 @@ func linesFromDOM(raw json.RawMessage) []Line {
 	return mergeCells(out)
 }
 
+// allHeader says whether every cell of a row is a header cell.
+func allHeader(cells []Line) bool {
+	for _, c := range cells {
+		if c.Tag != "TH" {
+			return false
+		}
+	}
+	return len(cells) > 0
+}
+
 // isCell says whether a block is a table cell.
 func isCell(tag string) bool { return tag == "TD" || tag == "TH" }
 
@@ -636,7 +712,11 @@ func mergeCells(lines []Line) []Line {
 			continue
 		}
 		merged := row[0]
+		// A row of header cells keeps its mark: the upright form needs the names.
 		merged.Tag = "TR"
+		if allHeader(row) {
+			merged.Tag = "TH"
+		}
 		merged.Links = append([]LinkSpan(nil), row[0].Links...)
 		merged.Click = false
 		for _, cell := range row[1:] {

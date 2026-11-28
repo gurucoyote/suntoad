@@ -98,3 +98,40 @@ func TestMarkdownViewTurnsFootnotesIntoMarkdownFootnotes(t *testing.T) {
 		t.Fatalf("the return arrow is in the text:\n%s", md)
 	}
 }
+
+// TestWideTableIsSetUpright: a table wider than the window becomes blocks of
+// named fields, one block per row; a table that fits stays a table (Martin,
+// 2026-11-28).
+func TestWideTableIsSetUpright(t *testing.T) {
+	sess := fetch.New()
+	p, err := LoadWith(context.Background(), sess, "../../testdata/wide-table.html", 40, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if err := p.SetDisplay(DisplayMD, sess, context.Background(), 40); err != nil {
+		t.Fatalf("markdown view: %v", err)
+	}
+	md := strings.Join(lineTexts(p.Lines), "\n")
+	for _, want := range []string{
+		"Staat: Albanien",
+		"Amtssprache: Albanisch",
+		"Hauptstadt: Tirana",
+		"Einwohner: 2.930.187",
+		"Staat: Andorra",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("%q is missing:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "Staat |") {
+		t.Fatalf("the wide table is still a grid:\n%s", md)
+	}
+	// The narrow table further down still fits and stays one.
+	if !strings.Contains(md, "Name | Wert") {
+		t.Fatalf("the small table was taken apart too:\n%s", md)
+	}
+	// A row's fields stay together: next field right after, next row after a gap.
+	if !strings.Contains(md, "Staat: Albanien\nAmtssprache: Albanisch") {
+		t.Fatalf("the fields of one row are not together:\n%s", md)
+	}
+}

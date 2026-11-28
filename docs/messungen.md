@@ -1889,3 +1889,18 @@ docs/defuddle-verstehen.md in /root/docs: "σ2=9+1+1+1+0+0+4+168=328=4").
 
 Vorher standen die Nummern als "[1]" im Text und die Notizen als Liste am Ende,
 ohne Verbindung zwischen beiden.
+
+## Breite Tabellen senkrecht (2026-11-28)
+
+    st -plain -display md -cols 40 testdata/wide-table.html
+    st -plain -cdp        -cols 40 testdata/wide-table.html
+
+Beide Wege setzen dieselbe Tabelle gleich um: vier Felder je Block, Blocks durch
+eine Leerzeile getrennt, Feldnamen aus der Kopfzeile:
+
+    Staat: Albanien / Amtssprache: Albanisch / Hauptstadt: Tirana / Einwohner: 2.930.187
+
+Bei 100 Spalten bleibt dieselbe Tabelle ein Raster (Kopfzeile plus zwei Daten-
+zeilen), weil 51 Zeichen hineinpassen. Die Wikipedia-Staatenliste (rowspan,
+colspan) bleibt Raster: 275 Zeilen mit Zellen bei 100 und bei 200 Spalten, die
+Fortsetzungen tragen jetzt vier Leerzeichen Einzug.

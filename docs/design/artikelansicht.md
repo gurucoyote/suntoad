@@ -149,3 +149,35 @@ Bildschirm sie ab, und ein Screenreader bekommt den Rest nicht) oder je Zeile
 ein Feld pro Zeile setzen, also senkrecht statt nebeneinander. Die zweite Form
 liest sich in einem schmalen Fenster besser und verliert den Zusammenhang der
 Zeile. Ticket suntoad-9tq; die Entscheidung liegt bei Martin.
+
+## Breite Tabellen: senkrecht, mit Feldnamen (2026-11-28, gebaut)
+
+Entscheidung Martins: die senkrechte Form. Eine Tabelle, deren Zeile breiter ist
+als das Fenster, wird zu Blocks umgesetzt - je Zeile ein Block, je Feld eine
+Zeile mit dem Spaltennamen davor:
+
+    40 Spalten, testdata/wide-table.html:
+
+    Staat: Albanien
+    Amtssprache: Albanisch
+    Hauptstadt: Tirana
+    Einwohner: 2.930.187
+
+    Staat: Andorra
+    ...
+
+Was dabei gilt:
+
+- eine Tabelle, die passt, bleibt eine Tabelle ("Staat | Amtssprache | ..."),
+  weil das Raster die kuerzere Form ist, wenn Platz da ist
+- die Umsetzung passiert im Markdown-Weg im DOM, nicht im Markdown-Text: eine
+  Zelle kann einen Zeilenumbruch enthalten, dann hat der umgewandelte Text keine
+  Zeile je Tabellenzeile mehr und ein Schnitt an "|" schnitte durch Zellen
+- im CDP-Weg macht `setTablesUpright` dasselbe auf den fertigen Zeilen; dort
+  heisst die Kopfzeile "TH" statt "TR", damit die Namen bekannt sind
+- im Markdown-Weg wird nur eine regelmaessige Tabelle umgesetzt: eine Kopfzeile,
+  keine verbundenen Zellen, gleich viele Zellen in jeder Zeile. Wikipedias
+  Staatenliste hat rowspan und colspan - dort stehen die Werte sonst unter dem
+  falschen Namen, und ein falscher Name ist schlimmer als keiner. Solche
+  Tabellen bleiben Raster, ihre Fortsetzungszeilen bekommen vier Leerzeichen
+  Einzug, damit sie nicht wie eigene Zeilen aussehen
