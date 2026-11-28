@@ -1711,3 +1711,41 @@ Was man nicht annehmen darf
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (36 Pakete, internal/mathml
 neu), `scripts/build.sh` exit 0.
+
+
+## Stand 2026-11-28, 04:30: Fussnoten, Tabellen geprueft
+
+Commits 9bf2916 (Fussnoten), 43d4b3d (Tabellen-Befund).
+
+Fussnoten (suntoad-cds, zu)
+
+- `internal/footnotes`: `[^n]` im Text, `[^n]: Text` am Ende; der Notiz-Eintrag
+  verschwindet, aber nur wenn er einen Rueckpfeil traegt
+- `unescapeFootnotes` nimmt die Markdown-Schraegstriche von den Klammern
+- neu: `st -plain -display read|md|html|artikel URL` - eine Ansicht ohne Bildschirm
+- Messung: Feuilleton 5 Definitionen, Marker `[^1]`/`[^2]`, keine Rueckpfeile
+
+Tabellen (suntoad-9tq, offen - Entscheidung Martins)
+
+- Punkt 2 der Defuddle-Notiz galt fuer html-to-markdown ohne Tabellen-Plugin;
+  unser `internal/htmlmd` gibt Tabellen richtig aus (probe.html, 275 Zellenzeilen
+  auf der Wikipedia-Staatenliste bei 120 und 200 Spalten)
+- was auffaellt: eine Zeile breiter als das Fenster wird umbrochen, die
+  Fortsetzung beginnt mit " | ", und eine siebenfeldrige Kopfzeile sieht dann wie
+  mehrere Zellen aus
+- zwei Wege, beide mit Preis: ungebrochen lassen (Bildschirm schneidet ab, der
+  Screenreader bekommt den Rest nicht) oder je Zeile ein Feld pro Zeile
+  (schmal gut lesbar, Zeilenzusammenhang verloren)
+
+Offen
+
+1. `suntoad-9tq` Tabellenumbruch - Martins Entscheidung
+2. `suntoad-6ao.7` Punkt 2: Ref als stabiler Schluessel ueber Lesevorgaenge
+3. `suntoad-dsj`: Schreiber hinter die Naht (nur Ordnung)
+
+Danach ist die Defuddle-Notiz abgearbeitet: MathML zu LaTeX (zu),
+Tabellen (geprueft, Umbruch offen), Fussnoten (zu), Nachlade-Aufloesung (der
+CDP-Weg deckt das ab).
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (37 Pakete),
+`scripts/build.sh` exit 0.
