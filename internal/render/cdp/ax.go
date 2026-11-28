@@ -15,7 +15,7 @@ type Line struct {
 	Link  string // href of the first link on this line
 	Links []LinkSpan
 	List  bool // inside a list item
-	Ref   int  // the element this line came from, valid for one read
+	Ref   int  // the element this line came from, valid as long as it is on the page
 	Click bool // the element can be clicked (button, summary, link)
 	// Field is set when the line is a form control, not text. A field is
 	// something one types into, not something one reads.
@@ -462,7 +462,22 @@ func hasSpaceBefore(runes []rune, from, to int) bool {
 // accessibility tree stays as the fallback for a page whose DOM gives nothing.
 const domScript = `(() => {
   const out = [];
-  let counter = 0;
+  // A Ref must survive a new read: the numbering lives on the window, and an
+  // element that already carries a stamp keeps it. So a Ref taken before a
+  // relayout still points at the same field or button afterwards; only an element
+  // that left the page loses its Ref, and clicking it says so.
+  let seq = window.__stRefSeq = window.__stRefSeq || 0;
+  function stableRef(el) {
+    const had = el.getAttribute('data-st-ref');
+    if (had) {
+      const n = parseInt(had, 10);
+      if (n > 0) return n;
+    }
+    const n = ++seq;
+    el.setAttribute('data-st-ref', String(n));
+    window.__stRefSeq = seq;
+    return n;
+  }
   const blocks = new Set(['H1','H2','H3','H4','H5','H6','P','LI','A','BLOCKQUOTE','PRE','TD','TH','DT','DD','BUTTON','FIGCAPTION','SUMMARY','CAPTION']);
   const skip = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','SVG']);
   function links(el) {
@@ -477,8 +492,7 @@ const domScript = `(() => {
   function fieldEntry(el) {
     const type = (el.getAttribute('type') || '').toLowerCase();
     if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'file') return null;
-    const ref = ++counter;
-    el.setAttribute('data-st-ref', String(ref));
+    const ref = stableRef(el);
     let kind = 'text';
     if (el.tagName === 'SELECT') kind = 'select';
     else if (el.tagName === 'TEXTAREA') kind = 'text';
@@ -522,8 +536,7 @@ const domScript = `(() => {
     if (blocks.has(tag)) {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
       if (t) {
-        const ref = ++counter;
-        el.setAttribute('data-st-ref', String(ref));
+        const ref = stableRef(el);
         out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el), ref: ref, row: r, click: (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || tag === 'LABEL')});
       }
       return;

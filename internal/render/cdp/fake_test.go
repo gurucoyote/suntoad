@@ -326,8 +326,8 @@ func TestDialWithoutBrowser(t *testing.T) {
 	}
 }
 
-// TestRefGenCountsTheReads: every read gives new refs, and the counter tells
-// them apart.
+// TestRefGenCountsTheReads: a read that changes the page counts, a relayout does
+// not - the Refs survive a new width (suntoad-6ao.7, platte 2).
 func TestRefGenCountsTheReads(t *testing.T) {
 	f := &fakeBrowser{dom: []domLine{{Text: "Text", Tag: "P", Ref: 1}}}
 	base := f.start(t)
@@ -345,8 +345,15 @@ func TestRefGenCountsTheReads(t *testing.T) {
 	if err := page.Relayout(ctx, 60); err != nil {
 		t.Fatal(err)
 	}
+	if page.RefGen() != first {
+		t.Fatalf("a relayout counted as a new read: %d, want %d", page.RefGen(), first)
+	}
+	// A click reads the page again and the DOM may be another one: that counts.
+	if err := page.Click(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
 	if page.RefGen() != first+1 {
-		t.Fatalf("after relayout the generation is %d, want %d", page.RefGen(), first+1)
+		t.Fatalf("after the click the generation is %d, want %d", page.RefGen(), first+1)
 	}
 }
 

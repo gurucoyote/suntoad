@@ -20,8 +20,9 @@ type Page struct {
 	title   string
 	lines   []Line
 	cols    int
-	// refGen counts the reads: a Ref belongs to one read, and a key pressed
-	// after the page changed carries the generation it was taken from.
+	// refGen counts the reads that changed the page. A Ref survives a relayout
+	// (its number lives on the element), so a new width does not count as a
+	// change; only a new page or a click that rewrote the DOM does.
 	refGen int
 	// browser is the name the endpoint gave itself, for the status line.
 	browser string
@@ -280,6 +281,7 @@ func (p *Page) settle(ctx context.Context) {
 
 // RefGen is the read a Ref belongs to. Whoever holds a Ref compares this before
 // acting on it: the same number means the element is from the page as it stands.
+// A relayout keeps the number, because the Refs themselves survive it.
 func (p *Page) RefGen() int { return p.refGen }
 
 // Click acts on the element a Ref points at - a button, a summary, a link
@@ -313,6 +315,8 @@ func (p *Page) Click(ctx context.Context, ref int) error {
 	_, _ = p.conn.WaitEvent(wait, "Page.loadEventFired", p.session)
 	cancel()
 	p.lines = nil
+	// A click changed the page, so the read counts: a Ref taken before it belongs
+	// to the page as it was.
 	return p.read(ctx)
 }
 
@@ -331,7 +335,14 @@ func (p *Page) Relayout(ctx context.Context, cols int) error {
 	}); err != nil {
 		return err
 	}
-	return p.read(ctx)
+	// A relayout is a new width on the same page: the Refs stay valid, so the
+	// generation stays too and a key pressed afterwards is not refused.
+	gen := p.refGen
+	if err := p.read(ctx); err != nil {
+		return err
+	}
+	p.refGen = gen
+	return nil
 }
 
 // URL is the address the page ended up at.

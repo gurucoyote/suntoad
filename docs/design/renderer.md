@@ -517,3 +517,29 @@ docs/messungen.md (Wikipedia Feuilleton: 6 Seiten, tagged, 1515 Woerter,
 
 Was das nicht ist: kein Bildvergleich. Zwei PDFs mit gleichem Text koennen
 verschieden umbrechen, weil beide Wege das Dokument neu setzen.
+
+## Der Ref-Schluessel haelt ueber einen Umbau (2026-11-28, platte 2 von 6ao.7)
+
+Der Ref einer Zeile ist eine Nummer, die der DOM-Auszug an das Element schreibt
+(`data-st-ref`). Frueher wurde bei jedem Lesevorgang neu durchnummeriert; damit
+war ein Ref nach einem Relayout (Fensterbreite geaendert) nichts mehr wert, und
+die Ansicht verweigerte das Tippen mit "die Seite hat sich geaendert".
+
+Jetzt gilt:
+
+- die Nummer lebt auf dem Fenster (`window.__stRefSeq`), und ein Element, das
+  schon eine Nummer traegt, behaelt sie - ein Ref zeigt nach einem Relayout auf
+  dasselbe Feld, denselben Knopf
+- `data-st-ref` ist der einzige Schluessel, den `Click`, `SetText`,
+  `SubmitField` und `SetChoice` benutzen; alle vier arbeiten also nach einem
+  Umbau weiter
+- ein Relayout zaehlt nicht als neuer Lesevorgang (`RefGen` bleibt), ein Klick
+  oder ein neues Dokument zaehlt
+- wer auf ein Element zeigt, das die Seite verlassen hat, bekommt eine Meldung
+  ("element N is not on the page any more - read it again"), keine stille
+  Wirkung auf einen Fremden
+
+Beleg: `TestLiveRefsSurviveARelayout` (mit Obscura, `SUNTOAD_LIVE_URL` auf
+`testdata/form.html`) - Feld "Suchbegriff" behaelt Ref 2 ueber einen Umbau von
+80 auf 40 Spalten, nimmt danach Text an, und ein nie vergebener Ref (999999)
+wird nicht geklickt.
