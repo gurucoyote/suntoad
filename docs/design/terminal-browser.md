@@ -193,6 +193,16 @@ h/H, l/L und e/E noch, und ein Paket ohne Abhängigkeit auf Browser oder
 Engine lässt sich einfach hinübernehmen. Der Adapter ist kurz: `navLines` in
 internal/browser beschreibt die Zeilen, mehr nicht.
 
+Eine Grenze, die bleibt und bewusst bleibt (2026-12-01, Martin): fremde
+Schriften ohne Glyphen. Die Engine kennt nur ihre eigenen Familien und den
+Rueckfall DejaVu Sans, CJK ist in `paint/fonts.go` ausdruecklich ausgenommen;
+Glyphen ohne Abbildung werden uebersprungen und als Breite null gemessen, also
+hoert unsere Textschicht die Zeichen nie. Messung und Belege stehen in
+`docs/messungen.md` ("Upstream-Befund"), das Ticket suntoad-h9u ist als bekannte
+Luecke geschlossen. Wer es spaeter angeht, hat zwei Wege: Text fuer glyphenlose
+Bloecke aus dem Dokumentenbaum nehmen (liest, aber Breiten bleiben null) oder
+eine CJK-Schrift nachladen (rund 16 MB, gegen die Nicht-Buendeln-Regel).
+
 Zwei Grenzen, die bleiben: eine Liste beginnt, wo "li" nach etwas anderem als
 "li" kommt - die Textschicht kennt keinen ul-Block, also ist eine Liste ohne
 Einträge unsichtbar. Und der Sprung geht zeilenweise: zwei Links in einer
