@@ -1821,3 +1821,39 @@ Naechster Schritt: suntoad-dcw bauen (klein, offline pruefbar).
 
 Pruefkette: gofmt leer, vet, test ./... gruen (37 Pakete), `scripts/build.sh`
 exit 0. Arbeitsbaum sauber.
+
+
+## Stand 2026-12-01, 09:00: Naht gebaut (doc, docout), Renderer gemessen
+
+Commits f77d15a (Naht), dazu der Renderer-Vergleich in docs/messungen.md.
+
+Naht, drei Tickets zu
+
+- `internal/doc`: `Document {HTML, Base, Title}`, `Page`, `FromPage`,
+  `FromFile` (docread entscheidet weiter), `TitleOf`, `PlainText`
+- `internal/docout`: `PDF`, `PDFWith`, `DOCX`, `HTMLFile`, `Name`, `FileName`;
+  Dateinamen-Regeln und Bildlader sind aus cmd/st hierher gewandert
+- `cmd/st`: `:savePdf/:saveDocx/:saveHtml`, `-pdf` und `any2pdf` gehen ueber
+  beide; `docName`, `absName`, `loadImage` sind aus cmd/st verschwunden
+- `any2html` und `any2md` bleiben bei docread (schreiben eine Datei, kein
+  Dokument, und brauchen die Bildliste) - im Entwurf notiert
+- Beleg: `st -pdf` und `st any2pdf` auf testdata/probe.html ergeben beide 34684
+  Bytes, 139 Zeichen, 1 Verweis
+
+Renderer-Geschwindigkeit (docs/messungen.md)
+
+    example.com         Engine 0,3 s     CDP 1,2 s
+    Wikipedia           Engine 3,1 s     CDP 3,6 s
+    earthsky.org        Engine 19,6 s    CDP 6,7 s
+
+Leichte Seiten: Engine. Volle Seiten: Obscura deutlich vorne, weil der Browser
+schon gerendert hat und nur noch das DOM gelesen wird.
+
+Offen
+
+1. `suntoad-dh0`: die sechs Punkte der Naht nach `docs/design/renderer.md`
+   schreiben (Text, klein)
+2. Neue Ansicht `-display` steht noch nicht im Handbuch/README
+
+Pruefkette: gofmt leer, build, vet, test ./... gruen (39 Pakete),
+`scripts/build.sh` exit 0. Arbeitsbaum sauber.
