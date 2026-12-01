@@ -543,3 +543,30 @@ Beleg: `TestLiveRefsSurviveARelayout` (mit Obscura, `SUNTOAD_LIVE_URL` auf
 `testdata/form.html`) - Feld "Suchbegriff" behaelt Ref 2 ueber einen Umbau von
 80 auf 40 Spalten, nimmt danach Text an, und ein nie vergebener Ref (999999)
 wird nicht geklickt.
+
+
+## Was die Naht wirklich braucht (2026-12-01, suntoad-dh0)
+
+Sechs Punkte, aus dem CDP-Weg gelernt, an einer Stelle. Vorher standen sie
+zwischen drei Dateien verstreut (Entwurf: docs/design/ui-schichten.md).
+
+1. **Settle vor dem Lesen.** Eine Seite, die noch nachlaedt, wird sonst halb
+   gelesen; bei Skript-Seiten (React, todomvc) fehlen dann Zeilen. Der CDP-Weg
+   wartet im Skript auf Ruhe mit einer Obergrenze (3 s), die Engine-Fassung hat
+   das Problem nicht, weil sie das fertige Ergebnis bekommt.
+2. **Refs halten ueber einen Umbau, nicht ueber einen Seitenwechsel.** Die Nummer
+   lebt am Element (`data-st-ref`), ein Relayout zaehlt nicht als neuer
+   Lesevorgang, ein Klick oder ein neues Dokument schon. Ein Ref auf ein
+   Element, das die Seite verlassen hat, meldet das und wirkt auf nichts.
+3. **Relayout ist ein Rueckruf, kein Neuladen.** Ein Breitenwechsel setzt das
+   Ansichtsfenster neu (CDP) oder bricht die Zeilen neu um (Engine); die Seite
+   wird nicht geholt.
+4. **Das HTML ist das lebende DOM, nicht die Antwort des Servers.** Was ein PDF
+   aus einer Skript-Seite braucht, steht nur im DOM nach dem Ausfuehren.
+5. **Ein Puffer hat seine eigenen Zeilen.** Verlauf und Speichern arbeiten auf
+   dem, was gelesen wurde, nicht auf dem, was gerade auf dem Schirm steht.
+6. **Ein Fehler beim Schreiben ist eine Meldung, kein Absturz.** Kein Browser,
+   kein Text, keine Datei: der Weg sagt es und kehrt zurueck.
+
+Wer eine dritte Fassung baut (Chrome statt Obscura), prueft an diesen sechs
+Punkten, ob die Naht wirklich eine ist.

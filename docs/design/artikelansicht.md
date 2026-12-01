@@ -143,12 +143,12 @@ aussehen:
      | Regional- und Minderheitensprache
      | Hauptstadt
 
-Das ist kein Fehler des Schreibers, sondern des Umbruchs danach. Eine Loesung
-ist eine Entscheidung: eine breite Zeile ungebrochen lassen (dann schneidet der
-Bildschirm sie ab, und ein Screenreader bekommt den Rest nicht) oder je Zeile
-ein Feld pro Zeile setzen, also senkrecht statt nebeneinander. Die zweite Form
-liest sich in einem schmalen Fenster besser und verliert den Zusammenhang der
-Zeile. Ticket suntoad-9tq; die Entscheidung liegt bei Martin.
+Das ist kein Fehler des Schreibers, sondern des Umbruchs danach. Entschieden und
+gebaut am 2026-11-28 (suntoad-045, Martins Entscheidung): die senkrechte Form.
+Eine Tabelle, deren Zeile nicht ins Fenster passt, wird zu Blocks - je Zeile ein
+Block, je Feld eine Zeile mit dem Spaltennamen davor. Eine Tabelle, die passt,
+bleibt ein Raster; eine mit verbundenen Zellen ebenfalls, weil dort die Werte
+sonst unter dem falschen Namen stuenden.
 
 ## Breite Tabellen: senkrecht, mit Feldnamen (2026-11-28, gebaut)
 

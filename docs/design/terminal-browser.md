@@ -198,24 +198,42 @@ Zwei Grenzen, die bleiben: eine Liste beginnt, wo "li" nach etwas anderem als
 Einträge unsichtbar. Und der Sprung geht zeilenweise: zwei Links in einer
 Zeile sind ein Ziel, ein Link über zwei Zeilen ist trotzdem eines.
 
-## Offene Fragen (keine davon ist entschieden)
+## Offene Fragen (Stand 2026-12-01 nachgesehen)
 
-- Bildschirmaufbau: entschieden (2026-11-19, Martin): TUI mit tcell, Code von
-  vannevar. Der Abschnitt "Die Anzeige" hält fest, was daraus wurde.
-- Breite: feste Spaltenbreite oder Terminalbreite? Umbrechen von Tabellen
-  ist eine eigene Entscheidung.
-- Formulare: nur Textfelder und Knöpfe, oder auch Mehrfachauswahl und
-  Datei-Upload?
-- JavaScript: die Engine kann es; soll der Browser es zulassen? Für Google
-  ist die Antwort vermutlich ja, für Tempo und Vorhersagbarkeit nein.
-- Login: Cookies leben in der Sitzung im Speicher, das ist gebaut. Ob sie auf
-  die Platte kommen und wohin, ist offen; ein Vorbild liegt in /root/akmesh
-  (internal/net schreibt eine Cookie-Datei im Netscape-Format).
-- Was ist die Abnahme? Ein Vorschlag: eine Google-Suche abschicken, die
-  Ergebnisliste lesen, den ersten Treffer öffnen, zurück, zweiter Treffer.
-  Erst wenn das geht, ist "praxistauglich" belegt.
-- Wird der Browser ein eigenes Kommando (suntoad) oder eine Bibliothek mit
-  Beispiel-Kommando?
+Der Abschnitt stammt vom 2026-11-19. Was inzwischen entschieden oder gebaut ist,
+steht bei der Frage; offen ist nur, was wirklich noch offen ist.
+
+- **Bildschirmaufbau**: entschieden (2026-11-19, Martin): TUI mit tcell, Code von
+  vannevar. Der Abschnitt "Die Anzeige" haelt fest, was daraus wurde.
+- **Breite**: entschieden - die Terminalbreite (`-cols`, Vorgabe 80). Ein
+  Breitenwechsel ist ein Relayout, kein Neuladen. Tabellen, die breiter sind als
+  das Fenster, werden seit 2026-11-28 senkrecht gesetzt (ein Feld je Zeile mit
+  Spaltennamen); das Umbruchproblem ist damit entschieden, nicht offen.
+- **Formulare**: Textfelder, Passwort, Auswahlfeld, Kasten, Radio und Knoepfe
+  sind gebaut, im Engine-Weg wie im CDP-Weg. Offen bleiben zwei seltene Faelle:
+  Mehrfachauswahl (`<select multiple>`) und Datei-Upload. Keines von beiden ist
+  gebaut, keines ist versprochen.
+- **JavaScript**: entschieden durch zwei Wege, nicht durch einen Schalter: die
+  eigene Engine fuehrt kein JavaScript aus (schnell, vorhersagbar, reicht fuer
+  Textseiten), der CDP-Weg liest das lebende DOM eines echten Browsers (auf
+  Anfrage, `-cdp`). Fuer Google half keins von beiden (Abnahme 2026-11-19:
+  Treffer nur per Skript, DuckDuckGo lite traegt).
+- **Login und Cookies**: gebaut. Cookies liegen im Profil (`cookies.json`),
+  localStorage je Origin in `storage.json`, der Verlauf in `history.json`;
+  `SUNTOAD_STATE_HOME` und `-profile` waehlen den Ort.
+- **Abnahme**: gelaufen (suntoad-ihr.5, 2026-11-19). Google faellt aus, DuckDuckGo
+  lite traegt: Feld, Knopf, Trefferliste, Artikel, zurueck auf dieselbe Zeile.
+  Die Abnahme heisst also DuckDuckGo lite und nicht Google. Ein Sprung zum
+  Inhalt ist nicht gebaut und war fuer diese Abnahme nicht noetig; das Ticket
+  nennt ihn als eine moegliche naechste Arbeit, entschieden ist er nicht.
+- **Kommando oder Bibliothek**: entschieden - ein Kommando (`st`) mit
+  Unterbefehlen (`st any2*`), kein Bibliothekspaket mit Beispiel. Die Pakete
+  darunter sind trotzdem getrennt genug, dass ein anderes Kommando sie nutzen
+  koennte.
+
+Was danach noch offen ist, steht ausserhalb dieses Dokuments: die doppelbreiten
+Zeichen (siehe Grenzen unten, ungemessen) und eine dritte Renderer-Fassung
+(Chrome), siehe docs/design/renderer.md.
 
 ## Grenzen, die jetzt schon klar sind
 
