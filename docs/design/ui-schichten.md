@@ -158,3 +158,27 @@ Engine-Weg bei `pdfdoc.BuildURL` und nur der CDP-Weg geht ueber `doc`.
 
 Ein Entwurf, der jede Fassung gleich behandelt, ohne die Unterschiede zu nennen,
 waere hier gelogen; der Unterschied steht deshalb oben als offene Frage.
+
+## Stand 2026-12-01
+
+Ticket 1 (`internal/doc`) gebaut: `Document`, `Page`, `FromPage`, `FromFile`,
+`TitleOf`, `PlainText`. Tests offline (Doppelgaenger statt Browser,
+`testdata/form.html` statt Netz).
+
+Ticket 2 (`internal/docout`) gebaut: `PDF`, `PDFWith` (mit den Flags der
+Kommandozeile und einem eigenen Bilderordner), `DOCX`, `HTMLFile`, `Name`,
+`FileName`. Die Dateinamen-Regeln sind aus `cmd/st` hierher gewandert und haben
+eigene Tests.
+
+Ticket 3 (`cmd/st` benutzt beide) gebaut:
+
+- `:savePdf`, `:saveDocx`, `:saveHtml` gehen ueber `doc.FromPage` und `docout`
+- `st -pdf` (beide Wege) geht ueber `docout.PDF`
+- `st any2pdf` geht ueber `docout.PDFWith` (Flags und Bilderordner bleiben)
+- `st any2html` und `st any2md` bleiben bei `docread` und schreiben selbst: sie
+  geben eine Datei aus, kein Dokument, und brauchen die Bildliste, die
+  `doc.Document` nicht traegt. Das ist Absicht, kein Rest.
+
+Beleg, dass es ein Weg ist: `st -pdf /tmp/p1 testdata/probe.html` und
+`st any2pdf testdata/probe.html -o /tmp/p2.pdf` ergeben beide 34684 Bytes mit
+139 Zeichen und einem Verweis.

@@ -8,12 +8,15 @@ package main
 // bytes. This is a tool for people, not a zoo of one command per pair.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"suntoad/internal/doc"
+	"suntoad/internal/docout"
 	"suntoad/internal/docread"
 	"suntoad/internal/htmlmd"
 	"suntoad/internal/pdfdoc"
@@ -228,15 +231,15 @@ func any2pdfCommand(args []string) bool {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
 	}
-	stats, elapsed, err := pdfdoc.BuildHTML([]byte(page), "file://"+dir+"/", dir, filepath.Base(path), out, opts)
+	res, err := docout.PDFWith(context.Background(), doc.Document{HTML: []byte(page), Base: "file://" + dir + "/", Title: filepath.Base(path)}, out, opts, dir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Fprintf(os.Stderr, "%s: %s -> PDF, wrote %s in %s: glyphs=%d links=%d fields=%d tagged=%v\n",
-		path, format.Name(), out, elapsed.Round(time.Millisecond), stats.Glyphs, stats.Links, stats.Fields, opts.Tagged)
+	fmt.Fprintf(os.Stderr, "%s: %s -> PDF, wrote %s in %s: glyphs=%d links=%d tagged=%v\n",
+		path, format.Name(), res.Path, res.Took.Round(time.Millisecond), res.Glyphs, res.Links, opts.Tagged)
 	if opts.PDFUA {
-		if stats.PDFUA {
+		if res.PDFUA {
 			fmt.Fprintln(os.Stderr, "claimed PDF/UA-1 (pdfuaid:part 1)")
 		} else {
 			fmt.Fprintln(os.Stderr, "no PDF/UA claim: the page names no language")

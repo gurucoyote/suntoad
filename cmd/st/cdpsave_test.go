@@ -52,13 +52,24 @@ func TestSavePDFBuildsATaggedDocument(t *testing.T) {
 }
 
 // TestSaveNamesTheFileAfterThePage: without a name, the title becomes the file
-// name, freed of what a file name cannot hold.
+// name, freed of what a file name cannot hold. The naming itself lives in
+// docout (its own test), this one proves the save uses it.
 func TestSaveNamesTheFileAfterThePage(t *testing.T) {
-	if got := docName("Feuilleton: Kultur / Wissen?", "https://x.test/a", ".pdf"); got != "Feuilleton- Kultur - Wissen-.pdf" {
-		t.Fatalf("the name is %q", got)
+	src := &fakeSource{title: "Feuilleton: Kultur", url: "https://x.test/a", html: "<html><body><p>Text</p></body></html>"}
+	r := newTestReader(t, src)
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := docName("", "https://de.wikipedia.org/wiki/Feuilleton", ".pdf"); got != "Feuilleton.pdf" {
-		t.Fatalf("the name from the address is %q", got)
+	dir := t.TempDir()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(wd)
+	r.command("saveHtml")
+	want := filepath.Join(dir, "Feuilleton- Kultur.html")
+	if _, err := os.Stat(want); err != nil {
+		t.Fatalf("the file is not at %s (Meldung: %q)", want, r.msg)
 	}
 }
 

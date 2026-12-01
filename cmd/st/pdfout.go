@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"suntoad/fetch"
 	"suntoad/internal/browser"
-	"suntoad/internal/pdfdoc"
+	"suntoad/internal/doc"
+	"suntoad/internal/docout"
 )
 
 // writePDF is the headless path to a tagged PDF: an address in, a document out,
@@ -22,10 +22,6 @@ import (
 // einfach auch als gegenkontrolle zum engine renderer"). One flag for both ways,
 // because the comparison is only worth something when the command is the same.
 func writePDF(ctx context.Context, sess *fetch.Session, way, cdpURL, target string, cols int, out string, timeout time.Duration) int {
-	if !strings.HasSuffix(strings.ToLower(out), ".pdf") {
-		out += ".pdf"
-	}
-	path := absName(out)
 	var (
 		html, url, title string
 		note             string
@@ -67,13 +63,12 @@ func writePDF(ctx context.Context, sess *fetch.Session, way, cdpURL, target stri
 		fmt.Fprintf(os.Stderr, "st: %s: no HTML to build a PDF from\n", target)
 		return 1
 	}
-	opts := pdfdoc.Options{Tagged: true, Chrome: pdfdoc.Chrome{Header: true, Footer: true}}
-	stats, took, err := pdfdoc.BuildHTML([]byte(html), url, filepath.Dir(path), title, path, opts)
+	res, err := docout.PDF(ctx, doc.Document{HTML: []byte(html), Base: url, Title: title}, out)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "st: %v\n", err)
 		return 1
 	}
-	fmt.Printf("%s: %d Zeichen, %d Verweise, %.1f s - getaggt\n", path, stats.Glyphs, stats.Links, took.Seconds())
+	fmt.Println(res.Message)
 	if note != "" {
 		statusLine(note)
 	}

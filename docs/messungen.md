@@ -1904,3 +1904,31 @@ Bei 100 Spalten bleibt dieselbe Tabelle ein Raster (Kopfzeile plus zwei Daten-
 zeilen), weil 51 Zeichen hineinpassen. Die Wikipedia-Staatenliste (rowspan,
 colspan) bleibt Raster: 275 Zeilen mit Zellen bei 100 und bei 200 Spalten, die
 Fortsetzungen tragen jetzt vier Leerzeichen Einzug.
+
+## Welcher Renderer ist schneller: Engine oder Obscura (2026-12-01)
+
+Gemessen mit `st -plain` gegen `st -plain -cdp`, 100 Spalten, zwei Laeufe je Weg,
+Obscura schon gestartet:
+
+    Seite                              Engine        CDP
+    example.com                        0,3 s         1,2 s
+    de.wikipedia.org/wiki/Feuilleton   3,1 s         3,6 s
+    earthsky.org (voller Blog)         19,6 s        6,7 s
+
+Bei einer leichten Seite gewinnt die Engine klar (kein Browserstart, kein
+Netzwerk fuer eine zweite Runde). Bei einer volleren Seite kippt es: earthsky.org
+braucht in der Engine 18 bis 20 Sekunden, weil das Layout die ganze Seite setzt,
+waehrend Obscura in 6,7 Sekunden fertig ist - der Browser hat die Seite schon
+gerendert, gelesen wird nur noch das DOM.
+
+Textmenge auf earthsky.org:
+
+    Engine   274 Zeilen, 145 mit Text, 710 Woerter
+    CDP      166 Zeilen, 154 mit Text, 763 Woerter
+
+Der CDP-Weg liest etwas mehr Woerter und faengt mit dem Newsletter-Fenster an,
+das dort als Erstes im DOM steht; die Engine beginnt mit der Kopfzeile, weil sie
+das Overlay nicht zeigt.
+
+Was die Zahlen nicht sagen: die Zeit bis zur ersten Zeile. Beide Wege geben erst
+aus, wenn die ganze Seite gelesen ist.
