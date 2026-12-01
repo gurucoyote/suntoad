@@ -1871,3 +1871,32 @@ Damit ist der UI-Strang ohne offene Textreste: Epic 5ah bleibt nur als Klammer
 offen.
 
 Offen bleibt: `suntoad-dh0` (die sechs Naht-Punkte nach renderer.md).
+
+
+## Stand 2026-12-01, 11:05: Aufraeumen erledigt
+
+Commit 8a363cb.
+
+- docs/design/renderer.md: die sechs Punkte, die die Naht braucht, an einer
+  Stelle (Settle, Refs, Relayout als Rueckruf, lebendes DOM, Puffer-Zeilen,
+  Schreibfehler als Meldung). suntoad-dh0 zu.
+- docs/design/terminal-browser.md: der Abschnitt "Offene Fragen" vom 19.11. auf
+  Stand gebracht. Entschieden bzw. gebaut: Breite (Terminalbreite, Tabellen
+  senkrecht), Formulare bis auf Mehrfachauswahl und Datei-Upload, JavaScript
+  (zwei Wege statt Schalter), Cookies im Profil, Abnahme bei DuckDuckGo lite,
+  ein Kommando st. Offen bleiben nur diese zwei Formularfaelle.
+- docs/design/artikelansicht.md: veraltete Ticketnummer und offene Frage
+  ersetzt; die Tabellenfrage ist suntoad-045 und gebaut.
+
+Damit ist kein Ticket mehr offen ausser den drei Epics als Klammern
+(suntoad-ihr, 5ah, 6ao).
+
+Naechste sinnvolle Schritte
+
+1. doppelbreite Zeichen messen (CJK, Emoji, Kombinationszeichen) - die benannte
+   Grenze in terminal-browser.md ist ungemessen
+2. Chrome als dritte Renderer-Fassung, geprueft an den sechs Naht-Punkten
+3. NVDA-Durchgang des ganzen Bildschirms, Abnahme mit Martin
+
+Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0,
+Arbeitsbaum sauber.
