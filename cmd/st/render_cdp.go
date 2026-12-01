@@ -37,6 +37,8 @@ type pageSource interface {
 	Navigate(ctx context.Context, url string) error
 	Click(ctx context.Context, ref int) error
 	SetText(ctx context.Context, ref int, text string) error
+	SetChoices(ctx context.Context, ref int, texts []string) error
+	SetFiles(ctx context.Context, ref int, paths []string) error
 	SubmitField(ctx context.Context, ref int) error
 	RefGen() int
 	Browser() string
@@ -55,6 +57,12 @@ func (s *cdpSession) Navigate(ctx context.Context, u string) error { return s.pa
 func (s *cdpSession) Click(ctx context.Context, ref int) error     { return s.page.Click(ctx, ref) }
 func (s *cdpSession) SetText(ctx context.Context, ref int, text string) error {
 	return s.page.SetText(ctx, ref, text)
+}
+func (s *cdpSession) SetChoices(ctx context.Context, ref int, texts []string) error {
+	return s.page.SetChoices(ctx, ref, texts)
+}
+func (s *cdpSession) SetFiles(ctx context.Context, ref int, paths []string) error {
+	return s.page.SetFiles(ctx, ref, paths)
 }
 func (s *cdpSession) SubmitField(ctx context.Context, ref int) error {
 	return s.page.SubmitField(ctx, ref)

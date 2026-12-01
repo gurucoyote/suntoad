@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -386,6 +388,12 @@ func (r *cdpReader) fieldHere() bool {
 		r.afterLoad(line.Field.Label)
 		return true
 	}
+	if line.Field.Kind == cdp.FieldMulti {
+		return r.chooseMultiple(line)
+	}
+	if line.Field.Kind == cdp.FieldFile {
+		return r.chooseFile(line)
+	}
 	prefix := line.Field.Label + ": "
 	if len(line.Field.Options) > 1 {
 		// A select list says what it offers: on a screenreader there is no
@@ -404,6 +412,59 @@ func (r *cdpReader) fieldHere() bool {
 	}
 	r.busy("schreibe in " + line.Field.Label)
 	if err := r.source.SetText(r.ctx, line.Ref, value); err != nil {
+		r.msg = err.Error()
+		return true
+	}
+	r.afterLoad(line.Field.Label)
+	return true
+}
+
+// chooseMultiple asks which options a multi select sends, in the same words as
+// the engine path: numbered choices, the answer a list of numbers.
+func (r *cdpReader) chooseMultiple(line cdp.Line) bool {
+	var b strings.Builder
+	b.WriteString(line.Field.Label + " (mehrere, Zahlen mit Komma): ")
+	for i, o := range line.Field.Options {
+		b.WriteString(itoa(i+1) + " " + strings.TrimSpace(o) + "; ")
+	}
+	start := ""
+	if v := strings.TrimSpace(line.Field.Value); v != "" {
+		start = v
+	}
+	answer, ok := r.ask(b.String(), start)
+	if !ok {
+		return true
+	}
+	var texts []string
+	for _, fld := range strings.Split(answer, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(fld))
+		if err != nil || n < 1 || n > len(line.Field.Options) {
+			continue
+		}
+		texts = append(texts, strings.TrimSpace(line.Field.Options[n-1]))
+	}
+	r.busy("wähle in " + line.Field.Label)
+	if err := r.source.SetChoices(r.ctx, line.Ref, texts); err != nil {
+		r.msg = err.Error()
+		return true
+	}
+	r.afterLoad(line.Field.Label)
+	return true
+}
+
+// chooseFile asks for the path of a file on this machine and hands it to the
+// input. Only the CDP way can do this: a script on the page cannot name a file.
+func (r *cdpReader) chooseFile(line cdp.Line) bool {
+	path, ok := r.ask(line.Field.Label+" (Datei): ", line.Field.Value)
+	if !ok {
+		return true
+	}
+	if _, err := os.Stat(path); err != nil {
+		r.msg = path + ": " + err.Error()
+		return true
+	}
+	r.busy("hänge die Datei an")
+	if err := r.source.SetFiles(r.ctx, line.Ref, []string{path}); err != nil {
 		r.msg = err.Error()
 		return true
 	}

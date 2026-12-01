@@ -40,6 +40,8 @@ const (
 	FieldCheck    FieldKind = "checkbox"
 	FieldRadio    FieldKind = "radio"
 	FieldSelect   FieldKind = "select"
+	FieldMulti    FieldKind = "multiselect"
+	FieldFile     FieldKind = "file"
 	FieldPassword FieldKind = "password"
 	FieldOther    FieldKind = "other"
 )
@@ -640,10 +642,14 @@ const domScript = `(() => {
   // fieldEntry turns one form control into an entry of the list.
   function fieldEntry(el) {
     const type = (el.getAttribute('type') || '').toLowerCase();
-    if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'file') return null;
+    if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image') return null;
     const ref = stableRef(el);
     let kind = 'text';
-    if (el.tagName === 'SELECT') kind = 'select';
+    // Obscura does not report the multiple property at all (measured
+    // 2026-12-01: s.multiple was absent, s.hasAttribute('multiple') true), so the
+    // attribute decides.
+    const isMulti = el.tagName === 'SELECT' && el.hasAttribute('multiple');
+    if (el.tagName === 'SELECT') kind = isMulti ? 'multiselect' : 'select';
     else if (el.tagName === 'TEXTAREA') kind = 'text';
     else if (type === 'checkbox' || type === 'radio' || type === 'password') kind = type;
     else if (type) kind = type;
@@ -662,7 +668,22 @@ const domScript = `(() => {
       if (chosen) value = chosen.text;
     }
     let options = [];
-    if (el.tagName === 'SELECT') { for (const o of el.options) options.push(o.text); }
+    if (el.tagName === 'SELECT') {
+      // A multi select shows every option with its state: "x" for chosen, so a
+      // reader hears which ones the form will send (suntoad-p39).
+      for (const o of el.options) options.push(isMulti ? ((o.selected ? 'x ' : '  ') + o.text) : o.text);
+      if (isMulti) {
+        const chosen = [];
+        for (const o of el.options) { if (o.selected) chosen.push(o.text); }
+        value = chosen.join(', ');
+      }
+    }
+    if (el.tagName === 'INPUT' && type === 'file') {
+      // A file input carries a path on this machine, not a value of the page.
+      const files = [];
+      for (const f of (el.files || [])) files.push(f.name);
+      value = files.join(', ');
+    }
     return {text: '', level: 0, href: '', list: false, tag: el.tagName, ref: ref, click: false, links: [],
             field: {kind: kind, label: label, name: el.getAttribute('name') || '', value: value, checked: !!el.checked, options: options}};
   }
@@ -983,6 +1004,18 @@ const settleScript = `new Promise((resolve) => {
 // fieldText is how a form control reads on screen: what it is, what it says it
 // is for, and what stands in it now. A password never shows its value - the
 // screen is a public place, a shoulder is not far.
+// chosenCount counts the options a multi select has marked with the leading "x "
+// that fieldEntry puts in front of a chosen option.
+func chosenCount(options []string) int {
+	n := 0
+	for _, o := range options {
+		if strings.HasPrefix(o, "x ") {
+			n++
+		}
+	}
+	return n
+}
+
 func fieldText(f *Field) string {
 	switch f.Kind {
 	case FieldCheck, FieldRadio:
@@ -995,11 +1028,21 @@ func fieldText(f *Field) string {
 			kind = "Auswahlknopf"
 		}
 		return fmt.Sprintf("[%s] %s: %s", mark, kind, f.Label)
+	case FieldMulti:
+		if len(f.Options) > 1 {
+			return fmt.Sprintf("Mehrfachauswahl: %s: %s (%d von %d)", f.Label, f.Value, chosenCount(f.Options), len(f.Options))
+		}
+		return fmt.Sprintf("Mehrfachauswahl: %s: %s", f.Label, f.Value)
 	case FieldSelect:
 		if len(f.Options) > 1 {
 			return fmt.Sprintf("Auswahlliste: %s: %s (%d von %d)", f.Label, f.Value, selectedIndex(f.Options, f.Value)+1, len(f.Options))
 		}
 		return fmt.Sprintf("Auswahlliste: %s: %s", f.Label, f.Value)
+	case FieldFile:
+		if f.Value == "" {
+			return fmt.Sprintf("Datei: %s: (keine gewählt)", f.Label)
+		}
+		return fmt.Sprintf("Datei: %s: %s", f.Label, f.Value)
 	case FieldPassword:
 		if f.Value == "" {
 			return fmt.Sprintf("Passwort: %s", f.Label)

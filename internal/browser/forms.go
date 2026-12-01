@@ -31,11 +31,48 @@ type Field struct {
 	Label string // the label's text, or the name when there is none
 	Value string // the value as the page carries it
 
+	// Multi is a select that takes more than one choice (suntoad-p39).
+	Multi bool
+	// Options are the choices of a select, in page order; optionValues is what
+	// each choice sends, which is not always its text (optionValue).
+	Options      []string
+	optionValues []string
+	// Chosen are the indexes into Options that a multi select sends.
+	Chosen []int
+	// Path is the file a file input sends. Outside the page text on purpose: a
+	// path is about this machine, not about the document.
+	Path string
+
 	Line int // index into Page.Lines of the display line that shows the field
 	Form int // index into Page.Forms
 
 	node *dom.Node // the control itself, for its rectangle
 	send string    // what the form sends for this field, when it differs from the display
+}
+
+// ChosenTexts are the texts of the chosen options of a multi select, in page
+// order.
+func (f *Field) ChosenTexts() []string {
+	var out []string
+	for _, i := range f.Chosen {
+		if i >= 0 && i < len(f.Options) {
+			out = append(out, f.Options[i])
+		}
+	}
+	return out
+}
+
+// ChosenValues are what the chosen options send.
+func (f *Field) ChosenValues() []string {
+	var out []string
+	for _, i := range f.Chosen {
+		if i >= 0 && i < len(f.optionValues) {
+			out = append(out, f.optionValues[i])
+		} else if i >= 0 && i < len(f.Options) {
+			out = append(out, f.Options[i])
+		}
+	}
+	return out
 }
 
 // Form is one form element, as the submit needs it.
@@ -88,6 +125,14 @@ func fields(root *dom.Node, els map[*dom.Node]layout.Rect, base string) ([]Field
 		if fm := enclosingForm(tf.Node); fm != nil {
 			if i, ok := formIndex[fm]; ok {
 				f.Form = i
+			}
+		}
+		if tf.Kind == "select" || tf.Kind == "multiselect" {
+			f.Options = tf.Options
+			f.optionValues = optionValues(tf.Node)
+			if tf.Kind == "multiselect" {
+				f.Multi = true
+				f.Chosen = chosenIndexes(tf.Node)
 			}
 		}
 		fields = append(fields, f)
@@ -161,6 +206,33 @@ func sendOf(n *dom.Node) string {
 		}
 	}
 	return ""
+}
+
+// optionValues is what every option of a select sends, in page order.
+func optionValues(sel *dom.Node) []string {
+	var out []string
+	for _, c := range sel.Children {
+		if c.Tag == "option" {
+			out = append(out, optionValue(c))
+		}
+	}
+	return out
+}
+
+// chosenIndexes are the options a multi select has marked as selected.
+func chosenIndexes(sel *dom.Node) []int {
+	var out []int
+	i := 0
+	for _, c := range sel.Children {
+		if c.Tag != "option" {
+			continue
+		}
+		if _, ok := c.Attr["selected"]; ok {
+			out = append(out, i)
+		}
+		i++
+	}
+	return out
 }
 
 func optionValue(o *dom.Node) string {

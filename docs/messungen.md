@@ -2013,3 +2013,35 @@ japanische Text eines Absatzes - "コトバンクより2026年11月16日閲覧�
 "20261116" an, nur die Ziffern bleiben. Der CDP-Weg zeigt den Satz vollstaendig.
 Das ist ein Engine-Problem bei der Glyphenzuordnung, kein Umbruchproblem; nach
 der Regel vom 2026-11-27 wird es dokumentiert und nicht gepatcht.
+
+## Mehrfachauswahl und Datei-Upload (2026-12-01, suntoad-p39)
+
+Nicht die Haeufigkeit wurde gemessen (dazu haette man viele Seiten zaehlen
+muessen), sondern der Weg: kommt an, was der Besucher gewaehlt hat.
+
+Engine-Weg, gegen einen echten HTTP-Server (`internal/browser/multi_test.go`):
+Formular mit `select multiple` (drei Faecher, eines vorbelegt) und
+`input type=file`. Gewaehlt: Mathe und Physik, Anhang `anhang.txt` mit Inhalt
+"Inhalt". Der Server bekam `Content-Type: multipart/form-data`,
+`fach=m` und `fach=p` als zwei Parameter, die Datei mit Namen und Inhalt, und
+das leere Textfeld als leeren Wert.
+
+CDP-Weg, gegen Obscura (`internal/render/cdp/live_multi_test.go`): die
+Mehrfachauswahl nimmt zwei Optionen an, das Dateifeld nimmt einen Pfad an, und
+die Zeilen zeigen beides. Was Obscura dabei nicht hergibt, gemessen:
+
+- `select.multiple` fehlt (die Eigenschaft ist undefined), `hasAttribute('multiple')`
+  ist wahr - also entscheidet das Attribut
+- `select.selectedOptions` fehlt (TypeError) - die gewaehlten Optionen werden
+  ueber die selected-Flags der Optionen gezaehlt
+- `select.value = ...` setzt bei einer Mehrfachauswahl die Auswahl auf einen
+  einzigen Wert zurueck - die Zuweisung ist deshalb entfernt, gesendet werden
+  ohnehin die Flags
+- `DOM.setFileInputFiles` funktioniert: die Datei nimmt der Browser an
+
+Anzeige, beide Wege bei 80 Spalten, `testdata/multi.html`:
+
+    Engine  [Mehrfachauswahl: Faecher: Mathe (1 von 3)]
+            [Datei: Anhang: (keine gewaehlt)]
+    CDP     Mehrfachauswahl: Faecher: Mathe (1 von 3)
+            Datei: Anhang: (keine gewaehlt)

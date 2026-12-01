@@ -210,9 +210,13 @@ steht bei der Frage; offen ist nur, was wirklich noch offen ist.
   das Fenster, werden seit 2026-11-28 senkrecht gesetzt (ein Feld je Zeile mit
   Spaltennamen); das Umbruchproblem ist damit entschieden, nicht offen.
 - **Formulare**: Textfelder, Passwort, Auswahlfeld, Kasten, Radio und Knoepfe
-  sind gebaut, im Engine-Weg wie im CDP-Weg. Offen bleiben zwei seltene Faelle:
-  Mehrfachauswahl (`<select multiple>`) und Datei-Upload. Keines von beiden ist
-  gebaut, keines ist versprochen.
+  sind gebaut, im Engine-Weg wie im CDP-Weg. Seit 2026-12-01 auch die zwei
+  seltenen Faelle (suntoad-p39): eine Mehrfachauswahl zeigt alle gewaehlten
+  Werte und sendet sie als mehrere Parameter, und ein Dateifeld schickt die Datei
+  als multipart mit. Der Engine-Weg ist bis zum Server belegt (Test mit echtem
+  HTTP-Server); der CDP-Weg nimmt die Datei ueber `DOM.setFileInputFiles`
+  (funktioniert mit Obscura), der Durchlauf bis zu einem Server ist dort nicht
+  gemessen.
 - **JavaScript**: entschieden durch zwei Wege, nicht durch einen Schalter: die
   eigene Engine fuehrt kein JavaScript aus (schnell, vorhersagbar, reicht fuer
   Textseiten), der CDP-Weg liest das lebende DOM eines echten Browsers (auf

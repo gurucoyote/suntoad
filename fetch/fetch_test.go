@@ -2,6 +2,7 @@ package fetch
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -157,5 +158,48 @@ func TestErrorStatusIsStillADocument(t *testing.T) {
 	}
 	if doc.Title != "Nicht gefunden" {
 		t.Errorf("Title: got %q, want %q", doc.Title, "Nicht gefunden")
+	}
+}
+
+// TestPostMultipartCarriesAFile: a form with a file input goes as multipart, the
+// file arrives with its own name and bytes, and the other fields arrive as
+// ordinary parts (suntoad-p39).
+func TestPostMultipartCarriesAFile(t *testing.T) {
+	var gotField, gotName, gotText string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Errorf("no multipart body: %v", err)
+			return
+		}
+		gotText = r.FormValue("notiz")
+		f, hdr, err := r.FormFile("datei")
+		if err != nil {
+			t.Errorf("no file: %v", err)
+			return
+		}
+		defer f.Close()
+		gotName = hdr.Filename
+		b, _ := io.ReadAll(f)
+		gotField = string(b)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, "<html><head><title>angenommen</title></head><body><p>danke</p></body></html>")
+	}))
+	defer srv.Close()
+
+	s := New()
+	doc, err := s.PostMultipart(context.Background(), srv.URL+"/upload",
+		url.Values{"notiz": {"hallo"}},
+		[]File{{Field: "datei", Name: "bericht.txt", Data: []byte("Inhalt der Datei")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotText != "hallo" {
+		t.Fatalf("the text field arrived as %q", gotText)
+	}
+	if gotName != "bericht.txt" || gotField != "Inhalt der Datei" {
+		t.Fatalf("the file arrived as %q / %q", gotName, gotField)
+	}
+	if doc.Title != "angenommen" {
+		t.Fatalf("the answer was not read: %q", doc.Title)
 	}
 }

@@ -1203,6 +1203,59 @@ func (a *app) activateField(ctx context.Context, f *browser.Field) error {
 	return a.submit(ctx, f)
 }
 
+// chooseMultiple asks which options a multi select sends: the choices are shown
+// numbered, and the answer is a list of numbers ("1,3"), because that is short
+// enough to type and short enough to hear read back.
+func (a *app) chooseMultiple(ctx context.Context, f *browser.Field) error {
+	var b strings.Builder
+	b.WriteString(f.Label + " (mehrere, Zahlen mit Komma): ")
+	for i, o := range f.Options {
+		b.WriteString(itoa(i+1) + " " + o + "; ")
+	}
+	answer, ok := a.askValue(b.String(), numbersOf(f.Chosen))
+	if !ok {
+		return nil
+	}
+	var idx []int
+	for _, fld := range strings.Split(answer, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(fld))
+		if err != nil || n < 1 || n > len(f.Options) {
+			continue
+		}
+		idx = append(idx, n-1)
+	}
+	a.page.SetChoices(f, idx)
+	return a.submit(ctx, f)
+}
+
+// chooseFile asks for the path of the file a file input sends. It is checked
+// before it is taken: a path that is not there would fail on the wire, where the
+// message would be about the server and not about the mistake.
+func (a *app) chooseFile(ctx context.Context, f *browser.Field) error {
+	path, ok := a.askValue(f.Label+" (Datei): ", f.Path)
+	if !ok {
+		return nil
+	}
+	if _, err := os.Stat(path); err != nil {
+		a.msg = path + ": " + err.Error()
+		return nil
+	}
+	a.page.SetFile(f, path)
+	return a.submit(ctx, f)
+}
+
+// numbersOf is the current choice as the reader typed it: "1,3", so the prompt
+// starts from what is chosen instead of from nothing.
+func numbersOf(idx []int) string {
+	var parts []string
+	for _, i := range idx {
+		parts = append(parts, itoa(i+1))
+	}
+	return strings.Join(parts, ",")
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
 // dropVisit is the second d in the history: it removes that visit from the
 // profile and leaves the cursor on the next line. The first d only asks; that
 // half lives in the key table (keys.go), so this command is the delete alone.

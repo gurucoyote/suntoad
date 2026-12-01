@@ -73,3 +73,22 @@ func TestReferenceAddressStaysReadable(t *testing.T) {
 		t.Fatalf("a prose line was rewritten: %q", out[0].Text)
 	}
 }
+
+// TestMultiSelectAndFileLinesSayWhatWillGoOut: the engine path shows every
+// chosen option and the file's path, not just the first (suntoad-p39).
+func TestMultiSelectAndFileLinesSayWhatWillGoOut(t *testing.T) {
+	f := Field{Type: "multiselect", Label: "Fächer", Options: []string{"Mathe", "Deutsch", "Physik"}, Chosen: []int{0, 2}}
+	if got := fieldText(f); !strings.Contains(got, "Mathe") || !strings.Contains(got, "Physik") || !strings.Contains(got, "2 von 3") {
+		t.Fatalf("multi line = %q", got)
+	}
+	f = Field{Type: "multiselect", Label: "Fächer", Options: []string{"Mathe", "Deutsch"}}
+	if got := fieldText(f); !strings.Contains(got, "nichts gewählt") {
+		t.Fatalf("empty multi line = %q", got)
+	}
+	if got := fieldText(Field{Type: "file", Label: "Anhang"}); !strings.Contains(got, "keine gewählt") {
+		t.Fatalf("empty file line = %q", got)
+	}
+	if got := fieldText(Field{Type: "file", Label: "Anhang", Path: "/tmp/anhang.txt"}); !strings.Contains(got, "/tmp/anhang.txt") {
+		t.Fatalf("file line = %q", got)
+	}
+}

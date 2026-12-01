@@ -57,6 +57,15 @@ Befehle nach einem Doppelpunkt:
 
 Ohne Dateinamen nehmen saveHtml, savePdf, saveDocx und saveEpub den Titel der Seite.
 
+## Formulare
+
+Textfelder, Passwortfelder, Kästchen, Auswahlknöpfe, Auswahllisten und Knöpfe
+werden gelesen und ausgefüllt; Enter auf einem Feld fragt den Wert ab und sendet
+das Formular. Eine Auswahlliste fragt den Text der Wahl, eine Mehrfachauswahl
+fragt Zahlen mit Komma (`1,3`) und zeigt danach alle gewählten Werte in der
+Zeile. Ein Dateifeld fragt einen Pfad auf diesem Rechner und schickt die Datei
+als multipart mit.
+
 ## Ansichten
 
 Dieselbe Seite in vier Fassungen; `:display <name>` schaltet um, ohne neu zu

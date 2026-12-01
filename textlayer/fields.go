@@ -64,7 +64,7 @@ func Fields(root *dom.Node, els map[*dom.Node]enginelayout.Rect) []Field {
 		}
 		f := Field{Kind: kind, Name: nameOf(n), Value: valueOf(n), Rect: rect, Node: n}
 		f.Checked = checkedOf(n)
-		if kind == "select" {
+		if kind == "select" || kind == "multiselect" {
 			f.Options = optionTexts(n)
 		}
 		if id := n.Attr["id"]; id != "" {
@@ -105,6 +105,12 @@ func kindOf(n *dom.Node) string {
 		}
 		return typ
 	case "select":
+		// A select that takes several choices is its own kind: the display has
+		// to show all of them and the form has to send all of them
+		// (suntoad-p39).
+		if _, ok := n.Attr["multiple"]; ok {
+			return "multiselect"
+		}
 		return "select"
 	case "textarea":
 		return "textarea"

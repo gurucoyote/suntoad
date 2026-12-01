@@ -105,3 +105,25 @@ func TestAddressGetsItsOwnReadableLine(t *testing.T) {
 		t.Fatalf("the address is line %d, want 1: %q", addr, texts)
 	}
 }
+
+// TestMultiSelectAndFileReadInOneLine: a reader hears how many options are
+// chosen and which file will go out, in one line (suntoad-p39).
+func TestMultiSelectAndFileReadInOneLine(t *testing.T) {
+	multi := fieldText(&Field{
+		Kind:    FieldMulti,
+		Label:   "Fächer",
+		Value:   "Mathe, Physik",
+		Options: []string{"x Mathe", "  Deutsch", "x Physik"},
+	})
+	if !strings.Contains(multi, "2 von 3") || !strings.Contains(multi, "Mathe, Physik") {
+		t.Fatalf("multi = %q", multi)
+	}
+	none := fieldText(&Field{Kind: FieldFile, Label: "Anhang"})
+	if !strings.Contains(none, "keine gewählt") {
+		t.Fatalf("file without a path = %q", none)
+	}
+	withOne := fieldText(&Field{Kind: FieldFile, Label: "Anhang", Value: "anhang.txt"})
+	if !strings.Contains(withOne, "anhang.txt") {
+		t.Fatalf("file with a path = %q", withOne)
+	}
+}

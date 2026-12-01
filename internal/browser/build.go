@@ -180,9 +180,24 @@ func fieldText(f Field) string {
 		return "[" + f.Label + ": " + v + "]"
 	case "submit", "button":
 		return "[" + f.Label + "]"
+	case "multiselect":
+		// Every chosen value is shown, because a reader has to hear which ones
+		// the form will send - one value would hide the others (suntoad-p39).
+		chosen := f.ChosenTexts()
+		if len(chosen) == 0 {
+			return "[Mehrfachauswahl: " + f.Label + ": (nichts gewählt) von " + itoa(len(f.Options)) + "]"
+		}
+		return "[Mehrfachauswahl: " + f.Label + ": " + strings.Join(chosen, ", ") + " (" + itoa(len(chosen)) + " von " + itoa(len(f.Options)) + ")]"
+	case "file":
+		if f.Path == "" {
+			return "[Datei: " + f.Label + ": (keine gewählt)]"
+		}
+		return "[Datei: " + f.Label + ": " + f.Path + "]"
 	}
 	return "[" + f.Label + ": " + v + "]"
 }
+
+func itoa(n int) string { return strconv.Itoa(n) }
 
 // listMarker is the sign in front of a list item: "• " for an unordered
 // list, "1. " for an ordered one, two spaces more for every level of nesting.

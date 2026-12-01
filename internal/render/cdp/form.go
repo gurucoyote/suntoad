@@ -166,3 +166,102 @@ func (p *Page) pressEnter(ctx context.Context) error {
 	}
 	return nil
 }
+
+// SetChoices picks several options of a multi select, by their text. Obscura's
+// selectedIndex is unreliable (measured 2026-11-27), so the flag is set on each
+// option itself and the value property is written from them; the page hears one
+// change event, which is what a form listens for (suntoad-p39).
+func (p *Page) SetChoices(ctx context.Context, ref int, texts []string) error {
+	want, err := json.Marshal(texts)
+	if err != nil {
+		return err
+	}
+	expr := fmt.Sprintf(`(() => {
+  const e = document.querySelector('[data-st-ref="%d"]');
+  if (!e || e.tagName !== 'SELECT' || !e.hasAttribute('multiple')) return false;
+  const want = %s.map(w => (w || '').trim().toLowerCase());
+  for (const o of e.options) {
+    const t = (o.text || '').trim().toLowerCase();
+    o.selected = want.some(w => w !== '' && (t === w || t.startsWith(w)));
+  }
+  // The value property is NOT written here: on a multi select it would put the
+  // selection back to a single option (measured on Obscura 2026-12-01), and the
+  // flags are what the form sends anyway.
+  e.dispatchEvent(new Event('change', {bubbles: true}));
+  return true;
+})()`, ref, string(want))
+	raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    expr,
+		"returnByValue": true,
+	})
+	if err != nil {
+		return err
+	}
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if json.Unmarshal(raw, &res) != nil || !res.Result.Value {
+		return fmt.Errorf("field %d is not a multi select any more - read the page again", ref)
+	}
+	return p.read(ctx)
+}
+
+// SetFiles hands paths on this machine to a file input. There is no way in from
+// the page: a script cannot name a file on disk, so the browser does it through
+// CDP (DOM.setFileInputFiles), which is the only door that exists.
+func (p *Page) SetFiles(ctx context.Context, ref int, paths []string) error {
+	if len(paths) == 0 {
+		return fmt.Errorf("no file chosen")
+	}
+	// The selector is resolved to a node id first: setFileInputFiles takes a node,
+	// not a reference.
+	raw, err := p.conn.Call(ctx, p.session, "Runtime.evaluate", map[string]any{
+		"expression":    fmt.Sprintf(`document.querySelector('[data-st-ref="%d"]') !== null`, ref),
+		"returnByValue": true,
+	})
+	if err != nil {
+		return err
+	}
+	var found struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if json.Unmarshal(raw, &found) != nil || !found.Result.Value {
+		return fmt.Errorf("field %d is not on the page any more - read it again", ref)
+	}
+	docRaw, err := p.conn.Call(ctx, p.session, "DOM.getDocument", map[string]any{"depth": 0})
+	if err != nil {
+		return err
+	}
+	var doc struct {
+		Root struct {
+			NodeID int `json:"nodeId"`
+		} `json:"root"`
+	}
+	if err := json.Unmarshal(docRaw, &doc); err != nil {
+		return err
+	}
+	qRaw, err := p.conn.Call(ctx, p.session, "DOM.querySelector", map[string]any{
+		"nodeId":   doc.Root.NodeID,
+		"selector": fmt.Sprintf(`[data-st-ref="%d"]`, ref),
+	})
+	if err != nil {
+		return err
+	}
+	var q struct {
+		NodeID int `json:"nodeId"`
+	}
+	if err := json.Unmarshal(qRaw, &q); err != nil || q.NodeID == 0 {
+		return fmt.Errorf("field %d not found for the upload", ref)
+	}
+	if _, err := p.conn.Call(ctx, p.session, "DOM.setFileInputFiles", map[string]any{
+		"files":  paths,
+		"nodeId": q.NodeID,
+	}); err != nil {
+		return fmt.Errorf("this browser cannot take a file into a form: %w", err)
+	}
+	return p.read(ctx)
+}

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Mehrfachauswahl und Datei</title></head>
+<body>
+<h1>Mehrfachauswahl und Datei</h1>
+<form method="post" action="/upload" enctype="multipart/form-data">
+  <label for="fach">Fächer</label>
+  <select id="fach" name="fach" multiple>
+    <option value="m" selected>Mathe</option>
+    <option value="d">Deutsch</option>
+    <option value="p">Physik</option>
+  </select>
+  <label for="datei">Anhang</label>
+  <input type="file" id="datei" name="datei">
+  <label for="notiz">Notiz</label>
+  <input type="text" id="notiz" name="notiz" value="">
+  <button type="submit" name="go" value="1">Senden</button>
+</form>
+<p>Der Text nach dem Formular.</p>
+</body>
+</html>

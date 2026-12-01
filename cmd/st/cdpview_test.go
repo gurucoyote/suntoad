@@ -31,6 +31,10 @@ type fakeSource struct {
 	pages     map[string]*fakeSource
 	// html is what :saveHtml and :savePdf get as the page's source.
 	html string
+	// choices and files record what the reader handed to a multi select or a
+	// file input (suntoad-p39).
+	choices [][]string
+	files   [][]string
 }
 
 func (f *fakeSource) Lines() []cdp.Line { return f.lines }
@@ -39,6 +43,15 @@ func (f *fakeSource) URL() string       { return f.url }
 func (f *fakeSource) Browser() string   { return f.browser }
 func (f *fakeSource) Relayout(_ context.Context, cols int) error {
 	f.layout = cols
+	return nil
+}
+
+func (f *fakeSource) SetChoices(_ context.Context, _ int, texts []string) error {
+	f.choices = append(f.choices, texts)
+	return nil
+}
+func (f *fakeSource) SetFiles(_ context.Context, _ int, paths []string) error {
+	f.files = append(f.files, paths)
 	return nil
 }
 

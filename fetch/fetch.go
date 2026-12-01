@@ -9,10 +9,13 @@
 package fetch
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"sync"
@@ -242,7 +245,80 @@ func (s *Session) Post(ctx context.Context, rawurl string, form url.Values) (*en
 	req.Header.Set("User-Agent", s.eng.UserAgent)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	return s.answer(req, rawurl)
+}
 
+// File is one file a form sends: the name of the input, the name of the file and
+// its bytes.
+type File struct {
+	Field string // the input's name attribute
+	Name  string // the file's own name, as the server sees it
+	Data  []byte
+	// Type is the media type; empty means sniffed from the bytes.
+	Type string
+}
+
+// PostMultipart submits a form that carries a file. The rest of the form goes
+// with it as ordinary parts, and the answer is read the way Post reads it.
+//
+// Why not urlencoded: a file cannot travel in a query string. An input of type
+// file is the one control that makes a form multipart on its own (measured
+// 2026-12-01, suntoad-p39).
+func (s *Session) PostMultipart(ctx context.Context, rawurl string, form url.Values, files []File) (*engine.Document, error) {
+	s.forgetLanguage()
+	if form == nil {
+		form = url.Values{}
+	}
+	var body bytes.Buffer
+	mp := multipart.NewWriter(&body)
+	for k, vs := range form {
+		for _, v := range vs {
+			if err := mp.WriteField(k, v); err != nil {
+				return nil, err
+			}
+		}
+	}
+	for _, f := range files {
+		if f.Field == "" || f.Name == "" {
+			continue
+		}
+		h := make(textproto.MIMEHeader)
+		h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`, escapeQuotes(f.Field), escapeQuotes(f.Name)))
+		typ := f.Type
+		if typ == "" {
+			typ = http.DetectContentType(f.Data)
+		}
+		h.Set("Content-Type", typ)
+		part, err := mp.CreatePart(h)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := part.Write(f.Data); err != nil {
+			return nil, err
+		}
+	}
+	if err := mp.Close(); err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawurl, &body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", s.eng.UserAgent)
+	req.Header.Set("Content-Type", mp.FormDataContentType())
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	return s.answer(req, rawurl)
+}
+
+// escapeQuotes protects a name that carries a quote or a line break, which a
+// Content-Disposition header cannot hold raw.
+func escapeQuotes(s string) string {
+	r := strings.NewReplacer("\\", "\\\\", `"`, "\\\"", "\n", " ", "\r", " ")
+	return r.Replace(s)
+}
+
+// answer sends a built request and reads the answer as a document.
+func (s *Session) answer(req *http.Request, rawurl string) (*engine.Document, error) {
 	resp, err := s.eng.Client.Do(req)
 	if err != nil {
 		return nil, err

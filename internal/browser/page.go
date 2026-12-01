@@ -486,6 +486,14 @@ func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, e
 			} else {
 				vals.Del(other.Name)
 			}
+		case "multiselect":
+			vals.Del(other.Name)
+			for _, v := range other.ChosenValues() {
+				vals.Add(other.Name, v)
+			}
+		case "file":
+			// A file does not travel in the values: it needs its own part,
+			// which makes the whole request multipart (suntoad-p39).
 		case "submit", "button":
 			// only the pressed button is sent, and only if it carries one
 		default:
@@ -502,10 +510,18 @@ func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, e
 		}
 	}
 
+	files, err := p.uploadFiles(f)
+	if err != nil {
+		return nil, err
+	}
+
 	var doc *engine.Document
-	var err error
 	if form.Method == "POST" {
-		doc, err = s.Post(ctx, form.Action, vals)
+		if len(files) > 0 {
+			doc, err = s.PostMultipart(ctx, form.Action, vals, files)
+		} else {
+			doc, err = s.Post(ctx, form.Action, vals)
+		}
 	} else {
 		u, perr := url.Parse(form.Action)
 		if perr != nil {
@@ -524,6 +540,29 @@ func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, e
 		return nil, err
 	}
 	return np, nil
+}
+
+// uploadFiles reads the files the visitor picked for this form, so a form with a
+// file input goes as multipart. A GET form cannot carry a file; that is said, not
+// silently dropped.
+func (p *Page) uploadFiles(f *Field) ([]fetch.File, error) {
+	var out []fetch.File
+	for i := range p.Fields {
+		other := &p.Fields[i]
+		if other.Form != f.Form || other.Type != "file" || other.Path == "" {
+			continue
+		}
+		data, err := os.ReadFile(other.Path)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", other.Path, err)
+		}
+		out = append(out, fetch.File{
+			Field: other.Name,
+			Name:  filepath.Base(other.Path),
+			Data:  data,
+		})
+	}
+	return out, nil
 }
 
 // navLines describes the display lines for the jump index: what the reading
@@ -572,6 +611,31 @@ func (p *Page) FieldAt(line int) *Field {
 // and setValues below puts this in.
 func (p *Page) SetField(f *Field, value string) {
 	f.Value = value
+	if f.Line >= 0 && f.Line < len(p.Lines) {
+		p.Lines[f.Line].Text = fieldText(*f)
+	}
+}
+
+// SetChoices sets which options a multi select sends. Indexes outside the list
+// are ignored, so a stale choice cannot make the form send nothing at all.
+func (p *Page) SetChoices(f *Field, idx []int) {
+	var keep []int
+	for _, i := range idx {
+		if i >= 0 && i < len(f.Options) {
+			keep = append(keep, i)
+		}
+	}
+	f.Chosen = keep
+	if f.Line >= 0 && f.Line < len(p.Lines) {
+		p.Lines[f.Line].Text = fieldText(*f)
+	}
+}
+
+// SetFile names the file a file input sends. The path stays outside the page
+// text - it is about this machine, not about the document - but the line says
+// which file it is, so a reader hears what will go out.
+func (p *Page) SetFile(f *Field, path string) {
+	f.Path = path
 	if f.Line >= 0 && f.Line < len(p.Lines) {
 		p.Lines[f.Line].Text = fieldText(*f)
 	}
