@@ -2045,3 +2045,53 @@ Anzeige, beide Wege bei 80 Spalten, `testdata/multi.html`:
             [Datei: Anhang: (keine gewaehlt)]
     CDP     Mehrfachauswahl: Faecher: Mathe (1 von 3)
             Datei: Anhang: (keine gewaehlt)
+
+## Upstream-Befund: fehlende Glyphen sind Absicht der Engine (2026-12-01)
+
+Bevor wir am Textverlust arbeiten (suntoad-h9u), wurde der Upstream geprueft.
+Ergebnis: es ist kein Fehler, den man melden koennte, sondern eine dokumentierte
+Grenze.
+
+Was wir gemessen haben. Eine Seite mit fuenf Absaetzen, `-plain`:
+
+    Latin-1 (Gruesse, Arger, Strasse)     vollstaendig
+    Kyrillisch, Griechisch, Emoji         vollstaendig
+    Japanisch                             der ganze Absatz fehlt, keine Zeile
+
+Und bei gemischtem Text bleibt nur, was eine der beiden Schriften kennt:
+`コトバンクより2026年11月16日閲覧。` wird zu `20261116`.
+
+Wo es passiert, im Engine-Quelltext:
+
+- `paint/fonts.go`, `Runs`: ein Zeichen, das weder die Familien-Schrift noch der
+  Rueckfall (DejaVu Sans) kennt, bleibt bei der Familie; der Kommentar dort sagt
+  es ausdruecklich: "CJK is beyond it: a character neither face covers stays
+  with the family and draws as nothing, as before."
+- `paint/vector.go:720-723` und `paint/paint.go:1091-1097`: Glyphe 0 (.notdef)
+  wird uebersprungen, gezeichnet und gemessen als nichts. Gemessen als nichts
+  heisst: das Layout reserviert auch keinen Platz, und unsere Textschicht hoert
+  die Zeichen nie, weil sie den Malstrom liest.
+- Der Rueckfall selbst ist PR #145 ("paint: fall back to DejaVu Sans for a
+  character the family has no glyph for"); dort steht die Grenze ebenfalls:
+  "a character neither covers - CJK - stays with the family".
+
+Upstream heute (2026-12-01, Commit bb82470): der Kommentar in `paint/fonts.go`
+lautet unveraendert. Die Issues-Suche nach CJK im Repository
+`go-webengine/engine` ergibt 0 Issues; das einzige offene Schrift-Thema ist
+#462, und das fragt nach einem Signal bei stillem Familien-Rueckfall, nicht nach
+CJK-Abdeckung. Ein Einhaengepunkt fuer eigene Schriften existiert nur fuer die
+mitgelieferten Namen (`paint.SetFontSource`) oder ueber `@font-face` einer Seite.
+
+Was das fuer uns bedeutet. Zwei Wege, beide in unserer Schicht, weil die Engine
+nicht gepatcht wird:
+
+1. Text aus dem DOM statt aus dem Malstrom: fuer Bloecke, deren Zeichen keine
+   Glyphen ergeben haben, den Text aus dem Dokumentenbaum nehmen. Damit liest
+   man den Text, aber die Breiten bleiben falsch (das Layout rechnet 0), also
+   stimmen Umbruch und Zeilenlaenge dort nicht.
+2. Eine CJK-Schrift nachladen und als Familie setzen: die Engine nimmt Schriften
+   ueber `@font-face` an. Das kostet eine grosse Datei (Noto Sans CJK rund
+   16 MB) und widerspricht der Regel, Schriften nicht zu buendeln; ausserdem
+   verliert gemischter Text dann die Latein-Schrift der Seite.
+
+Beides ist nicht gebaut, nur geprueft und aufgeschrieben.
