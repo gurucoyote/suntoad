@@ -1900,3 +1900,44 @@ Naechste sinnvolle Schritte
 
 Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0,
 Arbeitsbaum sauber.
+
+
+## Stand 2026-12-01, 12:00: Epics zu, doppelbreite Zeichen gemessen und behoben
+
+Commits: edfdb52 (doppelbreite Zeichen), davor README und Aufraeumen.
+
+Tickets
+
+- geschlossen: suntoad-ihr, suntoad-5ah, suntoad-6ao (Klammern, alle Kinder waren
+  zu), suntoad-7xu
+- neu: suntoad-7xu (zu, doppelbreite Zeichen), suntoad-6x6 (NVDA-Durchgang, P2),
+  suntoad-pdk (dritte Renderer-Fassung mit echtem Chrome, P3), suntoad-p39
+  (Mehrfachauswahl und Datei-Upload, P4)
+
+Doppelbreite Zeichen (suntoad-7xu, Zahlen in docs/messungen.md)
+
+Drei Fehler, alle behoben:
+
+1. `wrapRunes` (Markdown-Ansicht) und `splitText` (CDP) zaehlten Runen statt
+   Spalten; 40 japanische Zeichen sind 80 Spalten.
+2. Der CDP-Weg brach innerhalb eines Worts nie - richtig fuer Deutsch (m0n),
+   falsch fuer Japanisch ohne Leerzeichen: ein Absatz ging als eine Zeile
+   hinaus. Jetzt bricht er im Wort, wenn im Fenster ein breites Zeichen steht.
+3. Der CDP-Weg las Stylesheets als Seitentext (1496 von 5306 Zeilen auf
+   ja.wikipedia.org). Jetzt sammelt `visibleText` ohne SCRIPT/STYLE/NOSCRIPT/
+   TEMPLATE/SVG; die Seite hat 3812 Zeilen statt 5306 (Engine 3126).
+
+Belege: `testdata/mixed-width.html` und ja.wikipedia.org in vier Wegen; sechs
+neue Tests. Offen und benannt: lange URL wird nicht zerschnitten (67 Zeilen zu
+breit bei 40 Spalten, 13 bei 80), Kinsoku fehlt, Bildbeschreibungen der
+Engine-Leseansicht ungebrochen (2 Zeilen).
+
+Naechster Schritt
+
+Der naechste eigene Schritt ist offen: suntoad-6x6 (NVDA, braucht Martin),
+suntoad-pdk (Chrome), suntoad-p39 (seltene Formularfaelle). Wenn nichts davon
+gerufen wird, ist die naheliegende Arbeit: die gebrochene URL-Frage entscheiden
+(zerschneiden oder nicht) und Kinsoku als Grenze in terminal-browser.md
+festhalten.
+
+Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0.
