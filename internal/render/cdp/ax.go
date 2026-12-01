@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"suntoad/internal/ui/width"
+	"suntoad/internal/urltext"
 )
 
 // Line is one line of the page as the renderer read it: the text of one line
@@ -284,6 +285,11 @@ func wrapLines(lines []Line, cols int) []Line {
 		return lines
 	}
 	lines = setTablesUpright(lines, cols)
+	// An address gets a line of its own, in a readable form: decoded, and cut to
+	// the window with both ends kept. A reader who does not want the address
+	// hears the end of the line, skips to the next one and reads on - which only
+	// works if no prose stands behind it (Martin, 2026-12-01).
+	lines = isolateAddresses(lines, cols)
 	out := make([]Line, 0, len(lines)+len(lines)/3)
 	prevTag := ""
 	for _, l := range lines {
@@ -304,6 +310,100 @@ func wrapLines(lines []Line, cols int) []Line {
 				nl.Link = nl.Links[0].Href
 			}
 			out = append(out, nl)
+		}
+	}
+	return out
+}
+
+// isolateAddresses gives every address in a line its own line, in readable form.
+// The link stays on it: the address that is followed is still the real one, only
+// what stands in the text is shorter.
+func isolateAddresses(lines []Line, cols int) []Line {
+	out := make([]Line, 0, len(lines))
+	for _, l := range lines {
+		if !strings.Contains(l.Text, "http://") && !strings.Contains(l.Text, "https://") {
+			out = append(out, l)
+			continue
+		}
+		for _, seg := range segments(l.Text) {
+			nl := l
+			nl.Text = seg.Text
+			if urltext.IsURL(seg.Text) {
+				nl.Text = urltext.Display(seg.Text, cols)
+				nl.Link = l.Link
+			}
+			nl.Links = spansIn(l.Links, seg.Start, seg.Start+len([]rune(seg.Text)))
+			out = append(out, nl)
+		}
+	}
+	return out
+}
+
+// segment is a piece of a line with the rune column it starts at, so the link
+// spans can stay where they belong.
+type segment struct {
+	Text  string
+	Start int
+}
+
+// segments cuts a line into text, address, text: a space-delimited token that is
+// one address stands alone, and the text around it keeps its spaces.
+func segments(line string) []segment {
+	runes := []rune(line)
+	var out []segment
+	start := -1
+	flush := func(end int) {
+		if start < 0 {
+			return
+		}
+		txt := strings.TrimRight(string(runes[start:end]), " \t\n")
+		if txt != "" {
+			out = append(out, segment{Text: txt, Start: start})
+		}
+		start = -1
+	}
+	for i := 0; i < len(runes); {
+		if runes[i] == ' ' || runes[i] == '\t' || runes[i] == '\n' {
+			i++
+			continue
+		}
+		j := i
+		for j < len(runes) && runes[j] != ' ' && runes[j] != '\t' && runes[j] != '\n' {
+			j++
+		}
+		tok := string(runes[i:j])
+		if urltext.IsURL(tok) {
+			flush(i)
+			out = append(out, segment{Text: tok, Start: i})
+		} else if start < 0 {
+			start = i
+		}
+		i = j
+	}
+	flush(len(runes))
+	return out
+}
+
+// spansIn keeps the link spans inside [from,to) and moves them to where the
+// segment begins.
+func spansIn(spans []LinkSpan, from, to int) []LinkSpan {
+	if len(spans) == 0 {
+		return nil
+	}
+	var out []LinkSpan
+	for _, sp := range spans {
+		a, b := sp.Start, sp.End
+		if b <= from || a >= to {
+			continue
+		}
+		if a < from {
+			a = from
+		}
+		if b > to {
+			b = to
+		}
+		if b > a {
+			out = append(out, LinkSpan{Start: a - from, End: b - from, Href: sp.Href})
 		}
 	}
 	return out

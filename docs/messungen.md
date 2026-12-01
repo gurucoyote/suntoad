@@ -1978,3 +1978,38 @@ Was bleibt:
   Zeilenanfang (Kinsoku); ein "。" kann am Anfang einer Zeile stehen.
 - Die Engine-Leseansicht setzt Bildbeschreibungen (`[Bild: ...]`) ungebrochen:
   bei 40 Spalten zwei Zeilen mit 41 und 42 Spalten.
+
+## Adressen im Seitentext lesbar (2026-12-01, nach suntoad-7xu)
+
+Anlass: die Einzelnachweise der japanischen Wikipedia zeigen die Adresse als
+Linktext, prozentkodiert. 25 japanische Zeichen werden zu mehr als 200
+ASCII-Zeichen, und ein Screenreader liest "%E6%97%A5" als Prozent, E, sechs,
+neun, sieben.
+
+Was jetzt gilt (`internal/urltext`):
+
+- prozentkodierte UTF-8-Zeichen werden fuer die Anzeige zurueckuebersetzt:
+  `https://kotobank.jp/word/%E6%97%A5%E7%B1%B3...` wird
+  `https://kotobank.jp/word/日米安全保障条約`
+- eine Adresse, die breiter ist als das Fenster, wird in der Mitte gekuerzt,
+  Anfang (Host) und Ende bleiben: `https://www.shugiin.go.jp/internet/itdb_annai.nsf/ht…/r4annualreport_2-2-4.pdf`
+- eine Adresse bekommt ihre eigene Zeile; der Text davor und danach steht auf
+  eigenen Zeilen, damit man sie ueberspringen kann, ohne sie zu hoeren
+- die Adresse, die geoeffnet wird, bleibt die echte: die Zeile behaelt ihren
+  Verweis, gekuerzt wird nur, was im Text steht
+
+Gemessen auf ja.wikipedia.org/wiki/日本 (Zeilen breiter als das Fenster):
+
+    Weg                vorher              nachher
+    CDP, 80 Spalten    13 (bis 207)        0
+    CDP, 40 Spalten    67 (bis 207)        0
+    Engine, 80 Spalten  0                   0 (Adressen stehen dort gar nicht im Text)
+    Engine, 40 Spalten  2 (Bildtexte)       2 (Bildtexte, unveraendert)
+
+Fixture: `testdata/reference.html`, beide Wege bei 40 und 80 Spalten.
+
+Nebenbefund, nicht behoben (Engine): in der Leseansicht der Engine fehlt der
+japanische Text eines Absatzes - "コトバンクより2026年11月16日閲覧。" kommt als
+"20261116" an, nur die Ziffern bleiben. Der CDP-Weg zeigt den Satz vollstaendig.
+Das ist ein Engine-Problem bei der Glyphenzuordnung, kein Umbruchproblem; nach
+der Regel vom 2026-11-27 wird es dokumentiert und nicht gepatcht.

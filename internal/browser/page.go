@@ -26,6 +26,7 @@ import (
 	"suntoad/fetch"
 	"suntoad/internal/docread"
 	"suntoad/internal/mdhtml"
+	"suntoad/internal/urltext"
 	"suntoad/nav"
 	"suntoad/profile"
 	"suntoad/textlayer"
@@ -384,6 +385,7 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	fields, forms := fields(root, els, p.baseURL)
 	placed, fields := buildLines(tl, fields, els, p.baseURL)
 	sortFieldsByLine(fields)
+	placed = readableAddresses(placed, cols)
 
 	p.root = root
 	p.Forms = forms
@@ -392,6 +394,21 @@ func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
 	p.attachMarkdownLinks()
 	p.Nav = nav.Build(navLines(p.Lines, p.Fields))
 	return nil
+}
+
+// readableAddresses makes an address on a line of its own readable: decoded and
+// cut to the window with both ends kept, the link untouched. A reference in the
+// Japanese Wikipedia stands as one long percent-encoded address; without this a
+// reader hears numbers, and the line runs off the side (suntoad-7xu, measured
+// 2026-12-01).
+func readableAddresses(lines []Line, cols int) []Line {
+	for i := range lines {
+		if !urltext.IsURL(lines[i].Text) {
+			continue
+		}
+		lines[i].Text = urltext.Display(lines[i].Text, cols)
+	}
+	return lines
 }
 
 // attachMarkdownLinks puts the Markdown document's links onto the lines, in

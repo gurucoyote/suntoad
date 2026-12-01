@@ -65,3 +65,43 @@ func TestCJKWithNumbersBreaksToo(t *testing.T) {
 		}
 	}
 }
+
+// TestAddressGetsItsOwnReadableLine: a reference address is decoded, cut to the
+// window with both ends kept, and stands alone - the prose around it moves to its
+// own line, so a reader can skip the address by skipping one line. The link stays
+// on the address line, so the address that is followed is still the real one
+// (Martin, 2026-12-01).
+func TestAddressGetsItsOwnReadableLine(t *testing.T) {
+	const enc = "https://kotobank.jp/word/%E6%97%A5%E7%B1%B3%E5%AE%89%E5%85%A8%E4%BF%9D%E9%9A%9C%E6%9D%A1%E7%B4%84"
+	lines := wrapLines([]Line{{
+		Text:  "Siehe " + enc + " dort.",
+		Tag:   "P",
+		Links: []LinkSpan{{Start: 6, End: 6 + len([]rune(enc)), Href: enc}},
+	}}, 40)
+	var texts []string
+	addr := -1
+	for _, l := range lines {
+		if l.Text == "" {
+			continue
+		}
+		texts = append(texts, l.Text)
+		if width.StringWidth(l.Text) > 40 {
+			t.Fatalf("a line is %d columns wide: %q", width.StringWidth(l.Text), l.Text)
+		}
+		if strings.HasPrefix(l.Text, "https://") {
+			addr = len(texts) - 1
+			if !strings.Contains(l.Text, "…") {
+				t.Fatalf("the address was not shortened: %q", l.Text)
+			}
+			if l.Link != enc {
+				t.Fatalf("the address line lost its link: %q", l.Link)
+			}
+		}
+	}
+	if len(texts) != 3 {
+		t.Fatalf("want text, address, text - got %d: %q", len(texts), texts)
+	}
+	if addr != 1 {
+		t.Fatalf("the address is line %d, want 1: %q", addr, texts)
+	}
+}
