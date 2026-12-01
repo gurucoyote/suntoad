@@ -1941,3 +1941,30 @@ gerufen wird, ist die naheliegende Arbeit: die gebrochene URL-Frage entscheiden
 festhalten.
 
 Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0.
+
+
+## Stand 2026-12-01, 13:45: Adressen lesbar (suntoad-mgg zu)
+
+Commit 1244b68. Martins Entscheidung vom Nachmittag: Adressen im Seitentext
+zurueckuebersetzen, lange in der Mitte kuerzen (Anfang und Ende bleiben, ein
+Verweis bleibt), und nach einer Adresse umbrechen.
+
+- `internal/urltext`: `Decode` (UTF-8 aus %XX), `Shorten` (Auslassung in der
+  Mitte), `Display`, `IsURL`
+- CDP: `isolateAddresses` macht aus Text-Adresse-Text drei Zeilen; die Adresse
+  behaelt Link und Ref
+- Engine-Leseansicht: `readableAddresses` macht eine Zeile, die ganz aus einer
+  Adresse besteht, lesbar
+- gemessen: ja.wikipedia.org, CDP 13 zu breite Zeilen bei 80 Spalten (bis 207)
+  und 67 bei 40, danach 0; Fixture testdata/reference.html in beiden Wegen
+
+Nebenbefund, dokumentiert und nicht gepatcht: die Engine-Leseansicht verliert
+japanischen Text ("コトバンクより2026年11月16日閲覧。" kommt als "20261116" an),
+der CDP-Weg zeigt ihn vollstaendig. Das ist eine Engine-Schwaeche bei der
+Glyphenzuordnung; nach der Regel vom 2026-11-27 wird sie dokumentiert.
+
+Offene Tickets: suntoad-6x6 (NVDA, P2), suntoad-pdk (Chrome, P3), suntoad-p39
+(Mehrfachauswahl und Datei-Upload, P4).
+
+Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0,
+Arbeitsbaum sauber.
