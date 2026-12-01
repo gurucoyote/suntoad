@@ -509,7 +509,7 @@ func helpPage() *browser.Page {
 		":saveDocx <datei>  ein Word-Dokument der Seite sichern",
 		":saveEpub <datei>  ein EPUB-Buch der Seite sichern",
 		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
-		":display [read|md|html]  die Ansicht wechseln; ohne Wort der Reihe nach",
+		":display [read|md|html|artikel]  die Ansicht wechseln; ohne Wort der Reihe nach",
 		":status           die letzten Statusmeldungen als Liste (auch: sl)",
 		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
 		":ls               die Puffer als Liste (auch: buffers, puffer)",

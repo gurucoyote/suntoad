@@ -22,6 +22,10 @@ holt eine Seite, legt sie auf die Terminalbreite aus und zeigt den Text, mit
 Links zum Folgen und Verlauf zurück.
 
 - Erster Artefakt, gemessen: siehe `docs/messungen.md`.
+- Vier Ansichten (`read`, `md`, `html`, `artikel`) und ein zweiter Renderer
+  (Obscura über CDP, auf Anfrage): siehe unten.
+- Dokumente bauen alle Wege über eine Naht (`internal/doc`, `internal/docout`):
+  `docs/design/ui-schichten.md`.
 - Plan und Stufen für das getaggte PDF: `docs/design/tagged-pdf.md`.
 - Ziel, Aufbau und Grenzen des Browsers: `docs/design/terminal-browser.md`.
 - Wo es weitergeht: `HANDOFF.md`, Tickets im Repo (bd, Prefix `suntoad`).
@@ -47,10 +51,66 @@ Befehle nach einem Doppelpunkt:
     :savePdf <datei>   ein getaggtes PDF sichern
     :saveDocx <datei>  ein Word-Dokument sichern, mit Bildern und Schriften
     :saveEpub <datei>  ein EPUB-Buch sichern, mit Bildern, Schriften und Inhalt
+    :display [name]    die Ansicht wechseln: read, md, html, artikel
     :help              die Liste der Befehle
     :quit              beenden
 
 Ohne Dateinamen nehmen saveHtml, savePdf, saveDocx und saveEpub den Titel der Seite.
+
+## Ansichten
+
+Dieselbe Seite in vier Fassungen; `:display <name>` schaltet um, ohne neu zu
+laden, und `:display` allein schaltet der Reihe nach weiter:
+
+    read       der Text mit Überschriften, Listen, Links und Feldern (Vorgabe)
+    md         Markdown: Überschriften mit #, Listen mit -, Links als [Text](Ziel),
+               Tabellen als GFM-Tabellen, Fußnoten als Markdown-Fußnoten
+    html       das HTML der Seite, wie es ankommt
+    artikel    nur der Artikel, ohne Menü, Cookie-Banner und Fußzeile
+
+    st -plain -display md https://de.wikipedia.org/wiki/Feuilleton
+
+Ohne Bildschirm druckt `-plain -display <name>` dieselben Ansichten als Text,
+`-plain -read` ist die Kurzform für `-display artikel`.
+
+Was in der Artikelansicht gilt: die Auswahl kommt aus dem Seiteninhalt (ein
+Port von Mozillas Readability), und eine Notbremse gehört dazu. Bleibt weniger
+als vierzig Prozent der Wörter der Seite übrig, gilt die Auswahl als Fehlgriff
+und die ganze Seite bleibt stehen - der Bildschirm sagt dann, dass die
+Extraktion zu wenig behalten hat ("extraction kept too little of the page"). Eine Seite, die fast nur aus
+Navigation besteht, hat so immer die Navigation als "Artikel"; Menge ist keine
+Richtigkeit. `:display read` bringt die ganze Seite zurück, weil die Ansicht nur
+die Anzeige betrifft und das HTML der Seite unberührt bleibt.
+
+Formeln werden in den Textansichten zu LaTeX (`$\sqrt{\frac{1}{2}}$` statt
+`σ2=9+1+8`), weil eine Formel als Zeichenkette keine Formel mehr ist; eine
+Tabelle, die breiter ist als das Fenster, wird senkrecht gesetzt, ein Feld je
+Zeile mit dem Spaltennamen davor.
+
+## Der zweite Renderer: Obscura über CDP
+
+`suntoad` hat zwei Wege zu einer Seite. Vorgabe ist die eigene Engine: sie holt
+die Seite, setzt sie selbst und braucht keinen Browser. Auf Anfrage liest ein
+echter Browser die Seite (`-cdp` auf der Kommandozeile, `:cdp` im Bildschirm);
+das braucht Obscura (oder Chrome) auf einem CDP-Endpunkt und wird nicht von
+selbst gestartet, wenn etwas anderes auf dem Endpunkt läuft:
+
+    st -cdp https://todomvc.com/examples/react/     # Seite mit JavaScript
+    st -cdp -pdf seite.pdf <adresse>                # dasselbe als getaggtes PDF
+
+Der CDP-Weg liest das lebende DOM, nachdem die Skripte gelaufen sind; deshalb
+ist er der einzige, der eine React-Seite vollständig zeigt. Er ist zugleich die
+Gegenkontrolle für die Dokumentausgabe: `-pdf` baut in beiden Wegen dasselbe
+PDF (Vergleich in `docs/messungen.md`).
+
+Geschwindigkeit, gemessen 2026-12-01 (100 Spalten, Obscura schon gestartet):
+
+    example.com         Engine 0,3 s     CDP 1,2 s
+    Wikipedia           Engine 3,1 s     CDP 3,6 s
+    earthsky.org        Engine 19,6 s    CDP 6,7 s
+
+Leichte Seiten: die Engine. Volle Seiten: der Browser, weil er schon gerendert
+hat und nur noch das DOM gelesen wird.
 
 Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
 
