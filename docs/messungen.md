@@ -1932,3 +1932,49 @@ das Overlay nicht zeigt.
 
 Was die Zahlen nicht sagen: die Zeit bis zur ersten Zeile. Beide Wege geben erst
 aus, wenn die ganze Seite gelesen ist.
+
+## Doppelbreite Zeichen (2026-12-01, suntoad-7xu)
+
+Gemessen mit einem Zaehlwerkzeug, das jede Ausgabezeile in Anzeigespalten misst
+(`golang.org/x`-frei: `internal/ui/width.StringWidth`, also go-runewidth) und mit
+`-cols` vergleicht. Fixture `testdata/mixed-width.html` (Japanisch, Chinesisch,
+Emoji, kombinierendes Akzentzeichen), danach `ja.wikipedia.org/wiki/日本`.
+
+Vorher - Zeilen, die breiter waren als das Fenster:
+
+    Weg                    40 Spalten              80 Spalten
+    Engine Leseansicht     0                       0
+    Engine Artikelansicht  0                       0
+    Engine Markdown        5 (bis 80)              0
+    CDP                    4 (bis 128)             3 (bis 128)
+
+Nachher:
+
+    Engine Markdown        0 (breiteste 40)        0 (73)
+    CDP                    3 (nur URLs)            13 (nur URLs)
+
+Drei Fehler waren es, alle drei behoben:
+
+1. `wrapRunes` (Markdown-Ansicht) und `splitText` (CDP) zaehlten Runen statt
+   Spalten: ein japanisches Zeichen ist zwei Spalten breit, eine Zeile mit 40
+   Runen war 80 Spalten breit. Jetzt entscheidet `width.RuneWidth`.
+2. Der CDP-Weg brach innerhalb eines Wortes nie - richtig fuer ein deutsches
+   Wort, falsch fuer Japanisch, das keine Leerzeichen hat: ein ganzer Absatz
+   ging als eine Zeile hinaus. Jetzt darf ein Bruch innerhalb eines Wortes
+   fallen, wenn in dem Fenster ein breites Zeichen steht.
+3. Der CDP-Weg las Stylesheets als Seitentext: `textContent` eines `<div>` mit
+   einem `<style>` darin ist das CSS. Auf ja.wikipedia.org waren das 1496 Zeilen
+   der 5306 (185 davon breiter als das Fenster, bis 923 Spalten). Jetzt wird der
+   Text ohne SCRIPT, STYLE, NOSCRIPT, TEMPLATE und SVG gesammelt; die Seite hat
+   danach 3812 Zeilen (Engine: 3126).
+
+Was bleibt:
+
+- Eine sehr lange Adresse (URL, bis 207 Spalten auf ja.wikipedia.org) wird nicht
+  zerschnitten: sie ist ein Wort, und ein zerschnittenes Wort ist kein Wort mehr.
+  Im 40-Spalten-Fenster schneidet der Bildschirm sie ab. 67 Zeilen bei 40
+  Spalten, 13 bei 80 - alle URLs.
+- Japanische Zeilenumbrueche kennen keine Regel fuer verbotene Zeichen am
+  Zeilenanfang (Kinsoku); ein "。" kann am Anfang einer Zeile stehen.
+- Die Engine-Leseansicht setzt Bildbeschreibungen (`[Bild: ...]`) ungebrochen:
+  bei 40 Spalten zwei Zeilen mit 41 und 42 Spalten.

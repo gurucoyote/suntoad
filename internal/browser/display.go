@@ -25,6 +25,7 @@ import (
 	"suntoad/internal/footnotes"
 	"suntoad/internal/htmlmd"
 	"suntoad/internal/mathml"
+	"suntoad/internal/ui/width"
 	"suntoad/nav"
 )
 
@@ -504,17 +505,33 @@ func resolveHref(base, href string) string {
 	return b.ResolveReference(r).String()
 }
 
-// wrapRunes breaks a line at cols runes. A terminal line that runs off the side
-// cannot be read with a screenreader, so the views wrap instead of scrolling.
+// wrapRunes breaks a line at cols columns - not cols runes: a Japanese character
+// is two columns wide, an emoji too, a combining accent none. Counting runes made
+// a line of Japanese text twice as wide as the window (measured 2026-12-01,
+// suntoad-7xu: 80 columns in a 40-column window), and a line that runs off the
+// side cannot be read with a screenreader.
 func wrapRunes(text string, cols int) []string {
 	rs := []rune(text)
 	if len(rs) == 0 || cols <= 0 {
 		return []string{""}
 	}
 	var out []string
-	for len(rs) > cols {
-		out = append(out, string(rs[:cols]))
-		rs = rs[cols:]
+	i := 0
+	for i < len(rs) {
+		w := 0
+		j := i
+		for j < len(rs) {
+			rw := width.RuneWidth(rs[j])
+			// A single rune wider than the whole line still goes out; dropping it
+			// would lose text, and a line of one rune is still read.
+			if w+rw > cols && j > i {
+				break
+			}
+			w += rw
+			j++
+		}
+		out = append(out, string(rs[i:j]))
+		i = j
 	}
-	return append(out, string(rs))
+	return out
 }

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"suntoad/internal/ui/width"
 )
 
 // Line is one line of the page as the renderer read it: the text of one line
@@ -362,7 +364,7 @@ func shiftSpans(spans []LinkSpan, start, width int) []LinkSpan {
 	return out
 }
 
-// wrapText breaks one paragraph at spaces, greedily, counting runes.
+// wrapText breaks one paragraph at spaces, greedily, counting columns.
 func wrapText(text string, cols int) []string {
 	pieces := splitText(text, cols)
 	out := make([]string, 0, len(pieces))
@@ -396,11 +398,18 @@ func splitText(text string, cols int) []piece {
 	var out []piece
 	i := 0
 	for i < len(runes) {
-		// A word longer than the line is cut at the edge.
-		if i+cols <= len(runes) && !hasSpaceBefore(runes, i, i+cols) && i+cols < len(runes) && !isSpace(runes[i+cols]) {
-			// no break opportunity inside: fall through to the space search
+
+		// The window is cols columns, not cols runes: a CJK rune takes two, a
+		// combining mark none (suntoad-7xu).
+		end, w := i, 0
+		for end < len(runes) {
+			rw := width.RuneWidth(runes[end])
+			if w+rw > cols && end > i {
+				break
+			}
+			w += rw
+			end++
 		}
-		end := i + cols
 		if end >= len(runes) {
 			out = append(out, piece{Text: string(runes[i:]), Start: base + i})
 			break
@@ -414,10 +423,21 @@ func splitText(text string, cols int) []piece {
 			}
 		}
 		if cut <= i {
-			// Nothing but one long word. It is not cut: a word torn in two is no
-			// word any more when a screenreader reads it, and a line that runs
-			// past the width is still one word (suntoad-m0n). The line goes as
-			// far as the word does.
+			// No space in the window. A Latin word is still not cut: a word torn
+			// in two is no word any more when a screenreader reads it, and a line
+			// that runs past the width is still one word (suntoad-m0n). A wide
+			// rune is a different case - Japanese has no spaces, so a line break
+			// between two CJK runes is no torn word but the ordinary break, and
+			// without it the whole paragraph would run off the side
+			// (suntoad-7xu). Between two emoji the same holds.
+			if wideInWindow(runes, i, end) {
+				out = append(out, piece{Text: strings.TrimRight(string(runes[i:end]), " \t\n"), Start: base + i})
+				i = end
+				for i < len(runes) && isSpace(runes[i]) {
+					i++
+				}
+				continue
+			}
 			wordEnd := i
 			for wordEnd < len(runes) && !isSpace(runes[wordEnd]) {
 				wordEnd++
@@ -436,6 +456,21 @@ func splitText(text string, cols int) []piece {
 		}
 	}
 	return out
+}
+
+// wideInWindow reports whether a wide rune (CJK, emoji) sits in [from,to). Only
+// then is the block laid out in wide glyphs, and only then may a line break fall
+// inside what would otherwise be one word: Japanese has no spaces, so without
+// this the whole paragraph went out as one line - and a paragraph with a number
+// in it ("1,488兆3,425億円") had a narrow pair right at the edge, which is why
+// looking at the two runes beside the break was not enough (suntoad-7xu).
+func wideInWindow(runes []rune, from, to int) bool {
+	for i := from; i < to && i < len(runes); i++ {
+		if width.RuneWidth(runes[i]) > 1 {
+			return true
+		}
+	}
+	return false
 }
 
 // isSpace says whether a rune may be broken at.
@@ -480,6 +515,20 @@ const domScript = `(() => {
   }
   const blocks = new Set(['H1','H2','H3','H4','H5','H6','P','LI','A','BLOCKQUOTE','PRE','TD','TH','DT','DD','BUTTON','FIGCAPTION','SUMMARY','CAPTION']);
   const skip = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','SVG']);
+  // visibleText is the text of a block without what is not text: textContent of
+  // a <div> with a <style> in it is the style sheet, and a page that inlines CSS
+  // read as 900 lines of page text (measured 2026-12-01 on ja.wikipedia.org:
+  // 5306 lines, 185 of them CSS, against 3517 in the engine path, suntoad-7xu).
+  function visibleText(el) {
+    let out = '';
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) { out += n.nodeValue; continue; }
+      if (n.nodeType !== 1) continue;
+      if (skip.has(n.tagName)) continue;
+      out += ' ' + visibleText(n);
+    }
+    return out;
+  }
   function links(el) {
     const found = [];
     for (const a of el.querySelectorAll('a[href]')) {
@@ -499,7 +548,7 @@ const domScript = `(() => {
     else if (type === 'checkbox' || type === 'radio' || type === 'password') kind = type;
     else if (type) kind = type;
     const labelEl = (el.labels && el.labels.length) ? el.labels[0] : null;
-    let label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (labelEl ? labelEl.textContent : '') || el.getAttribute('title') || '';
+    let label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (labelEl ? visibleText(labelEl) : '') || el.getAttribute('title') || '';
     label = (label || '').replace(/\s+/g, ' ').trim();
     let value = el.value || '';
     if (el.tagName === 'SELECT') {
@@ -534,7 +583,7 @@ const domScript = `(() => {
     const r = tag === 'TR' ? ++rowCounter : row;
     const link = (tag === 'A' && el.getAttribute('href')) ? el.href : href;
     if (blocks.has(tag)) {
-      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const t = visibleText(el).replace(/\s+/g, ' ').trim();
       if (t) {
         const ref = stableRef(el);
         out.push({text: t, level: /^H[1-6]$/.test(tag) ? +tag[1] : 0, href: link || '', list: list, tag: tag, links: links(el), ref: ref, row: r, click: (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || tag === 'LABEL')});
