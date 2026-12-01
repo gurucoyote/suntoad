@@ -1857,3 +1857,17 @@ Offen
 
 Pruefkette: gofmt leer, build, vet, test ./... gruen (39 Pakete),
 `scripts/build.sh` exit 0. Arbeitsbaum sauber.
+
+
+## Nachtrag 01.12. 10:50: README ist auf Stand
+
+Commit 624e1a4. Neu im README: der Abschnitt "Ansichten" (read, md, html,
+artikel; `:display`, `-display`, `-read`; Notbremse der Artikelansicht; LaTeX;
+senkrechte Tabellen) und "Der zweite Renderer" (-cdp auf Anfrage, lebendes DOM,
+-pdf als Gegenkontrolle, gemessene Zeiten). Hilfe im Programm nennt jetzt auch
+`artikel`.
+
+Damit ist der UI-Strang ohne offene Textreste: Epic 5ah bleibt nur als Klammer
+offen.
+
+Offen bleibt: `suntoad-dh0` (die sechs Naht-Punkte nach renderer.md).
