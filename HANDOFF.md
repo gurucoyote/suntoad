@@ -1968,3 +1968,39 @@ Offene Tickets: suntoad-6x6 (NVDA, P2), suntoad-pdk (Chrome, P3), suntoad-p39
 
 Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0,
 Arbeitsbaum sauber.
+
+
+## Stand 2026-12-01, 17:20: Formulare vollstaendig (suntoad-p39 zu)
+
+Commit 5e8eaec. Die zwei seltenen Formularfaelle sind gebaut, in beiden Wegen.
+
+Engine-Weg
+- `textlayer`: `select[multiple]` ist ein eigener Feldtyp
+- `browser.Field`: `Options`, `optionValues`, `Chosen`, `Path`; die Zeile zeigt
+  alle gewaehlten Werte ("[Mehrfachauswahl: Faecher: Mathe, Physik (2 von 3)]")
+  und den Dateipfad
+- `Page.Submit`: die Auswahl geht als mehrere Parameter hinaus, eine Datei ueber
+  `fetch.PostMultipart` (neu: multipart mit Dateipart, Type-Erkennung, Quoting)
+
+CDP-Weg
+- `fieldEntry` kennt `multiselect` und `file`
+- `SetChoices` (Flags setzen, kein value-Schreiben) und `SetFiles`
+  (`DOM.setFileInputFiles`)
+- Lesebildschirm: Mehrfachauswahl fragt Zahlen mit Komma, Dateifeld einen Pfad
+
+Obscura-Eigenheiten, gemessen und im Code vermerkt: `select.multiple` fehlt
+(`hasAttribute` entscheidet), `select.selectedOptions` fehlt (TypeError),
+`select.value = ...` setzt eine Mehrfachauswahl auf einen Wert zurueck.
+
+Belege: `internal/browser/multi_test.go` gegen einen echten HTTP-Server
+(multipart, `fach=m` und `fach=p`, Datei mit Namen und Inhalt, leeres Textfeld
+als leerer Wert), `internal/render/cdp/live_multi_test.go` gegen Obscura (beide
+Annahmen halten), `testdata/multi.html` in beiden Wegen.
+
+Nicht gemessen: der CDP-Weg bis zu einem Server (nur bis zum Browser); Obscura
+blockiert lokale Adressen ohne `--allow-private-network`.
+
+Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0.
+
+Offene Tickets: suntoad-6x6 (NVDA, P2), suntoad-h9u (Engine-Textverlust bei
+Japanisch, P3), suntoad-pdk (Chrome, P3).
