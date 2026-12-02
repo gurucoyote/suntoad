@@ -2166,3 +2166,24 @@ Was dafuer auf der Ubuntu-Seite noetig war:
 Auf st-Seite: Ziel ist harness@[user@]host, Fernbefehl in einer Login-Shell,
 BatchMode (kein Passwortdialog), cwd = fernes $HOME (SUNTOAD_ACP_CWD
 uebersteuert), Nicht-JSON-Zeilen der fernen Shell werden verworfen.
+
+## Stand 2026-12-02, 19:20: lait als zweiter ACP-Server, Notiz docs/acp-live.md
+
+Neu: docs/acp-live.md sagt, wie `st -ai live:lait` und `st -ai live:hermes`
+laufen, was jeder Server kann und was der naechste echte Client-Schritt ist.
+Der Client selbst wurde in diesem Schritt nicht geaendert.
+
+Fakten, an lait gemessen (02.12.):
+
+- `-ai live:lait` landet ueber acpCommand im Zweig "unbekannter Harness" auf
+  `lait acp`, ohne Codeaenderung; `lait@host` laeuft ueber ssh mit Login-Shell.
+- initialize von lait: loadSession true, promptCapabilities image/embeddedContext,
+  sessionCapabilities list, mcpCapabilities leer.
+- session/new, session/prompt und Streaming funktionieren; Sitzungen liegen
+  als JSONL, Name ist der Ordnername, `_meta.sessionName` erlaubt eigene Namen.
+- Bilder: prompt nimmt image-Bloecke, Updates koennen image-Bloecke tragen
+  (Base64 bis 4 MB, sonst file-URI). lait fragt nie nach Freigabe.
+
+Naechster Schritt: session/list und session/load im Browser (Waehler oeffnet
+alte lait-Sitzungen), danach Bildblaetter als Zeile mit Pfad und Groesse,
+danach session/cancel beim Verlassen.
