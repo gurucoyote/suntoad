@@ -2143,3 +2143,26 @@ Ob und wann ein Agent ueberhaupt fragt, ist seine Sache (Martins Hinweis
 02.12.); st antwortet richtig, wenn gefragt wird. Belegt: Sitzungsgabe wirkt
 beim zweiten Schreiben ohne Dialog, Ablehnen nimmt deny, vier Tests mit dem
 echten Optionssatz aus acp_adapter/permissions.py.
+
+## Claude Code ueber ssh-ACP in st (02.12.)
+
+Belegt: `./st -ai live:claude@martin@localhost` zeigt auf dem anderen Rechner
+Claudes Gespraech; "Antworte mit genau einem Wort: bereit" kommt als "bereit"
+zurueck. Ebenso mit hermes im selben Muster.
+
+Was dafuer auf der Ubuntu-Seite noetig war:
+- Schluessel /root/.ssh/id_rsa.pub in /home/martin/.ssh/authorized_keys.
+- sshd laeuft dort (Port 22 offen); nach einem Neustart der Distribution
+  eventuell "sudo service ssh start".
+- npm-Registry dort ist ein lokaler Spiegel (172.16.6.40:4873), der das Paket
+  nicht hat und nicht antwortet: Installation gegen
+  --registry=https://registry.npmjs.org/.
+- Node 22 kommt aus nvm (~/.nvm/versions/node/v22.20.0) und wird nur in der
+  interaktiven Shell geladen; /usr/bin/node ist 18. Der Adapter verlangt >= 22,
+  deshalb ~/.local/bin/claude-agent-acp als Starter mit festem Node-22-Pfad.
+- claude-agent-acp 0.114.0: initialize 1,8 s, session/new, prompt, end_turn.
+  session/list meldet es nicht (Ubuntu-hermes 0.19.0 ebenfalls nicht).
+
+Auf st-Seite: Ziel ist harness@[user@]host, Fernbefehl in einer Login-Shell,
+BatchMode (kein Passwortdialog), cwd = fernes $HOME (SUNTOAD_ACP_CWD
+uebersteuert), Nicht-JSON-Zeilen der fernen Shell werden verworfen.

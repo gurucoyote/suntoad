@@ -54,7 +54,7 @@ func (a *app) startLive(harness string, cols int) {
 	sess := &transcript.Session{Title: title, Cwd: cwd, Start: time.Now(), Last: time.Now()}
 	sess.Blocks = append(sess.Blocks, transcript.Block{
 		Kind: transcript.KindAssistant,
-		Text: "Verbinde mit hermes über ACP ...",
+		Text: "Verbinde mit " + harness + " über ACP ...",
 		Time: time.Now(),
 	})
 	a.live = &liveState{answer: make(chan string, 1), target: harness}
