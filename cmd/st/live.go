@@ -64,14 +64,11 @@ func (a *app) startLive(harness string, cols int) {
 			a.live.perm = &p
 			a.live.mu.Unlock()
 			a.postLive()
-			// Until the browser asks the visitor, allow once: stopping every
-			// tool call would make the first version unusable. The rule lives
-			// here so it can change in one place.
-			for _, o := range p.Options {
-				if o == "allow_once" {
-					return o
-				}
-			}
+			// Until the browser asks the visitor, everything is refused: an
+			// agent that writes files without being asked is the wrong default
+			// for a blind user, who cannot see what it did (Martins decision
+			// 2026-12-02). The dialog is suntoad-permission-dialog, P1. This
+			// rule lives here so it changes in one place only.
 			return ""
 		},
 	}
@@ -184,7 +181,10 @@ func (a *app) liveApply() {
 			title = perm.Command
 		}
 		sess.Blocks = append(sess.Blocks, transcript.Block{
-			Kind: transcript.KindAssistant, Text: "Freigabe erteilt (einmal): " + title, Time: time.Now(),
+			Kind: transcript.KindAssistant,
+			Text: "Freigabe abgelehnt (es gibt noch keinen Dialog): " + title +
+				" - siehe Ticket suntoad-permission-dialog",
+			Time: time.Now(),
 		})
 	}
 
