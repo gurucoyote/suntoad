@@ -2094,3 +2094,15 @@ Offen und benannt
 - Kein Abbrechen eines laufenden Zuges (session/cancel fehlt).
 - Kein Zuruecknehmen einer Nachricht, keine Modellwahl, keine Plaene
   (sessionUpdate plan wird verworfen).
+
+## Freigaben: abgelehnt bis zum Dialog (suntoad-drt, P1)
+
+Jede session/request_permission wird mit reject_once beantwortet. Grund: ein
+blinder Bediener sieht nicht, was der Agent angelegt hat; ein Testlauf hat ohne
+Rueckfrage eine Datei geschrieben. Die Ablehnung steht mit Dateiname und
+Ticketnummer im Gespraech. Belegt in tmux: Schreibauftrag -> abgelehnt, keine
+Datei entstanden (weder im Projekt noch im Scratch-Verzeichnis), der Agent
+antwortet danach normal.
+
+Offen: der Dialog (Titel, Befehl, Optionen einmal/immer/ablehnen, tastatur-
+bedienbar, vorlesbar). Die Regel steht an einer Stelle: cmd/st/live.go.
