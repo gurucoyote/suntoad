@@ -1132,10 +1132,19 @@ func (a *app) pushHist(e entry) {
 func (a *app) ask(kind prompt.Kind, prefix string, hist []string) (string, bool) {
 	a.ps.Start(kind, prefix, hist)
 	if kind == prompt.PromptCommand {
+		// A command line here is a message or several commands: Enter starts
+		// a new line, Ctrl+D sends (suntoad-ai-multiline).
+		a.ps.Multi = true
 		a.ps.SetCompletion(commandCompletion)
 	}
 	defer a.ps.Reset()
-	return a.runPrompt()
+	v, ok := a.runPrompt()
+	if ok && kind == prompt.PromptCommand {
+		// Commands are one line: a newline typed into the multi-line prompt
+		// separates words, not commands.
+		v = strings.Join(strings.Fields(v), " ")
+	}
+	return v, ok
 }
 
 // askValue is the input line for a form field: it opens with the value the

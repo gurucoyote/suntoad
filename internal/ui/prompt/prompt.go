@@ -44,6 +44,10 @@ type State struct {
 	completeIndex  int
 	completeList   []string
 	completeMode   int
+	// Multi turns the line into a small editor: Enter starts a new line and
+	// Ctrl+D sends. That is what a prompt for an agent needs, where a message
+	// is prose and not one word (suntoad-ai-multiline).
+	Multi bool
 }
 
 // Result says what the key did: nothing, accept, cancel, or a bell (the key
@@ -110,6 +114,16 @@ func (s *State) HandleEvent(ev input.Event) Result {
 	case input.KeyEscape:
 		return Result{Canceled: true}
 	case input.KeyEnter:
+		if s.Multi {
+			// Enter starts a new line; Ctrl+Enter (where the terminal reports
+			// the modifier) sends like Ctrl+D.
+			if ev.Mod&input.ModCtrl != 0 {
+				return Result{Accepted: true, Value: string(s.Buf)}
+			}
+			s.insertRune('\n')
+			s.resetCompletion()
+			break
+		}
 		return Result{Accepted: true, Value: string(s.Buf)}
 	case input.KeyLeft:
 		if s.Cursor > 0 {
@@ -149,6 +163,12 @@ func (s *State) HandleEvent(ev input.Event) Result {
 			s.resetCompletion()
 			break
 		}
+		// Ctrl+D sends in a multi-line prompt: it is a plain control
+		// character and reaches the program in every terminal, unlike
+		// Ctrl+Enter, which needs a protocol that reports modifiers.
+		if s.Multi && ev.Mod&input.ModCtrl != 0 && (ev.Rune == 'd' || ev.Rune == 'D') {
+			return Result{Accepted: true, Value: string(s.Buf)}
+		}
 		r := ev.Rune
 		if r >= ' ' {
 			s.insertRune(r)
@@ -187,6 +207,10 @@ func (s *State) Render(screen tcell.Screen, row int, width int) {
 	if !s.Active || width <= 0 || row < 0 || screen == nil {
 		return
 	}
+	if s.Multi {
+		s.renderMulti(screen, row, width)
+		return
+	}
 	s.ensureScroll(width)
 	maxWidth := s.maxWidth(width)
 	visible := s.visibleSlice(maxWidth)
@@ -209,6 +233,93 @@ func (s *State) Render(screen tcell.Screen, row int, width int) {
 		cursorCol = width - 1
 	}
 	screen.ShowCursor(cursorCol, row)
+}
+
+// renderMulti draws the line as what it now is: a small editor. The text wraps
+// at the width, the newest line sits on row, older lines stand above it.
+func (s *State) renderMulti(screen tcell.Screen, row, width int) {
+	lines, crow, ccol := s.multiLayout(width)
+	style := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)
+	top := row - (len(lines) - 1)
+	if top < 0 {
+		top = 0
+	}
+	for i, line := range lines {
+		r := top + i
+		if r > row {
+			break
+		}
+		for col := 0; col < width; col++ {
+			ch := ' '
+			if col < len(line) {
+				ch = rune(line[col])
+			}
+			screen.SetContent(col, r, ch, nil, style)
+		}
+	}
+	r := top + crow
+	if r > row {
+		r = row
+	}
+	if ccol >= width {
+		ccol = width - 1
+	}
+	screen.ShowCursor(ccol, r)
+}
+
+// multiLayout wraps the multi-line buffer and says where the cursor lands.
+func (s *State) multiLayout(width int) (lines []string, crow, ccol int) {
+	prefixW := uiwidth.StringWidth(s.Prefix) + 1
+	maxW := width - prefixW
+	if maxW < 1 {
+		maxW = 1
+	}
+	segments := strings.Split(string(s.Buf), "\n")
+	// Which segment and offset the cursor sits at.
+	seg, off := 0, 0
+	seen := 0
+	for i, segText := range segments {
+		n := len([]rune(segText))
+		if s.Cursor <= seen+n || i == len(segments)-1 {
+			seg = i
+			off = min(s.Cursor-seen, n)
+			break
+		}
+		seen += n + 1
+	}
+	if off < 0 {
+		off = 0
+	}
+	for i, segText := range segments {
+		runes := []rune(segText)
+		head := s.Prefix + " "
+		if i > 0 && len(lines) > 0 {
+			head = strings.Repeat(" ", prefixW)
+		}
+		start := 0
+		for {
+			j, cells := start, 0
+			for j < len(runes) {
+				w := uiwidth.RuneWidth(runes[j])
+				if cells+w > maxW {
+					break
+				}
+				cells += w
+				j++
+			}
+			lines = append(lines, head+string(runes[start:j]))
+			if i == seg && off >= start && off <= j {
+				crow = len(lines) - 1
+				ccol = uiwidth.StringWidth(head) + uiwidth.StringWidth(string(runes[start:off]))
+			}
+			head = strings.Repeat(" ", prefixW)
+			if j >= len(runes) {
+				break
+			}
+			start = j
+		}
+	}
+	return lines, crow, ccol
 }
 
 func (s *State) insertRune(r rune) {
