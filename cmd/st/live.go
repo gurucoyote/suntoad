@@ -31,6 +31,11 @@ type liveState struct {
 	// decision comes back on (buffered, so a closed browser cannot block it).
 	perm   *acp.Permission
 	answer chan string
+	// asked is set when the agent asked for permission in this turn. A tool
+	// call that writes without it is reported as such: hermes only asks for
+	// what its own classifier finds dangerous, so silence is not consent
+	// (suntoad-4gz).
+	asked bool
 }
 
 // startLive opens an agent over ACP and shows it as a conversation page.
@@ -70,6 +75,7 @@ func (a *app) startLive(harness string, cols int) {
 			}
 			a.live.mu.Lock()
 			a.live.perm = &p
+			a.live.asked = true
 			a.live.mu.Unlock()
 			a.postLive()
 			// The dialog waits for the visitor; a timeout and a closed browser
@@ -186,8 +192,15 @@ func (a *app) liveApply() {
 		case "agent_thought_chunk":
 			appendToBlock(sess, transcript.KindThinking, u.Text)
 		case "tool_call":
+			a.live.mu.Lock()
+			asked := a.live.asked
+			a.live.mu.Unlock()
+			text := u.Status
+			if !asked && changesSomething(u.Title) {
+				text = "ohne Freigabe ausgeführt? hermes fragt nur, was es für gefährlich hält: " + text
+			}
 			sess.Blocks = append(sess.Blocks, transcript.Block{
-				Kind: transcript.KindToolCall, Tool: u.Title, Text: u.Status, Time: time.Now(),
+				Kind: transcript.KindToolCall, Tool: u.Title, Text: text, Time: time.Now(),
 			})
 		case "tool_call_update":
 			for i := range sess.Blocks {
@@ -293,6 +306,7 @@ func (a *app) liveSend(text string) {
 	cl, sid, busy := a.live.cl, a.live.sid, a.live.busy
 	if cl != nil && sid != "" && !busy {
 		a.live.busy = true
+		a.live.asked = false
 	}
 	a.live.mu.Unlock()
 	if cl == nil || sid == "" {
@@ -346,4 +360,17 @@ func liveHarness(opt string) string {
 		return "hermes"
 	}
 	return rest
+}
+
+// changesSomething says whether a tool call can alter the disk. hermes asks
+// permission only for what its classifier finds dangerous, so a write can happen
+// without a question; the conversation says so instead of pretending.
+func changesSomething(title string) bool {
+	t := strings.ToLower(title)
+	for _, w := range []string{"write", "edit", "patch", "bash", "shell", "terminal", "execute", "rm ", "mv ", "cp "} {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
 }
