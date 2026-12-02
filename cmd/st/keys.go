@@ -168,7 +168,7 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	km.Bind(keymap.ModeNormal, keymap.KeyOf(keymap.KeyEsc), func(int) (bool, error) {
 		if a.permDlg != nil {
 			// Esc on a permission question means no, now.
-			a.answerPerm(len(a.permDlg.choices) - 1)
+			a.answerPerm(-1)
 			return true, nil
 		}
 		if a.live == nil {

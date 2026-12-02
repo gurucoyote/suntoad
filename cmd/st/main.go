@@ -590,7 +590,9 @@ func (a *app) loop(ctx context.Context) error {
 			// Esc answers an open permission question with no, before any
 			// other binding can claim the key.
 			if a.permDlg != nil && ev.Key() == tcell.KeyEscape {
-				a.answerPerm(len(a.permDlg.choices) - 1)
+				// -1 means "no choice": answerPerm sends the agent's own
+				// refusal instead of guessing its position in the list.
+				a.answerPerm(-1)
 				continue
 			}
 			opCtx, cancel := a.opContext(ctx)

@@ -40,10 +40,19 @@ type Permission struct {
 	Command   string
 	// Tool is the tool's own name (write_file, bash, ...), Kind its class
 	// (edit, execute, read), Target what it touches: a path or a command.
-	Tool    string
-	Kind    string
-	Target  string
-	Options []string
+	Tool   string
+	Kind   string
+	Target string
+	// Options are the agent's own answers, in its order. st shows them and
+	// sends one back; it does not invent scopes the agent never offered.
+	Options []Option
+}
+
+// Option is one answer the agent offers for a request.
+type Option struct {
+	ID   string
+	Name string
+	Kind string
 }
 
 // Handler is what the browser gives the client: where to put updates and how
@@ -205,6 +214,8 @@ func (c *Client) answer(id *int64, method string, params json.RawMessage) {
 		} `json:"toolCall"`
 		Options []struct {
 			OptionID string `json:"optionId"`
+			Name     string `json:"name"`
+			Kind     string `json:"kind"`
 		} `json:"options"`
 	}
 	json.Unmarshal(params, &p)
@@ -228,7 +239,7 @@ func (c *Client) answer(id *int64, method string, params json.RawMessage) {
 		}
 	}
 	for _, o := range p.Options {
-		perm.Options = append(perm.Options, o.OptionID)
+		perm.Options = append(perm.Options, Option{ID: o.OptionID, Name: o.Name, Kind: o.Kind})
 	}
 	chosen := c.h.Permission(perm)
 	if chosen == "" {

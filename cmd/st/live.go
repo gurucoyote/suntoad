@@ -71,6 +71,15 @@ func (a *app) startLive(harness string, cols int) {
 		Permission: func(p acp.Permission) string {
 			key := perm.Key("hermes", p.Tool, p.Target)
 			if a.perms.Allowed(key) {
+				// st remembered a yes; answer in the agent's own words.
+				for _, o := range p.Options {
+					if o.Kind == "allow_once" {
+						return o.ID
+					}
+				}
+				if len(p.Options) > 0 {
+					return p.Options[0].ID
+				}
 				return "allow_once"
 			}
 			a.live.mu.Lock()
