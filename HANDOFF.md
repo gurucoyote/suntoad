@@ -2004,3 +2004,50 @@ Pruefkette: gofmt leer, vet, test ./... gruen, `scripts/build.sh` exit 0.
 
 Offene Tickets: suntoad-6x6 (NVDA, P2), suntoad-h9u (Engine-Textverlust bei
 Japanisch, P3), suntoad-pdk (Chrome, P3).
+
+
+## Stand 2026-12-02, 12:55: Agenten-Sitzungen in st (erster Durchstich)
+
+Commits: edb1271 (Leser), 386b18a (Faltung), ca7ca85 (Enter), cadeb1b (Baum),
+e1488a1 (mehrzeilige Eingabe), 30132b4 (Gruppennamen), 6259a58 (Waehler).
+
+Gebaut und belegt
+
+- internal/transcript: Claude-Code-Sitzungen lesen (Prompt, Prosa, Denken,
+  Werkzeugaufruf mit Ergebnis). Buchhaltung wird verworfen und gezaehlt.
+  docread erkennt das Format an den Bytes (sessionId plus ein Merker), damit
+  ein fremdes JSONL nicht als Gespraech gelesen wird.
+- cmd/st/aiview.go: die Sitzung wird aus ihren Bloecken gebaut, nicht durch die
+  Engine - nur so gehoert jede Zeile zu einem Block und kann gefaltet werden.
+  Baumdreistufig: Laeufe gleicher Art, Uebergruppe "Weitere Ausgaben" (Werkzeug
+  und Denken in Zeitfolge), fruehere Zuege als geschlossene Gruppe mit
+  Zeitspanne. Werkzeug und Denken standardmaessig zu (Martins Entscheidung).
+  Tasten: Enter auf der Kopfzeile, za/zo/zc/zR/zM; z allein nennt sie.
+- internal/ui/prompt: Multi-Zeile. Enter macht eine Zeile, Ctrl+D sendet,
+  Ctrl+Enter sendet nur wo das Terminal den Modifier meldet (im tmux nicht -
+  ungemessen bleibt, ob kitty-Protokoll das hier loest). Kommandos werden beim
+  Absenden auf eine Zeile gebracht.
+- internal/sessions + cmd/st/aisessions.go: Waehler. st -ai claude zeigt die
+  Sitzungen des aktuellen Verzeichnisses, a zeigt alle, Enter oeffnet. Claude
+  liest ~/.claude/projects, die letzte Aussage aus den letzten 256 KB. hermes
+  und lait lesen ihre sqlite ueber sqlite3 -readonly.
+
+Messungen
+
+- 4,1-MB-Sitzung: 6192 Zeilen, ohne Engine-Satz, Picker-Liste ohne spuerbare
+  Wartezeit (nur die letzten 256 KB je Datei).
+- tmux belegt: Liste -> Enter -> 310 Bloecke, Fruehere Interaktionen zu,
+  Enter oeffnet sie, Werkzeugbloecke zu, za oeffnet an ihrer Stelle.
+
+Offen und benannt
+
+- Sitzungen aus einer Datenbank (hermes, lait) lassen sich noch nicht OEFFNEN:
+  der Waehler zeigt sie, Enter sagt, dass der Leser fehlt. Claude ist der
+  vollstaendige Weg.
+- Kein Live-Aufruf: gelesen wird eine abgeschlossene Sitzung.
+- Kein "voriger/naechster Zug" als Sprung; fruehere Zuege oeffnen sich nur als
+  ganze Gruppe oder gar nicht.
+- sqlite3 ist eine Annahme im PATH; ohne es sagen hermes/lait es ehrlich.
+
+Naechster Schritt: Live-Aufruf (claude -p --output-format stream-json) oder
+erst der Datenbank-Leser fuer hermes.
