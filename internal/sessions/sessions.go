@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -62,7 +63,11 @@ func Names() []string { return []string{"claude", "hermes", "lait"} }
 
 // Claude reads ~/.claude/projects: one directory per working directory, one
 // .jsonl per session.
-type Claude struct{}
+type Claude struct {
+	// Dest is an ssh destination (martin@localhost) when the sessions live on
+	// another machine; empty means this one.
+	Dest string
+}
 
 func (Claude) Name() string { return "claude" }
 
@@ -92,6 +97,9 @@ func ProjectDir(cwd string) string {
 }
 
 func (c Claude) List(cwd string, all bool) ([]Entry, error) {
+	if c.Dest != "" {
+		return c.listRemote(cwd, all)
+	}
 	root := c.root()
 	if root == "" {
 		return nil, fmt.Errorf("kein Home-Verzeichnis")
@@ -166,9 +174,14 @@ func readClaudeTail(e *Entry, path string, size int64) {
 	if err != nil {
 		return
 	}
+	parseTail(e, raw, start > 0)
+}
+
+// parseTail reads title, cwd, branch and the last answer out of the end of a
+// session file. cut says the first line is half a line and must be dropped.
+func parseTail(e *Entry, raw []byte, cut bool) {
 	lines := bytes.Split(raw, []byte("\n"))
-	// The first line of a cut tail is half a line: drop it.
-	if start > 0 && len(lines) > 0 {
+	if cut && len(lines) > 0 {
 		lines = lines[1:]
 	}
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -381,4 +394,157 @@ func clip(s string, n int) string {
 		return string(r)
 	}
 	return string(r[:n]) + "..."
+}
+
+// NewRemote returns a source for sessions that live on another machine, reached
+// over ssh. For Claude that is the only way: the dayjob account keeps its
+// sessions in its own home, and st runs here.
+func NewRemote(name, dest string) (Source, error) {
+	if dest == "" {
+		return New(name)
+	}
+	switch strings.ToLower(name) {
+	case "", "claude":
+		return Claude{Dest: dest}, nil
+	}
+	return nil, fmt.Errorf("%s auf einer anderen Maschine: das Lesen fehlt noch", name)
+}
+
+// sshOpts share one connection: a list reads a directory and then up to thirty
+// files, and a new handshake per file would make the picker crawl.
+func sshOpts() []string {
+	return []string{
+		"-T", "-o", "BatchMode=yes",
+		"-o", "ControlMaster=auto",
+		"-o", "ControlPath=/tmp/suntoad-ssh-%C",
+		"-o", "ControlPersist=120",
+	}
+}
+
+// run executes a shell snippet on the other side and returns its output.
+func (c Claude) run(script string) (string, error) {
+	argv := append(sshOpts(), c.Dest, "bash -lc "+shQuote(script))
+	out, err := exec.Command("ssh", argv...).Output()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", c.Dest, err)
+	}
+	return string(out), nil
+}
+
+// shQuote makes a string safe as one shell word.
+func shQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// listRemote lists the sessions in the other machine's ~/.claude/projects.
+// When the directory for cwd is not there - the other machine has its own paths -
+// it lists everything rather than claim there is nothing.
+func (c Claude) listRemote(cwd string, all bool) ([]Entry, error) {
+	const root = `$HOME/.claude/projects`
+	if !all && cwd != "" {
+		entries, err := c.dump(root + "/" + ProjectDir(cwd))
+		if err == nil && len(entries) > 0 {
+			sort.Slice(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
+			return entries, nil
+		}
+	}
+	out, err := c.run("ls -d " + root + "/*/ 2>/dev/null")
+	if err != nil {
+		return nil, err
+	}
+	var dirs []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSuffix(strings.TrimSpace(line), "/")
+		if line != "" {
+			dirs = append(dirs, line)
+		}
+	}
+	if len(dirs) > 15 {
+		dirs = dirs[:15]
+	}
+	var entries []Entry
+	for _, dir := range dirs {
+		got, err := c.dump(dir)
+		if err != nil {
+			continue
+		}
+		entries = append(entries, got...)
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
+	return entries, nil
+}
+
+// dump reads one project directory in a single ssh call: a header line per file
+// with its size and time, then the end of the file. One round trip instead of
+// thirty.
+func (c Claude) dump(dir string) ([]Entry, error) {
+	script := "cd " + shQuote(dir) + " || exit 3\n" +
+		"ls -t *.jsonl 2>/dev/null | head -30 | while read -r f; do\n" +
+		"  printf '@@F %s %s %s\\n' \"$f\" \"$(stat -c %s -- \"$f\")\" \"$(stat -c %Y -- \"$f\")\"\n" +
+		"  tail -c " + fmt.Sprint(tailBytes) + " -- \"$f\"\n" +
+		"  printf '\\n'\n" +
+		"done"
+	out, err := c.run(script)
+	if err != nil {
+		return nil, err
+	}
+	return parseDump(out, dir), nil
+}
+
+// dumpMarker starts the header line of one file in a dump.
+const dumpMarker = "@@F "
+
+// parseDump splits a dump into entries. The tail of a session is JSON lines, so
+// a line starting with the marker is a header; everything else belongs to the
+// file above it.
+func parseDump(dump, dir string) []Entry {
+	var out []Entry
+	var cur *Entry
+	var body bytes.Buffer
+	flush := func() {
+		if cur == nil {
+			return
+		}
+		parseTail(cur, body.Bytes(), true)
+		out = append(out, *cur)
+		body.Reset()
+		cur = nil
+	}
+	for _, line := range strings.Split(dump, "\n") {
+		if strings.HasPrefix(line, dumpMarker) {
+			flush()
+			fields := strings.Fields(strings.TrimPrefix(line, dumpMarker))
+			if len(fields) < 3 {
+				continue
+			}
+			size, _ := strconv.ParseInt(fields[1], 10, 64)
+			sec, _ := strconv.ParseInt(fields[2], 10, 64)
+			cur = &Entry{
+				Harness: "claude",
+				ID:      strings.TrimSuffix(fields[0], ".jsonl"),
+				Path:    dir + "/" + fields[0],
+				Size:    size,
+				Last:    time.Unix(sec, 0),
+			}
+			continue
+		}
+		if cur != nil {
+			body.WriteString(line)
+			body.WriteByte('\n')
+		}
+	}
+	flush()
+	return out
+}
+
+// RemoteRead returns a file from the other machine, cut at max bytes. A session
+// can be four megabytes and this is a screen, not an archive.
+func RemoteRead(dest, path string, max int64) ([]byte, error) {
+	script := fmt.Sprintf("head -c %d -- %s", max, shQuote(path))
+	argv := append(sshOpts(), dest, "bash -lc "+shQuote(script))
+	out, err := exec.Command("ssh", argv...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", dest, err)
+	}
+	return out, nil
 }

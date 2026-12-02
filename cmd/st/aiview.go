@@ -502,6 +502,12 @@ func (a *app) aiPageIfTranscript(target string, cols int) *browser.Page {
 	if docread.Detect(path, raw) != docread.Transcript {
 		return nil
 	}
+	return a.aiPageFromTranscript(raw, cols)
+}
+
+// aiPageFromTranscript builds the conversation page from the bytes of a stored
+// session, which for another machine came over ssh.
+func (a *app) aiPageFromTranscript(raw []byte, cols int) *browser.Page {
 	sess, err := transcript.Parse(bytes.NewReader(raw))
 	if err != nil {
 		return nil

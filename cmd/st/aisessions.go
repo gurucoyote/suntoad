@@ -23,33 +23,62 @@ type picker struct {
 }
 
 // aiPicker shows the sessions of one harness for the current directory.
-func (a *app) aiPicker(harness string, cols int, all bool) {
-	src, err := sessions.New(harness)
+func (a *app) aiPicker(harness, dest string, cols int, all bool) {
+	var src sessions.Source
+	var err error
+	if dest == "" {
+		src, err = sessions.New(harness)
+	} else {
+		src, err = sessions.NewRemote(harness, dest)
+	}
 	if err != nil {
 		a.msg = err.Error()
 		return
 	}
+	name := src.Name()
+	if dest != "" {
+		name += "@" + dest
+	}
 	cwd, _ := os.Getwd()
+	if dest != "" {
+		// The sessions live in the other machine's home, not in our path.
+		if dir := os.Getenv("SUNTOAD_ACP_CWD"); dir != "" {
+			cwd = dir
+		} else {
+			cwd = remoteHome("_@" + dest)
+		}
+	}
 	entries, err := src.List(cwd, all)
 	if err != nil {
 		a.msg = err.Error()
 		return
+	}
+	fallback := false
+	if len(entries) == 0 && !all && dest != "" {
+		// On the other machine the project directory rarely matches our path;
+		// better to show what is there than to claim there is nothing.
+		if more, err := src.List(cwd, true); err == nil && len(more) > 0 {
+			entries, all, fallback = more, true, true
+		}
 	}
 	if len(entries) == 0 {
 		where := cwd
 		if all {
 			where = "überall"
 		}
-		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - a zeigt alle Verzeichnisse", src.Name(), where)
+		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - a zeigt alle Verzeichnisse", name, where)
 		return
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
 
-	a.pick = &picker{harness: src.Name(), entries: entries, all: all}
+	a.pick = &picker{harness: name, entries: entries, all: all}
 	page := a.pick.build(cols, cwd, all)
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: "Sitzungen " + src.Name()}
+		a.bufs[a.cur] = &buffer{page: page, name: "Sitzungen " + name}
+	}
+	if fallback {
+		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - zeige alle Verzeichnisse", name, cwd)
 	}
 	a.view.CursorRow = 0
 	for i, e := range a.pick.rows {
@@ -151,8 +180,18 @@ func (a *app) aiOpenPicked(cols int) bool {
 		a.msg = fmt.Sprintf("%s: Sitzungen aus der Datenbank lassen sich noch nicht öffnen", e.Harness)
 		return true
 	}
+	dest := remotePart(a.pick.harness)
 	a.pick = nil
-	if page := a.aiPageIfTranscript(e.Path, cols); page != nil {
+	var page *browser.Page
+	if dest != "" {
+		// The path is the other machine's; ours cannot read it.
+		if raw, err := sessions.RemoteRead(dest, e.Path, 4<<20); err == nil {
+			page = a.aiPageFromTranscript(raw, cols)
+		}
+	} else {
+		page = a.aiPageIfTranscript(e.Path, cols)
+	}
+	if page != nil {
 		a.setPage(page)
 		if a.bufs != nil {
 			a.bufs[a.cur] = &buffer{page: page, name: bufferName(page)}
@@ -162,4 +201,12 @@ func (a *app) aiOpenPicked(cols int) bool {
 	}
 	a.msg = "diese Sitzung ließ sich nicht lesen"
 	return true
+}
+
+// remotePart is the ssh destination of the picker's name, or "" for a local one.
+func remotePart(name string) string {
+	if i := strings.IndexByte(name, '@'); i > 0 {
+		return name[i+1:]
+	}
+	return ""
 }

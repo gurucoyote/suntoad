@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"suntoad/keymap"
 	"suntoad/nav"
 )
@@ -183,7 +184,12 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		if a.pick == nil {
 			return false, nil
 		}
-		a.aiPicker(a.pick.harness, a.pageWidth(), true)
+		// The picker's name already carries the destination (claude@host).
+		h, dest := a.pick.harness, ""
+		if i := strings.IndexByte(h, '@'); i > 0 {
+			h, dest = h[:i], h[i+1:]
+		}
+		a.aiPicker(h, dest, a.pageWidth(), true)
 		return true, nil
 	})
 

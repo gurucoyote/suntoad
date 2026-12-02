@@ -2187,3 +2187,19 @@ Fakten, an lait gemessen (02.12.):
 Naechster Schritt: session/list und session/load im Browser (Waehler oeffnet
 alte lait-Sitzungen), danach Bildblaetter als Zeile mit Pfad und Groesse,
 danach session/cancel beim Verlassen.
+
+## Sitzungswaehler liest den fernen .claude (02.12.)
+
+`st -ai claude@martin@localhost` listet jetzt die Sitzungen der
+Ubuntu-Distribution: dieselbe Auswertung wie lokal (Titel, letzte Aussage,
+Zweig), nur kommen die Daten ueber ssh.
+
+Wie: ein ssh-Aufruf je Projektverzeichnis holt Kopfzeilen (@@F name groesse
+zeit) und die letzten 256 KB jeder Datei; parseDump und parseTail sind fuer
+lokal und fern dieselben. ssh-Optionen mit ControlMaster/ControlPersist=120,
+damit dreissig Dateien nicht dreissig Handshakes kosten.
+
+Findet sich das Projektverzeichnis dort nicht (die Pfade sind andere), wird
+alles gelistet und die Statuszeile sagt es. Enter laedt die Datei ueber ssh
+(head -c 4 MB) und baut die Seite; belegt: 310 Bloecke, Zweig
+feature/go-installer, Faltung wie gewohnt.

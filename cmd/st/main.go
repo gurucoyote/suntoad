@@ -428,7 +428,11 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		}
 		a.bufs = []*buffer{{page: browser.BuiltPage("Sitzungen", nil)}}
 		a.cur = 0
-		a.aiPicker(aiFlag, cols, false)
+		harness, dest := aiFlag, ""
+		if i := strings.IndexByte(aiFlag, '@'); i > 0 {
+			harness, dest = aiFlag[:i], aiFlag[i+1:]
+		}
+		a.aiPicker(harness, dest, cols, false)
 		return a.loop(ctx)
 	}
 	// A stored agent conversation gets the folded view: the blocks are known
