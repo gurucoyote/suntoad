@@ -78,7 +78,9 @@ func main() {
 	readOnly := flag.Bool("read", false, "show only the article, without menus, cookie bars and footers")
 	pdfOut := flag.String("pdf", "", "write a tagged PDF of the page to this file and exit (both ways: engine and cdp)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
+	aiOpt := flag.String("ai", "", "open a stored agent conversation: -ai claude (list), -ai claude:<id>, -ai hermes, -ai lait")
 	flag.Parse()
+	aiFlag = *aiOpt
 
 	// The model download is its own command: it can take minutes (31 MB), it
 	// needs a folder inside the profile, and it is not part of opening a page.
@@ -107,7 +109,9 @@ func main() {
 		return
 	}
 
-	if flag.NArg() != 1 {
+	// -ai starts on a session list instead of an address, so no target is
+	// needed there.
+	if flag.NArg() != 1 && !(aiFlag != "" && flag.NArg() == 0) {
 		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-read] [-display read|md|html|artikel] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st [-cdp] -pdf FILE URL|FILE                    (tagged PDF of the page)")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
@@ -119,6 +123,9 @@ func main() {
 	browser.NoOCRCache = !*ocrCache
 
 	target := flag.Arg(0)
+	if aiFlag != "" && target == "" {
+		target = "ai:" + aiFlag
+	}
 
 	// The root context lives as long as the browser: one deadline for the whole
 	// session made every link fail after a minute ("context deadline exceeded",
@@ -290,6 +297,10 @@ type entry struct {
 }
 
 // app is the running browser: one page, one screen, the history behind it.
+// aiFlag is -ai, read before the terminal opens: it decides which page to
+// start on.
+var aiFlag string
+
 type app struct {
 	sess *fetch.Session
 	prof *profile.Profile
@@ -320,6 +331,8 @@ type app struct {
 	// page. The page is rebuilt on every fold, so it holds the blocks, not the
 	// lines.
 	ai *aiView
+	// pick is the session list of one harness; nil on any other page.
+	pick *picker
 	// curCtx is the deadline of the key being handled. The key table runs
 	// commands as closures, so the context travels through the app instead of
 	// a parameter.
@@ -384,6 +397,24 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	// reach the wait, and two goroutines reading the terminal would race.
 	go a.pump()
 	a.placeholder(target)
+	// -ai opens a stored conversation or the list of them (suntoad-ai-waehler).
+	if aiFlag != "" {
+		if i := strings.IndexByte(aiFlag, ':'); i >= 0 {
+			a.msg = fmt.Sprintf("%s: einzelne Sitzungen aus der Datenbank brauchen noch ihren Leser", aiFlag[:i])
+			if page := a.aiPageIfTranscript(aiFlag[i+1:], cols); page != nil {
+				a.setPage(page)
+				a.bufs = []*buffer{{page: page, name: bufferName(page)}}
+				a.cur = 0
+				a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
+				return a.loop(ctx)
+			}
+			return nil
+		}
+		a.bufs = []*buffer{{page: browser.BuiltPage("Sitzungen", nil)}}
+		a.cur = 0
+		a.aiPicker(aiFlag, cols, false)
+		return a.loop(ctx)
+	}
 	// A stored agent conversation gets the folded view: the blocks are known
 	// there, so a tool call can be closed to one line (suntoad-ai-faltung).
 	if page := a.aiPageIfTranscript(target, cols); page != nil {
@@ -612,6 +643,24 @@ func (a *app) reflow(ctx context.Context, cols int) {
 	}
 	if a.dlg != nil && a.page == a.dlg.page {
 		// The dialog lists short names; a new width changes nothing in it.
+		return
+	}
+	if a.pick != nil && a.page != nil && a.page.Built {
+		// The session list is rebuilt at the new width instead of being
+		// replaced by the history page, and the cursor stays on its entry.
+		keep := a.pick.pickAt(a.view.CursorRow)
+		cwd, _ := os.Getwd()
+		page := a.pick.build(a.pageWidth(), cwd, a.pick.all)
+		a.setPage(page)
+		if keep >= 0 {
+			for i, e := range a.pick.rows {
+				if e == keep {
+					a.view.CursorRow = i
+					break
+				}
+			}
+		}
+		a.view.EnsureBounds()
 		return
 	}
 	if a.ai != nil && a.page != nil && a.page.Built {

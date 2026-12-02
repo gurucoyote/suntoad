@@ -98,6 +98,10 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return a.followNew(a.curCtx)
 	})
 	bindErr(keymap.KeyOf(keymap.KeyEnter), func() error {
+		// On the session list Enter opens the session under the cursor.
+		if a.aiOpenPicked(a.pageWidth()) {
+			return nil
+		}
 		// Enter on a folded block opens or closes it: on a conversation the
 		// work is what you want to look at, and the cursor is already there.
 		if a.aiTogglesAtCursor() {
@@ -153,6 +157,15 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	})
 	km.Add(keymap.ModeNormal, []keymap.Key{keymap.Rune('d'), keymap.Rune('d')}, func(int) (bool, error) {
 		return false, a.dropVisit()
+	})
+
+	// a on the session list shows every directory instead of the current one.
+	km.Bind(keymap.ModeNormal, keymap.Rune('a'), func(int) (bool, error) {
+		if a.pick == nil {
+			return false, nil
+		}
+		a.aiPicker(a.pick.harness, a.pageWidth(), true)
+		return true, nil
 	})
 
 	// z folds, like vim: za toggles the block under the cursor, zo opens it,

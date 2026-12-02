@@ -1,0 +1,165 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"suntoad/internal/browser"
+	"suntoad/internal/sessions"
+)
+
+// picker is the session list: one line per stored conversation, Enter opens
+// one. It is a page the browser builds, so search, filter view and the jump
+// keys work without new code (suntoad-ai-waehler).
+type picker struct {
+	harness string
+	entries []sessions.Entry
+	// all says the list shows every directory, not only the current one.
+	all bool
+	// rows maps a display line to an entry; -1 for the header lines.
+	rows []int
+}
+
+// aiPicker shows the sessions of one harness for the current directory.
+func (a *app) aiPicker(harness string, cols int, all bool) {
+	src, err := sessions.New(harness)
+	if err != nil {
+		a.msg = err.Error()
+		return
+	}
+	cwd, _ := os.Getwd()
+	entries, err := src.List(cwd, all)
+	if err != nil {
+		a.msg = err.Error()
+		return
+	}
+	if len(entries) == 0 {
+		where := cwd
+		if all {
+			where = "überall"
+		}
+		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s (alle: :aia)", src.Name(), where)
+		return
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
+
+	a.pick = &picker{harness: src.Name(), entries: entries, all: all}
+	page := a.pick.build(cols, cwd, all)
+	a.setPage(page)
+	if a.bufs != nil {
+		a.bufs[a.cur] = &buffer{page: page, name: "Sitzungen " + src.Name()}
+	}
+	a.view.CursorRow = 0
+	for i, e := range a.pick.rows {
+		if e >= 0 {
+			a.view.CursorRow = i
+			break
+		}
+	}
+	a.msg = fmt.Sprintf("%d Sitzungen von %s, Enter öffnet die Zeile", len(entries), src.Name())
+}
+
+// build draws the list. Each line says when, then the last thing that was said
+// - the end of a session identifies it better than its beginning.
+func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
+	lines := make([]browser.Line, 0, len(p.entries)+6)
+	rows := make([]int, 0, len(p.entries)+6)
+	add := func(text string, heading, entry int) {
+		for _, w := range wrap(text, cols) {
+			lines = append(lines, browser.Line{Text: w, Heading: heading, Field: -1})
+			rows = append(rows, entry)
+		}
+	}
+	title := "Sitzungen " + p.harness
+	add(title, 1, -1)
+	add("", 0, -1)
+	where := cwd
+	if all {
+		where = "alle Verzeichnisse"
+	}
+	add(fmt.Sprintf("%s | a zeigt alle, / sucht, Enter öffnet", where), 0, -1)
+	add("", 0, -1)
+	for i, e := range p.entries {
+		label := e.Last.Format("02.01. 15:04")
+		if e.Last.IsZero() {
+			label = "unbekannt"
+		}
+		text := e.LastText
+		if text == "" {
+			if e.Title != "" {
+				text = e.Title
+			} else {
+				text = "(keine Aussage gefunden)"
+			}
+		}
+		text = cleanLine(text)
+		line := fmt.Sprintf("%s  %s", label, clipText(text, 110))
+		if all && e.Cwd != "" {
+			line = fmt.Sprintf("%s  [%s]  %s", label, shortCwd(e.Cwd), clipText(text, 90))
+		}
+		add(line, 3, i)
+	}
+	p.rows = rows
+	return browser.BuiltPage(title, lines)
+}
+
+// cleanLine makes a stored answer readable on one line: Markdown markers are
+// marks for a renderer, not something to hear.
+func cleanLine(s string) string {
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "**", "")
+	s = strings.TrimLeft(s, "#> ")
+	for strings.Contains(s, "  ") {
+		s = strings.ReplaceAll(s, "  ", " ")
+	}
+	return strings.TrimSpace(s)
+}
+
+// shortCwd keeps the last two parts of a path; the rest is the machine talking.
+func shortCwd(p string) string {
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	if len(parts) <= 2 {
+		return p
+	}
+	return strings.Join(parts[len(parts)-2:], "/")
+}
+
+// pickAt is the entry on a display line, or -1.
+func (p *picker) pickAt(row int) int {
+	if p == nil || row < 0 || row >= len(p.rows) {
+		return -1
+	}
+	return p.rows[row]
+}
+
+// aiOpenPicked opens the session under the cursor. It reports whether it
+// handled Enter, so a page without a picker keeps its usual behaviour.
+func (a *app) aiOpenPicked(cols int) bool {
+	if a.pick == nil || a.page == nil {
+		return false
+	}
+	i := a.pick.pickAt(a.view.CursorRow)
+	if i < 0 || i >= len(a.pick.entries) {
+		return false
+	}
+	e := a.pick.entries[i]
+	if e.Path == "" {
+		// Harnesses whose session is a database row need their own reader;
+		// until that exists, say so instead of opening an empty page.
+		a.msg = fmt.Sprintf("%s: Sitzungen aus der Datenbank lassen sich noch nicht öffnen", e.Harness)
+		return true
+	}
+	a.pick = nil
+	if page := a.aiPageIfTranscript(e.Path, cols); page != nil {
+		a.setPage(page)
+		if a.bufs != nil {
+			a.bufs[a.cur] = &buffer{page: page, name: bufferName(page)}
+		}
+		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
+		return true
+	}
+	a.msg = "diese Sitzung ließ sich nicht lesen"
+	return true
+}
