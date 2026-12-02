@@ -177,6 +177,25 @@ func (a *app) aiToggle(mode string) {
 	}
 }
 
+// aiTogglesAtCursor folds the block under the cursor when Enter is pressed on
+// its header line. It reports whether it handled the key, so Enter keeps its
+// other jobs (link, field) everywhere else.
+func (a *app) aiTogglesAtCursor() bool {
+	if a.ai == nil || a.page == nil {
+		return false
+	}
+	b := a.ai.blockAt(a.view.CursorRow)
+	if b < 0 || b >= len(a.ai.sess.Blocks) {
+		return false
+	}
+	k := a.ai.sess.Blocks[b].Kind
+	if k != transcript.KindToolCall && k != transcript.KindThinking {
+		return false
+	}
+	a.aiToggle("toggle")
+	return true
+}
+
 // aiRebuild lays the page out again at the current width and keeps the cursor
 // on the block it was on, not on the row number - a fold changes every row
 // below it.

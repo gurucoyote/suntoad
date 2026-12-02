@@ -98,6 +98,11 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return a.followNew(a.curCtx)
 	})
 	bindErr(keymap.KeyOf(keymap.KeyEnter), func() error {
+		// Enter on a folded block opens or closes it: on a conversation the
+		// work is what you want to look at, and the cursor is already there.
+		if a.aiTogglesAtCursor() {
+			return nil
+		}
 		if f := a.page.FieldAt(a.view.CursorRow); f != nil {
 			return a.activateField(a.curCtx, f)
 		}
