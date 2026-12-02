@@ -215,6 +215,26 @@ func (a *app) liveApply() {
 	a.view.EnsureBounds()
 }
 
+// liveCancel stops the running turn. The agent decides when it stops, so the
+// promise is "asked", not "stopped": the stop reason comes back on the prompt.
+func (a *app) liveCancel() {
+	if a.live == nil {
+		return
+	}
+	a.live.mu.Lock()
+	cl, sid, busy := a.live.cl, a.live.sid, a.live.busy
+	a.live.mu.Unlock()
+	if cl == nil || sid == "" || !busy {
+		a.msg = "hier läuft kein Zug"
+		return
+	}
+	if err := cl.Cancel(sid); err != nil {
+		a.msg = "Abbrechen ging nicht: " + err.Error()
+		return
+	}
+	a.msg = "Abbruch angefragt ..."
+}
+
 // appendToBlock adds streamed text to the last block of that kind, or starts a
 // new one when the kind changes.
 func appendToBlock(sess *transcript.Session, kind transcript.Kind, text string) {
@@ -265,6 +285,11 @@ func (a *app) liveSend(text string) {
 		switch {
 		case err != nil:
 			a.liveFailed(fmt.Sprintf("Prompt: %v", err))
+		case stop == "cancelled":
+			// The agent stops where it stands; what streamed so far stays on
+			// the page, because it is still what the agent said.
+			a.liveNote("Zug abgebrochen (Esc). Was bis dahin kam, steht oben.")
+			a.liveStatus("abgebrochen, : schreibt die nächste Nachricht")
 		case stop != "end_turn":
 			a.liveNote("Zug beendet: " + stop)
 			a.liveStatus("bereit, : schreibt die nächste Nachricht")

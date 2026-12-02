@@ -296,6 +296,15 @@ func (c *Client) Prompt(ctx context.Context, sessionID, text string) (string, er
 	return out.StopReason, err
 }
 
+// Cancel asks the agent to stop the running turn. It is a notification, not a
+// call: the answer to the prompt comes back with stopReason cancelled.
+func (c *Client) Cancel(sessionID string) error {
+	return c.write(map[string]any{
+		"jsonrpc": "2.0", "method": "session/cancel",
+		"params": map[string]any{"sessionId": sessionID},
+	})
+}
+
 // Close ends the agent.
 func (c *Client) Close() {
 	if c.cmd != nil && c.cmd.Process != nil {

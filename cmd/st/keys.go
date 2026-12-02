@@ -159,6 +159,16 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return false, a.dropVisit()
 	})
 
+	// Esc stops a running turn: it is the key a reader reaches for when the
+	// agent works too long (suntoad-ai-abbruch).
+	km.Bind(keymap.ModeNormal, keymap.KeyOf(keymap.KeyEsc), func(int) (bool, error) {
+		if a.live == nil {
+			return false, nil
+		}
+		a.liveCancel()
+		return true, nil
+	})
+
 	// a on the session list shows every directory instead of the current one.
 	km.Bind(keymap.ModeNormal, keymap.Rune('a'), func(int) (bool, error) {
 		if a.pick == nil {
