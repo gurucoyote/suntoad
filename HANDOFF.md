@@ -2127,3 +2127,19 @@ abgelehnten Bearbeitung hat hermes die Datei ueber das Terminal geschrieben -
 ohne Freigabeanfrage. Was der Agent ohne Anfrage tun darf, entscheidet der
 Agent, nicht st. Zu pruefen: hermes' Freigabemodus im ACP (alle Werkzeuge
 anfragen lassen), damit Ablehnen wirklich bedeutet, dass nichts passiert.
+
+## Freigabe: die Anfrage selbst ist die Wahrheit (89bf7c0)
+
+Der Dialog baut seine Zeilen aus den Optionen, die der Agent schickt - in seiner
+Reihenfolge, mit seiner optionId, nur die Namen uebersetzt. Ein bekannter Name
+kommt aus der ID, nicht aus dem kind: hermes schickt allow_session mit
+kind allow_always, weil ACP keinen Sitzungs-Kind kennt.
+
+Eigene Zeilen ("st merkt es sich") nur, wenn der Agent nichts Dauerhaftes
+anbietet (der Bearbeiten-Weg schickt nur allow_once und deny). Esc nimmt die
+Ablehn-Option des Agenten. Timeout und Agentenende sind Nein.
+
+Ob und wann ein Agent ueberhaupt fragt, ist seine Sache (Martins Hinweis
+02.12.); st antwortet richtig, wenn gefragt wird. Belegt: Sitzungsgabe wirkt
+beim zweiten Schreiben ohne Dialog, Ablehnen nimmt deny, vier Tests mit dem
+echten Optionssatz aus acp_adapter/permissions.py.
