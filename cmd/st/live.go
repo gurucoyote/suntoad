@@ -36,30 +36,29 @@ type liveState struct {
 	// what its own classifier finds dangerous, so silence is not consent
 	// (suntoad-4gz).
 	asked bool
+	// target is what -ai named: hermes, claude, hermes@linux.
+	target string
 }
 
 // startLive opens an agent over ACP and shows it as a conversation page.
 func (a *app) startLive(harness string, cols int) {
-	if harness != "hermes" {
-		a.msg = fmt.Sprintf("%s spricht (noch) kein ACP; live geht mit hermes", harness)
-		return
-	}
 	cwd, _ := os.Getwd()
-	sess := &transcript.Session{Title: "hermes, live", Cwd: cwd, Start: time.Now()}
+	title := harness + ", live"
+	sess := &transcript.Session{Title: title, Cwd: cwd, Start: time.Now()}
 	sess.Blocks = append(sess.Blocks, transcript.Block{
 		Kind: transcript.KindAssistant,
 		Text: "Verbinde mit hermes über ACP ...",
 		Time: time.Now(),
 	})
-	a.live = &liveState{answer: make(chan string, 1)}
+	a.live = &liveState{answer: make(chan string, 1), target: harness}
 	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
 	a.pick = nil
 	page := a.ai.build(cols)
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
 	}
-	a.msg = "starte hermes acp ..."
+	a.msg = "starte " + strings.Join(mustACPCmd(harness), " ") + " ..."
 
 	h := acp.Handler{
 		Update: func(u acp.Update) {
@@ -102,11 +101,16 @@ func (a *app) startLive(harness string, cols int) {
 			}
 		},
 	}
+	argv, argvErr := acpCommand(harness)
+	if argvErr != nil {
+		a.liveFailed(argvErr.Error())
+		return
+	}
 	go func() {
 		ctx := context.Background()
-		cl, err := acp.Start(ctx, h, "hermes", "acp")
+		cl, err := acp.Start(ctx, h, argv[0], argv[1:]...)
 		if err != nil {
-			a.liveFailed(fmt.Sprintf("hermes acp startet nicht: %v", err))
+			a.liveFailed(fmt.Sprintf("%s startet nicht: %v", argv[0], err))
 			return
 		}
 		a.live.mu.Lock()
@@ -237,7 +241,7 @@ func (a *app) liveApply() {
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
 	}
 	if follow {
 		// To the start of the newest block.
@@ -301,7 +305,7 @@ func (a *app) liveRedraw() {
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
 	}
 	a.view.EnsureBounds()
 }
@@ -332,7 +336,7 @@ func (a *app) liveSend(text string) {
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
 	}
 	a.msg = "gesendet, der Agent arbeitet ..."
 
@@ -382,4 +386,59 @@ func changesSomething(title string) bool {
 		}
 	}
 	return false
+}
+
+// acpCommand says which program to start for a target. The harness names the
+// agent; an ssh destination runs it on another machine, because ACP is stdio and
+// a pipe through ssh is the same thing as a pipe to a local child
+// (suntoad-ai-live-ssh).
+//
+//	SUNTOAD_ACP_CMD      wins over everything (shell words, for traces)
+//	hermes               hermes acp
+//	claude               claude-agent-acp
+//	hermes@linux         ssh linux hermes acp
+//	claude@linux         ssh linux claude-agent-acp
+func acpCommand(target string) ([]string, error) {
+	if env := strings.Fields(os.Getenv("SUNTOAD_ACP_CMD")); len(env) > 0 {
+		return env, nil
+	}
+	harness, dest := target, ""
+	if i := strings.LastIndexByte(target, '@'); i > 0 {
+		harness, dest = target[:i], target[i+1:]
+	}
+	var local []string
+	switch harness {
+	case "hermes", "":
+		local = []string{"hermes", "acp"}
+	case "claude":
+		// The official adapter; the old name still exists as a shell.
+		local = []string{"claude-agent-acp"}
+	default:
+		// Anything else is taken as a command name, so a new harness needs no
+		// code here, only an ACP-speaking program.
+		local = []string{harness, "acp"}
+	}
+	if dest == "" {
+		return local, nil
+	}
+	remote := strings.Join(local, " ")
+	return []string{"ssh", "-T", dest, remote}, nil
+}
+
+// mustACPCmd is acpCommand for a status line; the failure is shown anyway when
+// the start happens.
+func mustACPCmd(target string) []string {
+	argv, err := acpCommand(target)
+	if err != nil {
+		return []string{target}
+	}
+	return argv
+}
+
+// liveName is what the buffer is called: the target as it was given.
+func (a *app) liveName() string {
+	if a.live == nil || a.live.target == "" {
+		return "live"
+	}
+	return a.live.target + ", live"
 }
