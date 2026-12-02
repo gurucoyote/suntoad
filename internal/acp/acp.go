@@ -415,3 +415,24 @@ type SessionInfo struct {
 	Title     string `json:"title"`
 	UpdatedAt string `json:"updatedAt"`
 }
+
+// Resume continues a stored session and returns the id that is now live: an
+// agent may answer with a different one, and a prompt to the old id would reach
+// nothing (hermes creates a new session when it does not know the id).
+func (c *Client) Resume(ctx context.Context, sessionID, cwd string) (string, error) {
+	var out struct {
+		SessionID string `json:"sessionId"`
+	}
+	err := c.call(ctx, "session/resume", map[string]any{
+		"sessionId":  sessionID,
+		"cwd":        cwd,
+		"mcpServers": []any{},
+	}, &out)
+	if err != nil {
+		return "", err
+	}
+	if out.SessionID == "" {
+		return sessionID, nil
+	}
+	return out.SessionID, nil
+}

@@ -18,6 +18,9 @@ type picker struct {
 	entries []sessions.Entry
 	// all says the list shows every directory, not only the current one.
 	all bool
+	// running is the id of the session that is live in this st, so the list
+	// can say so instead of offering it as another conversation.
+	running string
 	// rows maps a display line to an entry; -1 for the header lines.
 	rows []int
 }
@@ -71,7 +74,7 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
 
-	a.pick = &picker{harness: name, entries: entries, all: all}
+	a.pick = &picker{harness: name, entries: entries, all: all, running: a.liveSessionID()}
 	page := a.pick.build(cols, cwd, all)
 	a.setPage(page)
 	if a.bufs != nil {
@@ -125,8 +128,14 @@ func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
 		}
 		text = cleanLine(text)
 		line := fmt.Sprintf("%s  %s", label, clipText(text, 110))
+		if e.ID != "" && e.ID == p.running {
+			line += " - läuft hier"
+		}
 		if all && e.Cwd != "" {
 			line = fmt.Sprintf("%s  [%s]  %s", label, shortCwd(e.Cwd), clipText(text, 90))
+			if e.ID != "" && e.ID == p.running {
+				line += " - läuft hier"
+			}
 		}
 		add(line, 3, i)
 	}
@@ -175,9 +184,11 @@ func (a *app) aiOpenPicked(cols int) bool {
 	}
 	e := a.pick.entries[i]
 	if e.Path == "" {
-		// Harnesses whose session is a database row need their own reader;
-		// until that exists, say so instead of opening an empty page.
-		a.msg = fmt.Sprintf("%s: Sitzungen aus der Datenbank lassen sich noch nicht öffnen", e.Harness)
+		// A database session has no file to read, but its id is enough to
+		// continue it: :fortsetzen writes into it.
+		sel := e
+		a.pickSel = &sel
+		a.msg = fmt.Sprintf("%s, %s: :fortsetzen schreibt in diese Sitzung", e.Harness, shortID(e.ID))
 		return true
 	}
 	dest := remotePart(a.pick.harness)
@@ -212,4 +223,29 @@ func remotePart(name string) string {
 		return name[i+1:]
 	}
 	return ""
+}
+
+// liveSessionID is the id of the conversation running here, or "".
+func (a *app) liveSessionID() string {
+	if a.live == nil {
+		return ""
+	}
+	a.live.mu.Lock()
+	defer a.live.mu.Unlock()
+	return a.live.sid
+}
+
+// sessionsOfLive opens the picker for the harness that is running here, so the
+// list can show it as running (":sitzungen" in a live conversation).
+func (a *app) sessionsOfLive(cols int) {
+	if a.live == nil {
+		a.msg = "hier läuft kein Gespräch - :sitzungen geht aus einer Live-Sitzung"
+		return
+	}
+	target := strings.TrimSuffix(a.liveName(), ", live")
+	harness, dest := target, ""
+	if i := strings.IndexByte(target, '@'); i > 0 {
+		harness, dest = target[:i], target[i+1:]
+	}
+	a.aiPicker(harness, dest, cols, false)
 }

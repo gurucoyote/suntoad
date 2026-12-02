@@ -29,6 +29,7 @@ import (
 	"suntoad/internal/docread"
 	ocrmodels "suntoad/internal/ocr/models"
 	"suntoad/internal/perm"
+	"suntoad/internal/sessions"
 	"suntoad/internal/ui/input"
 	"suntoad/internal/ui/prompt"
 	"suntoad/internal/viewer"
@@ -335,6 +336,9 @@ type app struct {
 	ai *aiView
 	// pick is the session list of one harness; nil on any other page.
 	pick *picker
+	// pickSel is the entry under the cursor when it has no readable text (a
+	// database session): :fortsetzen can still continue it by its id.
+	pickSel *sessions.Entry
 	// live is the running agent conversation; nil unless -ai live:<harness>.
 	live *liveState
 	// perms remembers what the visitor allowed once and for good; permDlg is

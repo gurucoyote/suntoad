@@ -152,7 +152,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 			go func() {
 				lctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 				defer cancel()
-				err := cl.Load(lctx, sid, cwd)
+				err := a.resume(lctx, cl, harness, sid, cwd)
 				a.live.mu.Lock()
 				a.live.loading = false
 				a.live.mu.Unlock()
@@ -501,6 +501,23 @@ func mustACPCmd(target string) []string {
 // continueSession continues the stored conversation on screen: same session id,
 // same agent, the next message belongs to it (suntoad-ai-fortsetzen).
 func (a *app) continueSession(cols int) {
+	// A session chosen in the list counts too, even when it has no readable
+	// text (suntoad-ai-waehler).
+	if (a.ai == nil || a.ai.id == "") && a.pickSel != nil {
+		e := *a.pickSel
+		target := e.Harness
+		if target == "" {
+			target = "hermes"
+		}
+		if a.pick != nil {
+			if dest := remotePart(a.pick.harness); dest != "" {
+				target += "@" + dest
+			}
+		}
+		a.pick, a.pickSel = nil, nil
+		a.startLive(target, e.ID, cols)
+		return
+	}
 	if a.ai == nil || a.ai.id == "" {
 		a.msg = "diese Ansicht ist keine gespeicherte Sitzung"
 		return
@@ -517,6 +534,22 @@ func (a *app) continueSession(cols int) {
 		target += "@" + a.ai.dest
 	}
 	a.startLive(target, a.ai.id, cols)
+}
+
+// resume attaches to a stored session with whichever method the harness speaks.
+// hermes has resume (and answers with the live id), Claude has load.
+func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd string) error {
+	if strings.HasPrefix(harness, "hermes") {
+		live, err := cl.Resume(ctx, sid, cwd)
+		if err != nil {
+			return err
+		}
+		a.live.mu.Lock()
+		a.live.sid = live
+		a.live.mu.Unlock()
+		return nil
+	}
+	return cl.Load(ctx, sid, cwd)
 }
 
 // liveName is what the buffer is called: the target as it was given.

@@ -2226,3 +2226,27 @@ Ferner: der Claude-Adapter meldet loadSession, list, resume, fork, close, delete
 title - mein frueherer Befund "list=False" war falsch, weil der Probe die Form
 von hermes erwartete. Gueltig bleibt: session/list traegt keinen Text, deshalb
 liest der Waehler weiter die Dateien.
+
+## Aufraeumen und hermes fortsetzen (02.12., 21:50)
+
+In der Sitzungsliste steht jetzt hinter der Sitzung, die hier laeuft, "- laeuft
+hier" (Vergleich ueber die Kennung der Live-Sitzung). Aus einem Live-Gespraech
+oeffnet :!sitzungen die Liste des laufenden Ziels (:sitzungen auf der
+Kommandozeile, auch mit ! davor aus dem Gespraech heraus).
+
+Datenbank-Sitzungen (hermes) haben keinen lesbaren Text; Enter merkt sie sich
+und sagt ":fortsetzen schreibt in diese Sitzung". :fortsetzen nimmt dann die id
+aus der Liste.
+
+hermes fortsetzen: ueber session/resume; st uebernimmt die zurueckgegebene
+Kennung, weil hermes bei unbekannter id eine neue Sitzung anlegt. Claude geht
+weiter ueber session/load. Der Verlauf, den der Agent beim Anhaengen
+nachliefert, wird uebernommen, wenn wir nichts zu zeigen haben.
+
+WARNUNG, gemessen: hermes hat die Sitzung ohne Nachfrage weitergedrueckt. Im
+Test war die neueste Sitzung zufaellig diese laufende hier; der angehaengte
+Prozess begann sofort, mit unserem Prompt Werkzeuge auszufuehren (agent.log:
+terminal-Aufrufe, API-Aufrufe 64-66 in derselben id). Zwei Prozesse auf einer
+Sitzung heisst zwei Agenten. Abgebrochen und die verwaisten ssh-Prozesse
+beendet. Vor dem naechsten Schritt braucht es eine Sperre: eine Sitzung, die
+schon laeuft, darf nicht ein zweites Mal angehaengt werden.

@@ -46,6 +46,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	}
 	name, rest := splitCommand(line)
 	switch name {
+	case "sitzungen", "sessions", "liste":
+		a.sessionsOfLive(a.pageWidth())
+		return false, nil
 	case "fortsetzen", "weiter", "continue":
 		a.continueSession(a.pageWidth())
 		return false, nil
