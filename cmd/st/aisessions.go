@@ -40,7 +40,7 @@ func (a *app) aiPicker(harness string, cols int, all bool) {
 		if all {
 			where = "überall"
 		}
-		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s (alle: :aia)", src.Name(), where)
+		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - a zeigt alle Verzeichnisse", src.Name(), where)
 		return
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
