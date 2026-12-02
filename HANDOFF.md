@@ -2106,3 +2106,24 @@ antwortet danach normal.
 
 Offen: der Dialog (Titel, Befehl, Optionen einmal/immer/ablehnen, tastatur-
 bedienbar, vorlesbar). Die Regel steht an einer Stelle: cmd/st/live.go.
+
+## Freigabe-Dialog (suntoad-drt geschlossen)
+
+Eine Anfrage wird eine Seite: Titel, Ziel, Art, dann die Antworten als
+nummerierte Zeilen - einmal, in dieser Sitzung, immer, ablehnen. Enter auf einer
+Zeile antwortet, Esc lehnt ab. Timeout (10 Min) und ein beendeter Agent zaehlen
+als Nein; Schweigen ist nie Erlaubnis.
+
+Stufen: ACP kennt nur allow_once und deny (gemessen). Sitzung und immer sind
+unsere eigenen Scopes in internal/perm, gespeichert in <profil>/permissions.json,
+benannt nach Harness|Werkzeug|Ziel. Dem Agenten wird allow_once geantwortet.
+
+Belegt in tmux: vier Zeilen im Dialog; "Immer erlauben" schreibt und legt den
+Grant ab; nach Neustart keine Frage mehr fuer dieselbe Datei; anderer Name
+wird weiter gefragt; Esc lehnt ab und kehrt ins Gespraech zurueck.
+
+BEFUND, der ein eigenes Ticket braucht: Ablehnen ist kein Wall. Nach einer
+abgelehnten Bearbeitung hat hermes die Datei ueber das Terminal geschrieben -
+ohne Freigabeanfrage. Was der Agent ohne Anfrage tun darf, entscheidet der
+Agent, nicht st. Zu pruefen: hermes' Freigabemodus im ACP (alle Werkzeuge
+anfragen lassen), damit Ablehnen wirklich bedeutet, dass nichts passiert.
