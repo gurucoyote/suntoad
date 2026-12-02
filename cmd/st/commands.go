@@ -25,6 +25,9 @@ import (
 // history, saving, help and quit. Anything more would rebuild a shell inside
 // the browser, and vannevar already is the other half of that pair.
 func (a *app) command(ctx context.Context, line string) (done bool, err error) {
+	// A multi-line prompt sends what was typed, which ends in a newline; a
+	// command name must not carry it.
+	line = strings.TrimSpace(line)
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return false, nil
@@ -43,6 +46,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	}
 	name, rest := splitCommand(line)
 	switch name {
+	case "fortsetzen", "weiter", "continue":
+		a.continueSession(a.pageWidth())
+		return false, nil
 	case "cdp":
 		a.askCDP(rest)
 	case "q", "quit":

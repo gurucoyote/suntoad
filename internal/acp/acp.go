@@ -379,3 +379,39 @@ func (c *Client) Close() {
 		c.cmd.Process.Kill()
 	}
 }
+
+// Load attaches to a stored session, so the next prompt continues it instead of
+// starting over. The agent may replay the old history; the caller ignores those
+// updates because it already shows the transcript.
+func (c *Client) Load(ctx context.Context, sessionID, cwd string) error {
+	return c.call(ctx, "session/load", map[string]any{
+		"sessionId":  sessionID,
+		"cwd":        cwd,
+		"mcpServers": []any{},
+	}, nil)
+}
+
+// SessionList asks the agent for the sessions it knows in cwd.
+func (c *Client) SessionList(ctx context.Context, cwd string) ([]SessionInfo, error) {
+	var out struct {
+		Sessions []SessionInfo `json:"sessions"`
+	}
+	params := map[string]any{}
+	if cwd != "" {
+		params["cwd"] = cwd
+	}
+	if err := c.call(ctx, "session/list", params, &out); err != nil {
+		return nil, err
+	}
+	return out.Sessions, nil
+}
+
+// SessionInfo is what an agent says about one stored session. It carries no
+// text, which is why the picker reads the harness's files instead
+// (suntoad-ai-waehler): a session is identified by what was said last.
+type SessionInfo struct {
+	ID        string `json:"sessionId"`
+	Cwd       string `json:"cwd"`
+	Title     string `json:"title"`
+	UpdatedAt string `json:"updatedAt"`
+}

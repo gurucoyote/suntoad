@@ -37,12 +37,15 @@ type liveState struct {
 	// what its own classifier finds dangerous, so silence is not consent
 	// (suntoad-4gz).
 	asked bool
+	// loading says a stored session is being attached; the agent may replay
+	// its history, which is already on screen.
+	loading bool
 	// target is what -ai named: hermes, claude, hermes@linux.
 	target string
 }
 
 // startLive opens an agent over ACP and shows it as a conversation page.
-func (a *app) startLive(harness string, cols int) {
+func (a *app) startLive(harness, resumeID string, cols int) {
 	cwd, _ := os.Getwd()
 	if dir := os.Getenv("SUNTOAD_ACP_CWD"); dir != "" {
 		cwd = dir
@@ -51,14 +54,22 @@ func (a *app) startLive(harness string, cols int) {
 		cwd = remoteHome(harness)
 	}
 	title := harness + ", live"
-	sess := &transcript.Session{Title: title, Cwd: cwd, Start: time.Now(), Last: time.Now()}
-	sess.Blocks = append(sess.Blocks, transcript.Block{
-		Kind: transcript.KindAssistant,
-		Text: "Verbinde mit " + harness + " über ACP ...",
-		Time: time.Now(),
-	})
+	// Continuing a session that is already on screen keeps its blocks; starting
+	// fresh gets a greeting line.
+	var sess *transcript.Session
+	if resumeID != "" && a.ai != nil && a.ai.id == resumeID && a.ai.sess != nil {
+		sess = a.ai.sess
+		title = a.ai.sess.Title
+	} else {
+		sess = &transcript.Session{Title: title, Cwd: cwd, Start: time.Now(), Last: time.Now()}
+		sess.Blocks = append(sess.Blocks, transcript.Block{
+			Kind: transcript.KindAssistant,
+			Text: "Verbinde mit " + harness + " über ACP ...",
+			Time: time.Now(),
+		})
+	}
 	a.live = &liveState{answer: make(chan string, 1), target: harness}
-	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
+	a.ai = &aiView{sess: sess, roots: buildTree(sess), id: resumeID, harness: harness}
 	a.pick = nil
 	page := a.ai.build(cols)
 	a.setPage(page)
@@ -127,15 +138,48 @@ func (a *app) startLive(harness string, cols int) {
 			a.liveFailed(fmt.Sprintf("ACP initialize: %v", err))
 			return
 		}
-		sid, err := cl.NewSession(ctx, cwd)
-		if err != nil {
-			a.liveFailed(fmt.Sprintf("ACP session/new: %v", err))
-			return
+		sid := resumeID
+		if sid != "" {
+			// The id is known before the agent has replayed anything, and a big
+			// history can keep session/load busy for minutes. Attach now, let
+			// the replay finish in the background.
+			a.live.mu.Lock()
+			a.live.sid = sid
+			a.live.loading = true
+			a.live.mu.Unlock()
+			a.msg = "Sitzung wird fortgesetzt: Verlauf lädt, die nächste Nachricht geht schon"
+			a.liveNote(a.msg)
+			go func() {
+				lctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+				err := cl.Load(lctx, sid, cwd)
+				a.live.mu.Lock()
+				a.live.loading = false
+				a.live.mu.Unlock()
+				if err != nil {
+					a.liveNote(fmt.Sprintf("fortsetzen meldet: %v", err))
+					return
+				}
+				a.liveNote("Sitzung fortgesetzt. : schreibt die nächste Nachricht")
+			}()
+		}
+		if sid == "" {
+			var err error
+			sid, err = cl.NewSession(ctx, cwd)
+			if err != nil {
+				a.liveFailed(fmt.Sprintf("ACP session/new: %v", err))
+				return
+			}
 		}
 		a.live.mu.Lock()
 		a.live.sid = sid
+		a.live.loading = false
 		a.live.mu.Unlock()
-		a.liveNote("bereit. : schreibt eine Nachricht, Ctrl+D sendet")
+		if resumeID != "" {
+			a.liveNote("Sitzung fortgesetzt. : schreibt die nächste Nachricht")
+		} else {
+			a.liveNote("bereit. : schreibt eine Nachricht, Ctrl+D sendet")
+		}
 	}()
 }
 
@@ -181,6 +225,7 @@ func (a *app) liveApply() {
 	a.live.q = nil
 	ask := a.live.perm
 	a.live.perm = nil
+	loading := a.live.loading
 	a.live.mu.Unlock()
 	// A pending question takes the screen: nothing else matters until it is
 	// answered, and the conversation comes back afterwards.
@@ -206,6 +251,11 @@ func (a *app) liveApply() {
 	follow := a.view.CursorRow >= len(a.view.Lines)-3
 
 	for _, u := range q {
+		// While a stored session is being attached, the agent may replay its
+		// history; it is already on screen.
+		if loading {
+			continue
+		}
 		switch u.Kind {
 		case "agent_message_chunk":
 			appendToBlock(sess, transcript.KindAssistant, u.Text)
@@ -446,6 +496,27 @@ func mustACPCmd(target string) []string {
 		return []string{target}
 	}
 	return argv
+}
+
+// continueSession continues the stored conversation on screen: same session id,
+// same agent, the next message belongs to it (suntoad-ai-fortsetzen).
+func (a *app) continueSession(cols int) {
+	if a.ai == nil || a.ai.id == "" {
+		a.msg = "diese Ansicht ist keine gespeicherte Sitzung"
+		return
+	}
+	if a.live != nil {
+		a.msg = "hier läuft schon ein Gespräch"
+		return
+	}
+	target := a.ai.harness
+	if target == "" {
+		target = "claude"
+	}
+	if a.ai.dest != "" {
+		target += "@" + a.ai.dest
+	}
+	a.startLive(target, a.ai.id, cols)
 }
 
 // liveName is what the buffer is called: the target as it was given.

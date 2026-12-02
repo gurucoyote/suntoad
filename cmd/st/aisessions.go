@@ -191,6 +191,9 @@ func (a *app) aiOpenPicked(cols int) bool {
 	} else {
 		page = a.aiPageIfTranscript(e.Path, cols)
 	}
+	if page != nil && a.ai != nil {
+		a.ai.id, a.ai.harness, a.ai.dest = e.ID, e.Harness, dest
+	}
 	if page != nil {
 		a.setPage(page)
 		if a.bufs != nil {

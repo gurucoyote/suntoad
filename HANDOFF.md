@@ -2203,3 +2203,26 @@ Findet sich das Projektverzeichnis dort nicht (die Pfade sind andere), wird
 alles gelistet und die Statuszeile sagt es. Enter laedt die Datei ueber ssh
 (head -c 4 MB) und baut die Seite; belegt: 310 Bloecke, Zweig
 feature/go-installer, Faltung wie gewohnt.
+
+## Fortsetzen einer gespeicherten Sitzung (02.12., abends)
+
+`:fortsetzen` (auch :weiter) auf einer geoeffneten Sitzung haengt sich an
+dieselbe Sitzung beim Agenten: session/load mit ihrer id, dann geht die
+naechste Nachricht dorthin. Belegt an der fernen Claude-Sitzung
+61262107-5ecb-42d8-95ff-931dcf225553: der ferne Prozess lief mit
+--resume=61262107..., und die Sitzungsdatei wuchs von 310 auf 313 Bloecke und
+enthaelt den neuen Zug. Fortsetzen ist also echt, keine neue Sitzung.
+
+Zwei Eigenheiten:
+- Bei grossem Verlauf kehrt session/load lange nicht zurueck. Die id wird
+  deshalb sofort gesetzt, das Laden laeuft im Hintergrund, und die Statuszeile
+  sagt es. Waehrend des Ladens werden Updates verworfen (der Verlauf steht schon
+  auf dem Bild).
+- Ein Befehl aus der mehrzeiligen Eingabe endet mit einem Zeilenumbruch; command()
+  trimmt die Zeile jetzt. Und ein Fall im switch muss zurueckkehren, sonst faellt
+  er in "unbekannter Befehl" (das ist mir passiert).
+
+Ferner: der Claude-Adapter meldet loadSession, list, resume, fork, close, delete,
+title - mein frueherer Befund "list=False" war falsch, weil der Probe die Form
+von hermes erwartete. Gueltig bleibt: session/list traegt keinen Text, deshalb
+liest der Waehler weiter die Dateien.

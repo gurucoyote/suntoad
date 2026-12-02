@@ -412,7 +412,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		if h := liveHarness(aiFlag); h != "" {
 			a.bufs = []*buffer{{page: browser.BuiltPage("hermes, live", nil)}}
 			a.cur = 0
-			a.startLive(h, cols)
+			a.startLive(h, "", cols)
 			return a.loop(ctx)
 		}
 		if i := strings.IndexByte(aiFlag, ':'); i >= 0 {

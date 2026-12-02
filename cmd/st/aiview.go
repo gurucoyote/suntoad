@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -51,8 +52,13 @@ type node struct {
 
 // aiView is the state behind one conversation page.
 type aiView struct {
-	sess  *transcript.Session
-	roots []*node
+	// id, harness and dest say which stored session this is, so it can be
+	// continued later ("fortsetzen").
+	id      string
+	harness string
+	dest    string
+	sess    *transcript.Session
+	roots   []*node
 	// rows maps a display line to the node it belongs to, nil above the
 	// conversation.
 	rows []*node
@@ -502,7 +508,14 @@ func (a *app) aiPageIfTranscript(target string, cols int) *browser.Page {
 	if docread.Detect(path, raw) != docread.Transcript {
 		return nil
 	}
-	return a.aiPageFromTranscript(raw, cols)
+	page := a.aiPageFromTranscript(raw, cols)
+	// A Claude session can be continued later ("fortsetzen"): remember which
+	// one this is, taken from the file name Claude Code uses.
+	if page != nil && strings.Contains(filepath.ToSlash(path), "/.claude/") {
+		a.ai.id = strings.TrimSuffix(filepath.Base(path), ".jsonl")
+		a.ai.harness = "claude"
+	}
+	return page
 }
 
 // aiPageFromTranscript builds the conversation page from the bytes of a stored
