@@ -44,7 +44,7 @@ type liveState struct {
 func (a *app) startLive(harness string, cols int) {
 	cwd, _ := os.Getwd()
 	title := harness + ", live"
-	sess := &transcript.Session{Title: title, Cwd: cwd, Start: time.Now()}
+	sess := &transcript.Session{Title: title, Cwd: cwd, Start: time.Now(), Last: time.Now()}
 	sess.Blocks = append(sess.Blocks, transcript.Block{
 		Kind: transcript.KindAssistant,
 		Text: "Verbinde mit hermes über ACP ...",
