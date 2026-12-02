@@ -1,0 +1,288 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+
+	"suntoad/internal/acp"
+	"suntoad/internal/transcript"
+)
+
+// eventLive wakes the key loop when the agent has sent something. The agent
+// runs in its own goroutine; the page is only touched on the main one, so a
+// draw never races a chunk arriving.
+type eventLive struct{ tcell.EventTime }
+
+// liveState is one conversation with a running agent.
+type liveState struct {
+	mu   sync.Mutex
+	cl   *acp.Client
+	sid  string
+	busy bool
+	q    []acp.Update
+	perm *acp.Permission
+}
+
+// startLive opens an agent over ACP and shows it as a conversation page.
+func (a *app) startLive(harness string, cols int) {
+	if harness != "hermes" {
+		a.msg = fmt.Sprintf("%s spricht (noch) kein ACP; live geht mit hermes", harness)
+		return
+	}
+	cwd, _ := os.Getwd()
+	sess := &transcript.Session{Title: "hermes, live", Cwd: cwd, Start: time.Now()}
+	sess.Blocks = append(sess.Blocks, transcript.Block{
+		Kind: transcript.KindAssistant,
+		Text: "Verbinde mit hermes über ACP ...",
+		Time: time.Now(),
+	})
+	a.live = &liveState{}
+	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
+	a.pick = nil
+	page := a.ai.build(cols)
+	a.setPage(page)
+	if a.bufs != nil {
+		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+	}
+	a.msg = "starte hermes acp ..."
+
+	h := acp.Handler{
+		Update: func(u acp.Update) {
+			a.live.mu.Lock()
+			a.live.q = append(a.live.q, u)
+			a.live.mu.Unlock()
+			a.postLive()
+		},
+		Permission: func(p acp.Permission) string {
+			a.live.mu.Lock()
+			a.live.perm = &p
+			a.live.mu.Unlock()
+			a.postLive()
+			// Until the browser asks the visitor, allow once: stopping every
+			// tool call would make the first version unusable. The rule lives
+			// here so it can change in one place.
+			for _, o := range p.Options {
+				if o == "allow_once" {
+					return o
+				}
+			}
+			return ""
+		},
+	}
+	go func() {
+		ctx := context.Background()
+		cl, err := acp.Start(ctx, h, "hermes", "acp")
+		if err != nil {
+			a.liveFailed(fmt.Sprintf("hermes acp startet nicht: %v", err))
+			return
+		}
+		a.live.mu.Lock()
+		a.live.cl = cl
+		a.live.mu.Unlock()
+		if err := cl.Initialize(ctx); err != nil {
+			a.liveFailed(fmt.Sprintf("ACP initialize: %v", err))
+			return
+		}
+		sid, err := cl.NewSession(ctx, cwd)
+		if err != nil {
+			a.liveFailed(fmt.Sprintf("ACP session/new: %v", err))
+			return
+		}
+		a.live.mu.Lock()
+		a.live.sid = sid
+		a.live.mu.Unlock()
+		a.liveNote("bereit. : schreibt eine Nachricht, Ctrl+D sendet")
+	}()
+}
+
+// postLive wakes the key loop.
+func (a *app) postLive() {
+	if a.scr == nil {
+		return
+	}
+	a.scr.PostEvent(&eventLive{EventTime: tcell.EventTime{}})
+}
+
+// liveNote writes a line into the conversation as a note from the program.
+func (a *app) liveNote(text string) {
+	a.live.mu.Lock()
+	a.live.q = append(a.live.q, acp.Update{Kind: "note", Text: text})
+	a.live.mu.Unlock()
+	a.postLive()
+}
+
+// liveStatus changes the status line from the agent's goroutine.
+func (a *app) liveStatus(text string) {
+	a.live.mu.Lock()
+	a.live.q = append(a.live.q, acp.Update{Kind: "status", Text: text})
+	a.live.mu.Unlock()
+	a.postLive()
+}
+
+func (a *app) liveFailed(text string) {
+	a.live.mu.Lock()
+	a.live.q = append(a.live.q, acp.Update{Kind: "error", Text: text})
+	a.live.mu.Unlock()
+	a.postLive()
+}
+
+// liveApply drains what the agent sent and lays the page out again. It runs on
+// the main goroutine, called from the key loop.
+func (a *app) liveApply() {
+	if a.live == nil || a.ai == nil {
+		return
+	}
+	a.live.mu.Lock()
+	q := a.live.q
+	a.live.q = nil
+	perm := a.live.perm
+	a.live.perm = nil
+	a.live.mu.Unlock()
+	if len(q) == 0 && perm == nil {
+		return
+	}
+
+	sess := a.ai.sess
+	// Was the cursor at the end of the conversation? Then it should follow the
+	// newest block instead of staying behind (Martins rule: the cursor stays at
+	// the start of the new answer).
+	follow := a.view.CursorRow >= len(a.view.Lines)-3
+
+	for _, u := range q {
+		switch u.Kind {
+		case "agent_message_chunk":
+			appendToBlock(sess, transcript.KindAssistant, u.Text)
+		case "agent_thought_chunk":
+			appendToBlock(sess, transcript.KindThinking, u.Text)
+		case "tool_call":
+			sess.Blocks = append(sess.Blocks, transcript.Block{
+				Kind: transcript.KindToolCall, Tool: u.Title, Text: u.Status, Time: time.Now(),
+			})
+		case "tool_call_update":
+			for i := range sess.Blocks {
+				if sess.Blocks[i].Tool == u.Title && u.Title != "" {
+					sess.Blocks[i].Text = u.Status
+				}
+			}
+		case "status":
+			a.msg = u.Text
+		case "note", "error":
+			sess.Blocks = append(sess.Blocks, transcript.Block{
+				Kind: transcript.KindAssistant, Text: u.Text, Time: time.Now(),
+			})
+		}
+	}
+	if perm != nil {
+		title := perm.Title
+		if title == "" {
+			title = perm.Command
+		}
+		sess.Blocks = append(sess.Blocks, transcript.Block{
+			Kind: transcript.KindAssistant, Text: "Freigabe erteilt (einmal): " + title, Time: time.Now(),
+		})
+	}
+
+	sess.Last = time.Now()
+	keep := a.ai.nodeAt(a.view.CursorRow)
+	a.ai.roots = buildTree(sess)
+	page := a.ai.build(a.pageWidth())
+	a.setPage(page)
+	if a.bufs != nil {
+		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+	}
+	if follow {
+		// To the start of the newest block.
+		for i := len(a.ai.rows) - 1; i >= 0; i-- {
+			if a.ai.rows[i] != nil {
+				a.view.CursorRow = i
+				break
+			}
+		}
+	} else if keep != nil {
+		for i, n := range a.ai.rows {
+			if n == keep {
+				a.view.CursorRow = i
+				break
+			}
+		}
+	}
+	a.view.EnsureBounds()
+}
+
+// appendToBlock adds streamed text to the last block of that kind, or starts a
+// new one when the kind changes.
+func appendToBlock(sess *transcript.Session, kind transcript.Kind, text string) {
+	if text == "" {
+		return
+	}
+	if n := len(sess.Blocks); n > 0 && sess.Blocks[n-1].Kind == kind {
+		sess.Blocks[n-1].Text += text
+		return
+	}
+	sess.Blocks = append(sess.Blocks, transcript.Block{Kind: kind, Text: text, Time: time.Now()})
+}
+
+// liveSend sends a message to the agent.
+func (a *app) liveSend(text string) {
+	if a.live == nil {
+		return
+	}
+	a.live.mu.Lock()
+	cl, sid, busy := a.live.cl, a.live.sid, a.live.busy
+	if cl != nil && sid != "" && !busy {
+		a.live.busy = true
+	}
+	a.live.mu.Unlock()
+	if cl == nil || sid == "" {
+		a.msg = "die Verbindung ist noch nicht bereit"
+		return
+	}
+	if busy {
+		a.msg = "der Agent arbeitet noch, warte auf das Ende des Zuges"
+		return
+	}
+	a.ai.sess.Blocks = append(a.ai.sess.Blocks,
+		transcript.Block{Kind: transcript.KindUser, Text: text, Time: time.Now()})
+	a.ai.roots = buildTree(a.ai.sess)
+	page := a.ai.build(a.pageWidth())
+	a.setPage(page)
+	if a.bufs != nil {
+		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+	}
+	a.msg = "gesendet, der Agent arbeitet ..."
+
+	go func() {
+		stop, err := cl.Prompt(context.Background(), sid, text)
+		a.live.mu.Lock()
+		a.live.busy = false
+		a.live.mu.Unlock()
+		switch {
+		case err != nil:
+			a.liveFailed(fmt.Sprintf("Prompt: %v", err))
+		case stop != "end_turn":
+			a.liveNote("Zug beendet: " + stop)
+			a.liveStatus("bereit, : schreibt die nächste Nachricht")
+		default:
+			a.liveStatus("bereit, : schreibt die nächste Nachricht")
+		}
+	}()
+}
+
+// liveHarness reads -ai live:hermes; it answers "" for every other form.
+func liveHarness(opt string) string {
+	if !strings.HasPrefix(opt, "live") {
+		return ""
+	}
+	rest := strings.TrimPrefix(opt, "live")
+	rest = strings.TrimPrefix(rest, ":")
+	if rest == "" {
+		return "hermes"
+	}
+	return rest
+}

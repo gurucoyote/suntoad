@@ -333,6 +333,8 @@ type app struct {
 	ai *aiView
 	// pick is the session list of one harness; nil on any other page.
 	pick *picker
+	// live is the running agent conversation; nil unless -ai live:<harness>.
+	live *liveState
 	// curCtx is the deadline of the key being handled. The key table runs
 	// commands as closures, so the context travels through the app instead of
 	// a parameter.
@@ -399,6 +401,12 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	a.placeholder(target)
 	// -ai opens a stored conversation or the list of them (suntoad-ai-waehler).
 	if aiFlag != "" {
+		if h := liveHarness(aiFlag); h != "" {
+			a.bufs = []*buffer{{page: browser.BuiltPage("hermes, live", nil)}}
+			a.cur = 0
+			a.startLive(h, cols)
+			return a.loop(ctx)
+		}
 		if i := strings.IndexByte(aiFlag, ':'); i >= 0 {
 			a.msg = fmt.Sprintf("%s: einzelne Sitzungen aus der Datenbank brauchen noch ihren Leser", aiFlag[:i])
 			if page := a.aiPageIfTranscript(aiFlag[i+1:], cols); page != nil {
@@ -503,6 +511,8 @@ func (a *app) load(ctx context.Context, target string, cols int) (page *browser.
 					cancel()
 					return nil, true, nil
 				}
+			case *eventLive:
+				a.liveApply()
 			case *tcell.EventResize:
 				a.scr.Sync()
 			}
@@ -562,6 +572,8 @@ func (a *app) loop(ctx context.Context) error {
 			return nil
 		}
 		switch ev := ev.(type) {
+		case *eventLive:
+			a.liveApply()
 		case *tcell.EventResize:
 			a.scr.Sync()
 			newCols, _ := a.scr.Size()

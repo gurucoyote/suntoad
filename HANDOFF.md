@@ -2051,3 +2051,46 @@ Offen und benannt
 
 Naechster Schritt: Live-Aufruf (claude -p --output-format stream-json) oder
 erst der Datenbank-Leser fuer hermes.
+
+## Stand 2026-12-02, 13:05: Live gegen hermes ueber ACP
+
+Gebaut und belegt
+
+- internal/acp: Client fuer das Agent Client Protocol. JSON-RPC 2.0, eine
+  Nachricht je Zeile, ueber stdin/stdout eines Kindprozesses. initialize
+  (protocolVersion 1), session/new (cwd, mcpServers), session/prompt
+  (Rueckkehr bei end_turn), und session/update als Benachrichtigung waehrend
+  der Zug offen ist: agent_message_chunk, agent_thought_chunk, tool_call,
+  usage_update. session/request_permission wird beantwortet.
+  Gemessen gegen hermes acp 0.22.5 am 02.12. mit einem Python-Probe
+  (Skript: /root/.hermes/cache/scratch/acp_probe.py).
+- cmd/st/live.go: st -ai live:hermes. Der Agent laeuft in eigener Goroutine;
+  seine Meldungen werden in eine Warteschlange gelegt und ueber
+  Screen.PostEvent geweckt, angewendet wird nur auf dem Hauptgoroutine - so
+  zeichnet nie ein Draw waehrend ein Chunk ankommt. ':' schreibt die Nachricht,
+  Ctrl+D sendet; ':!' bleibt fuer die Befehle des Browsers. Denken und Werkzeug
+  starten zugeklappt, der Cursor folgt der neuesten Antwort.
+
+Belegt in tmux (drei Laeufe)
+
+- "Antworte mit genau einem Wort: bereit" -> "bereit" erscheint gestreamt.
+- "Nenne in einem Satz, was suntoad ist." -> Antwort gestreamt, Denkblock
+  "[+] Denken (3 Zeilen)" zugeklappt, Statuszeile danach "bereit, : schreibt
+  die naechste Nachricht".
+
+Fehler beim Bauen, beide behoben
+
+- Die Begruessung einer Live-Sitzung landete in "Fruehere Interaktionen". Jetzt
+  zaehlt ein Zug nur als Interaktion, wenn der Besucher darin gesprochen hat.
+- Die Statuszeile blieb auf "gesendet, der Agent arbeitet" stehen; der
+  Zugabschluss setzt sie jetzt.
+
+Offen und benannt
+
+- Freigaben werden ohne Rueckfrage mit allow_once beantwortet. Ein
+  Freigabedialog im Browser fehlt; die Regel steht an einer Stelle
+  (live.go, Permission-Handler).
+- Nur hermes: lait hat keinen ACP-Server, claude braucht seinen Adapter.
+- Kein Abbrechen eines laufenden Zuges (session/cancel fehlt).
+- Kein Zuruecknehmen einer Nachricht, keine Modellwahl, keine Plaene
+  (sessionUpdate plan wird verworfen).

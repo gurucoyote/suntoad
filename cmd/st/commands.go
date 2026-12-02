@@ -29,6 +29,18 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	if line == "" {
 		return false, nil
 	}
+	// In a live conversation ':' is the message to the agent; a leading '!'
+	// keeps the browser's own commands reachable (suntoad-ai-live).
+	if a.live != nil && !strings.HasPrefix(line, "!") {
+		a.liveSend(line)
+		return false, nil
+	}
+	if a.live != nil {
+		line = strings.TrimSpace(strings.TrimPrefix(line, "!"))
+		if line == "" {
+			return false, nil
+		}
+	}
 	name, rest := splitCommand(line)
 	switch name {
 	case "cdp":

@@ -113,11 +113,41 @@ func buildTree(sess *transcript.Session) []*node {
 	if len(turns) == 0 {
 		return nil
 	}
-	if len(turns) == 1 {
-		return turns[0].children
+	// Only real interactions become "earlier": a turn counts when the visitor
+	// spoke in it. Otherwise the greeting of a live session would be filed away
+	// as something that happened before (suntoad-ai-live).
+	lastUser := -1
+	for i, t := range turns {
+		for _, c := range t.children {
+			if c.kind == nodeUser {
+				lastUser = i
+			}
+		}
 	}
-	earlier := turns[:len(turns)-1]
-	last := turns[len(turns)-1]
+	if lastUser <= 0 {
+		var flat []*node
+		for _, t := range turns {
+			flat = append(flat, t.children...)
+		}
+		return flat
+	}
+	var earlier []*node
+	for _, t := range turns[:lastUser] {
+		for _, c := range t.children {
+			if c.kind == nodeUser {
+				earlier = append(earlier, t)
+				break
+			}
+		}
+	}
+	if len(earlier) == 0 {
+		var flat []*node
+		for _, t := range turns {
+			flat = append(flat, t.children...)
+		}
+		return flat
+	}
+	last := turns[lastUser]
 	label := fmt.Sprintf("[+] Frühere Interaktionen (%d Züge", len(earlier))
 	if t := turnSpan(sess, earlier); t != "" {
 		label += ", " + t
