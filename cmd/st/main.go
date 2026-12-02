@@ -390,6 +390,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		a.setPage(page)
 		a.bufs = []*buffer{{page: page, name: bufferName(page), mod: fileMod(page)}}
 		a.cur = 0
+		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
 		return a.loop(ctx)
 	}
 	loadCtx, cancelLoad := a.opContext(ctx)

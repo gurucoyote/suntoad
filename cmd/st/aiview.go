@@ -12,61 +12,252 @@ import (
 	"suntoad/internal/viewer"
 )
 
-// aiView is a stored agent conversation as a page the browser builds itself.
+// The conversation as a tree of foldable nodes.
 //
-// It is built here instead of going through the engine because folding needs
-// the one thing the engine cannot give: which display line belongs to which
-// block. Each block keeps its own lines, so a closed block is one line and an
-// open block is many, and the page can be rebuilt in the time it takes to
-// format the text - no layout pass, no second truth (suntoad-ai-faltung).
+// Three kinds of grouping, as Martin named them:
+//   - a run is output of the same kind next to each other (three tool calls,
+//     two blocks of reasoning);
+//   - an overgroup holds the runs between two paragraphs of the answer, in
+//     their own order - so tool and reasoning keep alternating;
+//   - earlier turns are one closed overgroup "Fruehere Interaktionen", because
+//     what you want when you come back is the current turn.
+//
+// The tree is built once and only the lines are drawn again on a fold: the
+// node keeps its state, so opening and closing never loses what was open
+// inside it (vim's fold level, without the numbers).
+type nodeKind int
+
+const (
+	nodeTurn nodeKind = iota
+	nodeUser
+	nodeProse
+	nodeThinking
+	nodeTool
+	nodeRun
+	nodeGroup
+)
+
+// node is one foldable piece of the page.
+type node struct {
+	kind     nodeKind
+	block    int // index into Session.Blocks, -1 for a group
+	children []*node
+	open     bool
+	// label is the header of a run or a group; empty for a block, whose
+	// header is built from the block itself.
+	label string
+}
+
+// aiView is the state behind one conversation page.
 type aiView struct {
-	sess *transcript.Session
-	// open says which blocks are unfolded. Tools and reasoning start folded:
-	// reading the conversation is the job, the noise of the work is not.
-	open map[int]bool
-	// rows maps a display line to its block, -1 for the front matter.
-	rows []int
+	sess  *transcript.Session
+	roots []*node
+	// rows maps a display line to the node it belongs to, nil above the
+	// conversation.
+	rows []*node
 }
 
-// aiSummary is how many lines a closed block reports, and the one line that
-// names it.
-func closedLabel(kind transcript.Kind, tool, text, result string, n int, failed bool) string {
-	switch kind {
-	case transcript.KindToolCall:
-		label := "Werkzeug: " + tool
-		if failed {
-			label += " (Fehler)"
+// buildTree turns the flat blocks into the foldable tree.
+func buildTree(sess *transcript.Session) []*node {
+	var turns []*node
+	var cur *node
+	flush := func() {
+		if cur != nil {
+			turns = append(turns, cur)
+			cur = nil
 		}
-		if text != "" {
-			label += ": " + clipText(text, 48)
-		}
-		return fmt.Sprintf("[+] %s (%d Zeilen)", label, n)
-	case transcript.KindThinking:
-		return fmt.Sprintf("[+] Denken (%d Zeilen)", n)
 	}
-	return fmt.Sprintf("[+] %d Zeilen", n)
+	for i, b := range sess.Blocks {
+		if b.Kind == transcript.KindUser || cur == nil {
+			flush()
+			cur = &node{kind: nodeTurn, block: -1, open: true}
+		}
+		switch b.Kind {
+		case transcript.KindUser:
+			cur.children = append(cur.children, &node{
+				kind: nodeUser, block: i, open: true,
+				label: "Du, " + b.Time.Format("02.01. 15:04"),
+			})
+		case transcript.KindAssistant:
+			cur.children = append(cur.children, &node{kind: nodeProse, block: i, open: true})
+		default:
+			cur.children = append(cur.children, &node{kind: nodeKindOf(b.Kind), block: i})
+		}
+	}
+	flush()
+
+	// Inside a turn, the outputs between two paragraphs become runs, and the
+	// runs become one overgroup.
+	for _, turn := range turns {
+		var kept, stretch []*node
+		flushStretch := func() {
+			if len(stretch) == 0 {
+				return
+			}
+			kept = append(kept, groupStretch(stretch)...)
+			stretch = nil
+		}
+		for _, n := range turn.children {
+			if n.kind == nodeUser || n.kind == nodeProse {
+				flushStretch()
+				kept = append(kept, n)
+				continue
+			}
+			stretch = append(stretch, n)
+		}
+		flushStretch()
+		turn.children = kept
+	}
+
+	if len(turns) == 0 {
+		return nil
+	}
+	if len(turns) == 1 {
+		return turns[0].children
+	}
+	earlier := turns[:len(turns)-1]
+	last := turns[len(turns)-1]
+	g := &node{kind: nodeGroup, block: -1, open: false, children: earlier,
+		label: fmt.Sprintf("[+] Frühere Interaktionen (%d Züge)", len(earlier))}
+	return append([]*node{g}, last.children...)
 }
 
-// build lays the conversation out for the given width. The old cursor row is
-// preserved by the caller; this returns the page and the block at each row.
+// groupStretch turns one stretch of output into runs per kind and, when there
+// is more than one run, an overgroup around them in their original order.
+func groupStretch(stretch []*node) []*node {
+	var runs []*node
+	for _, n := range stretch {
+		if len(runs) > 0 && runs[len(runs)-1].children[0].kind == n.kind {
+			last := runs[len(runs)-1]
+			last.children = append(last.children, n)
+			continue
+		}
+		runs = append(runs, &node{kind: nodeRun, block: -1, children: []*node{n}})
+	}
+	var out []*node
+	for _, r := range runs {
+		if len(r.children) == 1 {
+			// A run of one block needs no wrapper: the block is its own line.
+			out = append(out, r.children[0])
+			continue
+		}
+		name := "Werkzeug"
+		if r.children[0].kind == nodeThinking {
+			name = "Denken"
+		}
+		r.label = fmt.Sprintf("[+] %s, %d Blöcke", name, len(r.children))
+		out = append(out, r)
+	}
+	if len(out) < 2 {
+		return out
+	}
+	return []*node{{kind: nodeGroup, block: -1, open: true, children: out,
+		label: fmt.Sprintf("[+] Weitere Ausgaben (%d Gruppen)", len(out))}}
+}
+
+func nodeKindOf(k transcript.Kind) nodeKind {
+	if k == transcript.KindThinking {
+		return nodeThinking
+	}
+	return nodeTool
+}
+
+// foldLabel is the header of a run or group: it names its state.
+func foldLabel(n *node) string {
+	if n.label == "" {
+		return ""
+	}
+	if n.open {
+		return "[-]" + strings.TrimPrefix(n.label, "[+]")
+	}
+	return n.label
+}
+
+// build lays the tree out for the given width.
 func (v *aiView) build(cols int) *browser.Page {
-	lines := make([]browser.Line, 0, 256)
-	rows := make([]int, 0, 256)
-	add := func(text string, heading, block int) {
+	lines := make([]browser.Line, 0, 512)
+	rows := make([]*node, 0, 512)
+	add := func(text string, heading int, n *node) {
 		for _, w := range wrap(text, cols) {
 			lines = append(lines, browser.Line{Text: w, Heading: heading, Field: -1})
-			rows = append(rows, block)
+			rows = append(rows, n)
 		}
 	}
-	addTop := func(text string, heading int) { add(text, heading, -1) }
 
 	title := v.sess.Title
 	if title == "" {
 		title = "Sitzung " + shortID(v.sess.ID)
 	}
-	addTop(title, 1)
-	addTop("", 0)
-	meta := []string{}
+	add(title, 1, nil)
+	add("", 0, nil)
+	add(strings.Join(v.metaParts(), " | "), 0, nil)
+	add("", 0, nil)
+	for _, n := range v.roots {
+		v.draw(n, 0, add)
+	}
+	v.rows = rows
+	return browser.BuiltPage(title, lines)
+}
+
+// draw writes one node and, when it is open, its children.
+func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
+	indent := strings.Repeat("  ", depth)
+	switch n.kind {
+	case nodeUser:
+		b := v.sess.Blocks[n.block]
+		add("", 0, n)
+		add(indent+n.label, 2, n)
+		add("", 0, n)
+		for _, l := range paragraphs(b.Text) {
+			add(indent+l, 0, n)
+		}
+		add("", 0, n)
+		return
+	case nodeProse:
+		b := v.sess.Blocks[n.block]
+		for _, l := range paragraphs(b.Text) {
+			add(indent+l, 0, n)
+		}
+		add("", 0, n)
+		return
+	case nodeThinking, nodeTool:
+		b := v.sess.Blocks[n.block]
+		body := b.Result
+		if b.Kind == transcript.KindThinking {
+			body = b.Text
+		}
+		if !n.open {
+			add(indent+closedBlockLabel(b), 3, n)
+			return
+		}
+		head := "[-] Werkzeug: " + b.Tool
+		if b.Kind == transcript.KindThinking {
+			head = "[-] Denken"
+		}
+		add(indent+head, 3, n)
+		if b.Kind == transcript.KindToolCall && b.Text != "" {
+			add(indent+"  "+b.Text, 0, n)
+		}
+		for _, l := range splitLines(body) {
+			add(indent+"  "+l, 0, n)
+		}
+		add("", 0, n)
+		return
+	}
+	if n.label != "" {
+		add(indent+foldLabel(n), 3, n)
+	}
+	if !n.open {
+		return
+	}
+	for _, c := range n.children {
+		v.draw(c, depth+1, add)
+	}
+}
+
+// metaParts is the line of facts above the conversation.
+func (v *aiView) metaParts() []string {
+	var meta []string
 	if v.sess.Cwd != "" {
 		meta = append(meta, v.sess.Cwd)
 	}
@@ -76,138 +267,111 @@ func (v *aiView) build(cols int) *browser.Page {
 	if !v.sess.Start.IsZero() {
 		meta = append(meta, v.sess.Start.Format("02.01. 15:04")+" bis "+v.sess.Last.Format("02.01. 15:04"))
 	}
-	meta = append(meta, fmt.Sprintf("%d Blöcke, z klappt", len(v.sess.Blocks)))
-	addTop(strings.Join(meta, " | "), 0)
-	addTop("", 0)
-
-	for i, b := range v.sess.Blocks {
-		switch b.Kind {
-		case transcript.KindUser:
-			add("", 0, i)
-			label := "Du, " + b.Time.Format("02.01. 15:04")
-			add(label, 2, i)
-			add("", 0, i)
-			for _, para := range paragraphs(b.Text) {
-				add(para, 0, i)
-			}
-			add("", 0, i)
-		case transcript.KindAssistant:
-			for _, para := range paragraphs(b.Text) {
-				add(para, 0, i)
-			}
-			add("", 0, i)
-		case transcript.KindThinking, transcript.KindToolCall:
-			body := b.Result
-			if b.Kind == transcript.KindThinking {
-				body = b.Text
-			}
-			bodyLines := splitLines(body)
-			if !v.open[i] {
-				add(closedLabel(b.Kind, b.Tool, b.Text, b.Result, len(bodyLines), b.Failed), 3, i)
-				continue
-			}
-			head := "[-] Werkzeug: " + b.Tool
-			if b.Kind == transcript.KindThinking {
-				head = "[-] Denken"
-			}
-			add(head, 3, i)
-			if b.Kind == transcript.KindToolCall && b.Text != "" {
-				add("    "+b.Text, 0, i)
-			}
-			for _, l := range bodyLines {
-				add("    "+l, 0, i)
-			}
-			add("", 0, i)
-		}
-	}
-	v.rows = rows
-	return browser.BuiltPage(title, lines)
+	meta = append(meta, fmt.Sprintf("%d Blöcke, Enter oder za klappt", len(v.sess.Blocks)))
+	return meta
 }
 
-// blockAt is the block under a display line, or -1.
-func (v *aiView) blockAt(row int) int {
+// closedBlockLabel is the one line a closed tool or thinking block leaves.
+func closedBlockLabel(b transcript.Block) string {
+	if b.Kind == transcript.KindThinking {
+		return fmt.Sprintf("[+] Denken (%d Zeilen)", len(splitLines(b.Text)))
+	}
+	label := "Werkzeug: " + b.Tool
+	if b.Failed {
+		label += " (Fehler)"
+	}
+	if b.Text != "" {
+		label += ": " + clipText(b.Text, 48)
+	}
+	return fmt.Sprintf("[+] %s (%d Zeilen)", label, len(splitLines(b.Result)))
+}
+
+// nodeAt is the node under a display line, or nil.
+func (v *aiView) nodeAt(row int) *node {
 	if row < 0 || row >= len(v.rows) {
-		return -1
+		return nil
 	}
 	return v.rows[row]
 }
 
-// toggle opens or closes the block under the cursor and says what happened.
-func (a *app) aiToggle(mode string) {
-	if a.ai == nil || a.page == nil {
-		a.msg = "keine Sitzung offen"
-		return
+// foldable reports whether a node has anything to fold.
+func foldable(n *node) bool {
+	if n == nil {
+		return false
 	}
-	row := a.view.CursorRow
-	b := a.ai.blockAt(row)
-	if b < 0 || b >= len(a.ai.sess.Blocks) {
-		a.msg = "hier ist kein Block zum Falten"
-		return
+	switch n.kind {
+	case nodeThinking, nodeTool, nodeRun, nodeGroup, nodeTurn:
+		return true
 	}
-	blk := a.ai.sess.Blocks[b]
-	if blk.Kind != transcript.KindToolCall && blk.Kind != transcript.KindThinking {
-		a.msg = "dieser Block faltet nicht"
-		return
-	}
-	switch mode {
-	case "open":
-		a.ai.open[b] = true
-	case "close":
-		delete(a.ai.open, b)
-	case "toggle":
-		if a.ai.open[b] {
-			delete(a.ai.open, b)
-		} else {
-			a.ai.open[b] = true
-		}
-	case "allOpen":
-		for i, x := range a.ai.sess.Blocks {
-			if x.Kind == transcript.KindToolCall || x.Kind == transcript.KindThinking {
-				a.ai.open[i] = true
-			}
-		}
-	case "allClose":
-		a.ai.open = map[int]bool{}
-	}
-	a.aiRebuild()
-	if a.ai.open[b] {
-		a.msg = "aufgeklappt"
-	} else {
-		a.msg = "zugeklappt"
-	}
+	return false
 }
 
-// aiTogglesAtCursor folds the block under the cursor when Enter is pressed on
-// its header line. It reports whether it handled the key, so Enter keeps its
-// other jobs (link, field) everywhere else.
+// aiTogglesAtCursor folds the node under the cursor when Enter is pressed on
+// its header. It reports whether it handled the key, so Enter keeps its other
+// jobs (link, field) everywhere else.
 func (a *app) aiTogglesAtCursor() bool {
 	if a.ai == nil || a.page == nil {
 		return false
 	}
-	b := a.ai.blockAt(a.view.CursorRow)
-	if b < 0 || b >= len(a.ai.sess.Blocks) {
-		return false
-	}
-	k := a.ai.sess.Blocks[b].Kind
-	if k != transcript.KindToolCall && k != transcript.KindThinking {
+	if !foldable(a.ai.nodeAt(a.view.CursorRow)) {
 		return false
 	}
 	a.aiToggle("toggle")
 	return true
 }
 
+// aiToggle opens or closes the node under the cursor.
+func (a *app) aiToggle(mode string) {
+	if a.ai == nil || a.page == nil {
+		a.msg = "keine Sitzung offen"
+		return
+	}
+	n := a.ai.nodeAt(a.view.CursorRow)
+	if !foldable(n) {
+		a.msg = "hier ist kein Block zum Falten (Enter nur auf der Kopfzeile)"
+		return
+	}
+	switch mode {
+	case "open":
+		n.open = true
+	case "close":
+		n.open = false
+	case "toggle":
+		n.open = !n.open
+	case "allOpen":
+		setAll(a.ai.roots, true)
+	case "allClose":
+		setAll(a.ai.roots, false)
+	}
+	a.aiRebuild()
+	if n.open {
+		a.msg = "aufgeklappt"
+	} else {
+		a.msg = "zugeklappt"
+	}
+}
+
+// setAll folds or unfolds every node of the tree.
+func setAll(nodes []*node, open bool) {
+	for _, n := range nodes {
+		if foldable(n) {
+			n.open = open
+		}
+		setAll(n.children, open)
+	}
+}
+
 // aiRebuild lays the page out again at the current width and keeps the cursor
-// on the block it was on, not on the row number - a fold changes every row
-// below it.
+// on its node - a fold changes every row below it.
 func (a *app) aiRebuild() {
 	cols := a.pageWidth()
-	keep := a.ai.blockAt(a.view.CursorRow)
+	keep := a.ai.nodeAt(a.view.CursorRow)
 	page := a.ai.build(cols)
-	row := a.view.CursorRow
 	a.setPage(page)
-	if keep >= 0 {
-		for i, b := range a.ai.rows {
-			if b == keep {
+	row := a.view.CursorRow
+	if keep != nil {
+		for i, n := range a.ai.rows {
+			if n == keep {
 				row = i
 				break
 			}
@@ -242,12 +406,12 @@ func (a *app) aiPageIfTranscript(target string, cols int) *browser.Page {
 	if err != nil {
 		return nil
 	}
-	a.ai = &aiView{sess: sess, open: map[int]bool{}}
+	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
 	return a.ai.build(cols)
 }
 
 // wrap breaks a line at spaces for the given width, the way the rest of the
-// program does; the wrap viewer.FormatLines does the same work for documents.
+// program does.
 func wrap(text string, cols int) []string {
 	if cols <= 0 || text == "" {
 		return []string{text}
@@ -263,8 +427,7 @@ func wrap(text string, cols int) []string {
 	return res
 }
 
-// paragraphs splits a block of prose into lines, one line per source line,
-// without the surrounding blank lines.
+// paragraphs splits prose into source lines, without the blank ends.
 func paragraphs(text string) []string {
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	out := make([]string, 0, len(lines))
@@ -288,8 +451,8 @@ func shortID(id string) string {
 	return id
 }
 
-// clipText shortens a command line for a folded header; the full text stays in
-// the opened block.
+// clipText shortens a command for a folded header; the full text stays in the
+// opened block.
 func clipText(s string, n int) string {
 	r := []rune(s)
 	if len(r) <= n {
