@@ -150,6 +150,26 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return false, a.dropVisit()
 	})
 
+	// z folds, like vim: za toggles the block under the cursor, zo opens it,
+	// zc closes it, zR opens everything, zM closes everything. Folding works
+	// on the blocks of a stored conversation; anywhere else it says so.
+	km.Bind(keymap.ModeNormal, keymap.Rune('z'), func(int) (bool, error) {
+		if a.ai == nil {
+			a.msg = "Falten gibt es in Sitzungen (st <datei>.jsonl)"
+			return false, nil
+		}
+		a.msg = "za schaltet, zo auf, zc zu, zR alles auf, zM alles zu"
+		return true, nil
+	})
+	for key, mode := range map[rune]string{
+		'a': "toggle", 'o': "open", 'c': "close", 'R': "allOpen", 'M': "allClose",
+	} {
+		km.Add(keymap.ModeNormal, []keymap.Key{keymap.Rune('z'), keymap.Rune(key)}, func(int) (bool, error) {
+			a.aiToggle(mode)
+			return false, nil
+		})
+	}
+
 	quit := func() { a.quit = true }
 	bind(keymap.Rune('q'), quit)
 	bind(keymap.Rune('Q'), quit)

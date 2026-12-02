@@ -9,6 +9,18 @@ type ListItem struct {
 	Href string
 }
 
+// BuiltPage builds a page out of lines the browser produced itself: a
+// conversation, a list, a message page. The jump index comes with it, so the
+// heading keys and the search work like on every other page.
+func BuiltPage(title string, lines []Line) *Page {
+	return &Page{
+		Title: title,
+		Lines: lines,
+		Nav:   nav.Build(navLines(lines, nil)),
+		Built: true,
+	}
+}
+
 // ListPage builds a page out of rows the browser made itself. Every row is a
 // link to its Href, so Enter on it loads that address and B returns to the
 // list - the same keys as on any other page, no second kind of view.

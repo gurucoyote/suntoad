@@ -316,6 +316,10 @@ type app struct {
 	// flag on the app (suntoad-5ah.2).
 	keys *keymap.Keymap
 	disp *keymap.Dispatcher
+	// ai is the folded view of a stored agent conversation, nil on any other
+	// page. The page is rebuilt on every fold, so it holds the blocks, not the
+	// lines.
+	ai *aiView
 	// curCtx is the deadline of the key being handled. The key table runs
 	// commands as closures, so the context travels through the app instead of
 	// a parameter.
@@ -380,6 +384,14 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	// reach the wait, and two goroutines reading the terminal would race.
 	go a.pump()
 	a.placeholder(target)
+	// A stored agent conversation gets the folded view: the blocks are known
+	// there, so a tool call can be closed to one line (suntoad-ai-faltung).
+	if page := a.aiPageIfTranscript(target, cols); page != nil {
+		a.setPage(page)
+		a.bufs = []*buffer{{page: page, name: bufferName(page), mod: fileMod(page)}}
+		a.cur = 0
+		return a.loop(ctx)
+	}
 	loadCtx, cancelLoad := a.opContext(ctx)
 	page, cancelled, err := a.load(loadCtx, target, cols)
 	cancelLoad()
@@ -599,6 +611,12 @@ func (a *app) reflow(ctx context.Context, cols int) {
 	}
 	if a.dlg != nil && a.page == a.dlg.page {
 		// The dialog lists short names; a new width changes nothing in it.
+		return
+	}
+	if a.ai != nil && a.page != nil && a.page.Built {
+		// A conversation is laid out again from its blocks at the new width,
+		// with the fold state kept.
+		a.aiRebuild()
 		return
 	}
 	if a.page.Built {

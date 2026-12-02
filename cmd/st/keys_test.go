@@ -166,12 +166,13 @@ func TestProgressUsesTheStatusRow(t *testing.T) {
 }
 
 // TestKeysUnboundIsSilent: a key with no command is unhandled and says nothing,
-// as before the table existed.
+// as before the table existed. z is no longer free - it starts a fold
+// sequence - so this uses a key that still has no command.
 func TestKeysUnboundIsSilent(t *testing.T) {
 	a := newTestApp(t, textLines(3))
-	res, err := a.disp.Feed(toKey(tcell.NewEventKey(tcell.KeyRune, 'z', tcell.ModNone)))
+	res, err := a.disp.Feed(toKey(tcell.NewEventKey(tcell.KeyRune, 'Z', tcell.ModNone)))
 	if err != nil || res != keymap.ResultUnhandled {
-		t.Fatalf("z gave %v, %v", res, err)
+		t.Fatalf("Z gave %v, %v", res, err)
 	}
 	if a.msg != "" {
 		t.Fatalf("unbound key left %q", a.msg)
