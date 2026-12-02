@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"suntoad/internal/browser"
 	"suntoad/internal/docread"
@@ -117,8 +118,12 @@ func buildTree(sess *transcript.Session) []*node {
 	}
 	earlier := turns[:len(turns)-1]
 	last := turns[len(turns)-1]
-	g := &node{kind: nodeGroup, block: -1, open: false, children: earlier,
-		label: fmt.Sprintf("[+] Frühere Interaktionen (%d Züge)", len(earlier))}
+	label := fmt.Sprintf("[+] Frühere Interaktionen (%d Züge", len(earlier))
+	if t := turnSpan(sess, earlier); t != "" {
+		label += ", " + t
+	}
+	label += ")"
+	g := &node{kind: nodeGroup, block: -1, open: false, children: earlier, label: label}
 	return append([]*node{g}, last.children...)
 }
 
@@ -152,7 +157,72 @@ func groupStretch(stretch []*node) []*node {
 		return out
 	}
 	return []*node{{kind: nodeGroup, block: -1, open: true, children: out,
-		label: fmt.Sprintf("[+] Weitere Ausgaben (%d Gruppen)", len(out))}}
+		label: "[+] " + overgroupName(out)}}
+}
+
+// turnSpan names the time range of earlier turns, so a closed group still says
+// when the work happened.
+func turnSpan(sess *transcript.Session, turns []*node) string {
+	var from, to time.Time
+	for _, t := range turns {
+		for _, c := range t.children {
+			if c.kind != nodeUser {
+				continue
+			}
+			when := time.Time{}
+			if c.block >= 0 && c.block < len(sess.Blocks) {
+				when = sess.Blocks[c.block].Time
+			}
+			if when.IsZero() {
+				continue
+			}
+			if from.IsZero() || when.Before(from) {
+				from = when
+			}
+			if when.After(to) {
+				to = when
+			}
+		}
+	}
+	if from.IsZero() {
+		return ""
+	}
+	if from.YearDay() == to.YearDay() && from.Year() == to.Year() {
+		return from.Format("02.01.")
+	}
+	return from.Format("02.01.") + "-" + to.Format("02.01.")
+}
+
+// overgroupName says what an overgroup holds, not only how many parts:
+// "Weitere Ausgaben (2 Werkzeuge, 1 Denken)" tells more than "(3 Gruppen)".
+func overgroupName(nodes []*node) string {
+	tools, thoughts := 0, 0
+	for _, n := range nodes {
+		kind := n.kind
+		if kind == nodeRun && len(n.children) > 0 {
+			kind = n.children[0].kind
+		}
+		if kind == nodeThinking {
+			thoughts++
+			continue
+		}
+		tools++
+	}
+	var parts []string
+	if tools == 1 {
+		parts = append(parts, "1 Werkzeug")
+	} else if tools > 1 {
+		parts = append(parts, fmt.Sprintf("%d Werkzeuge", tools))
+	}
+	if thoughts == 1 {
+		parts = append(parts, "1 Denken")
+	} else if thoughts > 1 {
+		parts = append(parts, fmt.Sprintf("%d Denken", thoughts))
+	}
+	if len(parts) == 0 {
+		return "Weitere Ausgaben"
+	}
+	return "Weitere Ausgaben (" + strings.Join(parts, ", ") + ")"
 }
 
 func nodeKindOf(k transcript.Kind) nodeKind {

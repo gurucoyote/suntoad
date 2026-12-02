@@ -133,3 +133,28 @@ func TestFoldKeepsChildrenState(t *testing.T) {
 		t.Error("opening the group lost the open state of a node inside")
 	}
 }
+
+// TestOvergroupNamesWhatItHolds: "2 Werkzeuge, 1 Denken" says more than
+// "(3 Gruppen)".
+func TestOvergroupNamesWhatItHolds(t *testing.T) {
+	roots := buildTree(treeSession())
+	var got string
+	for _, n := range roots {
+		if n.kind == nodeGroup && strings.Contains(n.label, "Weitere Ausgaben") {
+			got = n.label
+		}
+	}
+	if got != "[+] Weitere Ausgaben (1 Werkzeug, 1 Denken)" {
+		t.Fatalf("label = %q", got)
+	}
+}
+
+// TestEarlierTurnsNameTheirSpan: a closed group still says when the work was.
+func TestEarlierTurnsNameTheirSpan(t *testing.T) {
+	s := treeSession()
+	s.Blocks[0].Time = s.Blocks[0].Time.Add(0)
+	early := buildTree(s)[0]
+	if !strings.Contains(early.label, "Frühere Interaktionen (1 Züge") {
+		t.Errorf("label = %q", early.label)
+	}
+}
