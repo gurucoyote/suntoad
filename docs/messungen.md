@@ -2095,3 +2095,39 @@ nicht gepatcht wird:
    verliert gemischter Text dann die Latein-Schrift der Seite.
 
 Beides ist nicht gebaut, nur geprueft und aufgeschrieben.
+
+## Gedrehter Text in der Übernahme (2026-12-02)
+
+Frage Martins: fehlen uns in suntoad die gedrehten Texte, die ingots CLI nicht
+liest? Nein, gemessen an den Bazaarat-Karten und an ganzen gedrehten Seiten.
+
+Modelle: neu geholt mit `internal/ocr/models.Fetch` nach
+`/root/.hermes/cache/scratch/ingot_test` (Prüfsummen ok). Karten aus
+`FrontAll2511_80_klein.pdf` mit `pdftoppm -r 200 -gray` (Seiten 2 bis 4),
+gelesen mit `/tmp/stocr` (Bau aus `cmd/stocr`) und `pdftotext`:
+
+    Seite 2: 5 Blöcke, 10 Zeilen, 3,07 s, RSS 619 MB
+      seitliche Banderole: "Others · Phaerian Bloodline: Peacock"
+      kopfüber: "· einsperren ·", "als Deine Lösung", "Mein Leiden ist einfacher"
+    Seite 3: 5 Blöcke, 9 Zeilen, Banderole erkannt
+    Seite 4: 6 Blöcke, 10 Zeilen
+      kopfüber: "ertränkt den eigenen Bau", "Der übereifrige Bibe" (das letzte r
+      fehlt; rustos JSON endet an derselben Stelle auf "Bibe")
+
+Ganze Seite künstlich gedreht (Karte 02, ImageMagick, gleiche Modelle):
+
+    Original    10 Zeilen
+    90 Grad      7 Zeilen (Oktopus, Kartennummer und zwei Trenner fehlen)
+    180 Grad    10 Zeilen, Text vollständig
+
+Vergleich mit `testdata/cards/card-02.rusto.json`: rustos Liste führt die
+kopfüber stehenden Zeilen als Buchstabensalat (". uaadsula .", "Sunso7 auiaa
+sje"), suntoads Ausgabe hat sie gedreht und lesbar. Auf Karte 02 liefert
+suntoad zusätzlich "· einsperren ·", "als Deine Lösung" und "Mein Leiden ist
+einfacher", die bei rusto fehlen.
+
+Wo die Grenze bleibt: `readBest` probiert 90 und 270 Grad nur für hochkante
+Blöcke (h > 3w); ein seitlicher Text in einem breiten Block wird also nicht
+gedreht. Auf den Karten trifft das nicht zu, die Banderole ist hochkant.
+Restfehler derselben Karten: "6i6er", "inzig, nicht / artig" (Titel zerfällt),
+"Řitze" mit falschem Hatschek.

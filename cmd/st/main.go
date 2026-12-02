@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ import (
 	"suntoad/internal/browser"
 	"suntoad/internal/docread"
 	ocrmodels "suntoad/internal/ocr/models"
+	"suntoad/internal/perm"
 	"suntoad/internal/ui/input"
 	"suntoad/internal/ui/prompt"
 	"suntoad/internal/viewer"
@@ -335,6 +337,10 @@ type app struct {
 	pick *picker
 	// live is the running agent conversation; nil unless -ai live:<harness>.
 	live *liveState
+	// perms remembers what the visitor allowed once and for good; permDlg is
+	// the open question, if any (suntoad-drt).
+	perms   *perm.Store
+	permDlg *permDialog
 	// curCtx is the deadline of the key being handled. The key table runs
 	// commands as closures, so the context travels through the app instead of
 	// a parameter.
@@ -393,6 +399,8 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		cols = w
 	}
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
+	// Grants live with the profile: another profile may allow other things.
+	a.perms = &perm.Store{Path: filepath.Join(prof.Dir(), "permissions.json")}
 	a.keys = a.buildKeymap()
 	a.disp = keymap.NewDispatcher(a.keys)
 	// One reader for the whole session: a key pressed while a page loads has to
@@ -579,6 +587,12 @@ func (a *app) loop(ctx context.Context) error {
 			newCols, _ := a.scr.Size()
 			a.reflow(ctx, newCols)
 		case *tcell.EventKey:
+			// Esc answers an open permission question with no, before any
+			// other binding can claim the key.
+			if a.permDlg != nil && ev.Key() == tcell.KeyEscape {
+				a.answerPerm(len(a.permDlg.choices) - 1)
+				continue
+			}
 			opCtx, cancel := a.opContext(ctx)
 			a.curCtx = opCtx
 			a.msg = ""

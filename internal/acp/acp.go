@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"strings"
 	"sync"
 )
 
@@ -37,7 +38,12 @@ type Permission struct {
 	SessionID string
 	Title     string
 	Command   string
-	Options   []string
+	// Tool is the tool's own name (write_file, bash, ...), Kind its class
+	// (edit, execute, read), Target what it touches: a path or a command.
+	Tool    string
+	Kind    string
+	Target  string
+	Options []string
 }
 
 // Handler is what the browser gives the client: where to put updates and how
@@ -190,8 +196,11 @@ func (c *Client) answer(id *int64, method string, params json.RawMessage) {
 		SessionID string `json:"sessionId"`
 		ToolCall  struct {
 			Title    string `json:"title"`
+			Kind     string `json:"kind"`
 			RawInput struct {
-				Command string `json:"command"`
+				Tool      string          `json:"tool"`
+				Command   string          `json:"command"`
+				Arguments json.RawMessage `json:"arguments"`
 			} `json:"rawInput"`
 		} `json:"toolCall"`
 		Options []struct {
@@ -199,7 +208,25 @@ func (c *Client) answer(id *int64, method string, params json.RawMessage) {
 		} `json:"options"`
 	}
 	json.Unmarshal(params, &p)
-	perm := Permission{SessionID: p.SessionID, Title: p.ToolCall.Title, Command: p.ToolCall.RawInput.Command}
+	perm := Permission{
+		SessionID: p.SessionID,
+		Title:     p.ToolCall.Title,
+		Command:   p.ToolCall.RawInput.Command,
+		Tool:      p.ToolCall.RawInput.Tool,
+		Kind:      p.ToolCall.Kind,
+	}
+	if perm.Tool == "" {
+		perm.Tool = perm.Kind
+	}
+	perm.Target = targetOf(perm.Command, decodeArgs(p.ToolCall.RawInput.Arguments))
+	if perm.Target == "" {
+		// Some agents name the target only in the title, after a colon.
+		if i := strings.LastIndex(perm.Title, ": "); i >= 0 {
+			if cand := strings.TrimSpace(perm.Title[i+2:]); strings.HasPrefix(cand, "/") {
+				perm.Target = cand
+			}
+		}
+	}
 	for _, o := range p.Options {
 		perm.Options = append(perm.Options, o.OptionID)
 	}
@@ -210,6 +237,36 @@ func (c *Client) answer(id *int64, method string, params json.RawMessage) {
 	c.reply(id, map[string]any{
 		"outcome": map[string]any{"outcome": "selected", "optionId": chosen},
 	}, nil)
+}
+
+// decodeArgs reads the tool arguments, which arrive either as an object or as
+// a JSON string holding one.
+func decodeArgs(raw json.RawMessage) map[string]any {
+	if len(raw) == 0 {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) == nil {
+		return m
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		json.Unmarshal([]byte(s), &m)
+	}
+	return m
+}
+
+// targetOf finds what an action touches, so a grant can name it.
+func targetOf(command string, args map[string]any) string {
+	for _, k := range []string{"path", "file_path", "filename", "notebook_path"} {
+		if v, ok := args[k].(string); ok && v != "" {
+			return v
+		}
+	}
+	if command != "" {
+		return strings.Join(strings.Fields(command), " ")
+	}
+	return ""
 }
 
 func (c *Client) reply(id *int64, result any, errObj *rpcError) {

@@ -98,6 +98,10 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return a.followNew(a.curCtx)
 	})
 	bindErr(keymap.KeyOf(keymap.KeyEnter), func() error {
+		// On a permission question Enter picks the answer under the cursor.
+		if a.permChoose() {
+			return nil
+		}
 		// On the session list Enter opens the session under the cursor.
 		if a.aiOpenPicked(a.pageWidth()) {
 			return nil
@@ -162,6 +166,11 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	// Esc stops a running turn: it is the key a reader reaches for when the
 	// agent works too long (suntoad-ai-abbruch).
 	km.Bind(keymap.ModeNormal, keymap.KeyOf(keymap.KeyEsc), func(int) (bool, error) {
+		if a.permDlg != nil {
+			// Esc on a permission question means no, now.
+			a.answerPerm(len(a.permDlg.choices) - 1)
+			return true, nil
+		}
 		if a.live == nil {
 			return false, nil
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"suntoad/internal/acp"
+	"suntoad/internal/perm"
 	"suntoad/internal/transcript"
 )
 
@@ -26,7 +27,10 @@ type liveState struct {
 	sid  string
 	busy bool
 	q    []acp.Update
-	perm *acp.Permission
+	// perm is the request waiting for the visitor, answer the channel the
+	// decision comes back on (buffered, so a closed browser cannot block it).
+	perm   *acp.Permission
+	answer chan string
 }
 
 // startLive opens an agent over ACP and shows it as a conversation page.
@@ -42,7 +46,7 @@ func (a *app) startLive(harness string, cols int) {
 		Text: "Verbinde mit hermes über ACP ...",
 		Time: time.Now(),
 	})
-	a.live = &liveState{}
+	a.live = &liveState{answer: make(chan string, 1)}
 	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
 	a.pick = nil
 	page := a.ai.build(cols)
@@ -60,16 +64,27 @@ func (a *app) startLive(harness string, cols int) {
 			a.postLive()
 		},
 		Permission: func(p acp.Permission) string {
+			key := perm.Key("hermes", p.Tool, p.Target)
+			if a.perms.Allowed(key) {
+				return "allow_once"
+			}
 			a.live.mu.Lock()
 			a.live.perm = &p
 			a.live.mu.Unlock()
 			a.postLive()
-			// Until the browser asks the visitor, everything is refused: an
-			// agent that writes files without being asked is the wrong default
-			// for a blind user, who cannot see what it did (Martins decision
-			// 2026-12-02). The dialog is suntoad-permission-dialog, P1. This
-			// rule lives here so it changes in one place only.
-			return ""
+			// The dialog waits for the visitor; a timeout and a closed browser
+			// both mean no. Silence must never be taken for permission.
+			select {
+			case ans := <-a.live.answer:
+				if ans == "" {
+					return "reject_once"
+				}
+				return ans
+			case <-time.After(10 * time.Minute):
+				return "reject_once"
+			case <-a.live.cl.Closed():
+				return "reject_once"
+			}
 		},
 	}
 	go func() {
@@ -138,10 +153,23 @@ func (a *app) liveApply() {
 	a.live.mu.Lock()
 	q := a.live.q
 	a.live.q = nil
-	perm := a.live.perm
+	ask := a.live.perm
 	a.live.perm = nil
 	a.live.mu.Unlock()
-	if len(q) == 0 && perm == nil {
+	// A pending question takes the screen: nothing else matters until it is
+	// answered, and the conversation comes back afterwards.
+	if ask != nil {
+		a.permDlg = newPermDialog(*ask)
+		page := a.permDlg.build(a.pageWidth())
+		a.setPage(page)
+		if a.bufs != nil {
+			a.bufs[a.cur] = &buffer{page: page, name: "Freigabe"}
+		}
+		a.view.CursorRow = firstChoiceRow(a.permDlg)
+		a.msg = "Freigabe: Enter entscheidet, Esc lehnt ab"
+		return
+	}
+	if len(q) == 0 {
 		return
 	}
 
@@ -175,16 +203,9 @@ func (a *app) liveApply() {
 			})
 		}
 	}
-	if perm != nil {
-		title := perm.Title
-		if title == "" {
-			title = perm.Command
-		}
+	if ask != nil {
 		sess.Blocks = append(sess.Blocks, transcript.Block{
-			Kind: transcript.KindAssistant,
-			Text: "Freigabe abgelehnt (es gibt noch keinen Dialog): " + title +
-				" - siehe Ticket suntoad-permission-dialog",
-			Time: time.Now(),
+			Kind: transcript.KindAssistant, Text: describePerm(*ask), Time: time.Now(),
 		})
 	}
 
@@ -246,6 +267,21 @@ func appendToBlock(sess *transcript.Session, kind transcript.Kind, text string) 
 		return
 	}
 	sess.Blocks = append(sess.Blocks, transcript.Block{Kind: kind, Text: text, Time: time.Now()})
+}
+
+// liveRedraw puts the conversation back on screen, e.g. after a permission
+// question was answered.
+func (a *app) liveRedraw() {
+	if a.ai == nil {
+		return
+	}
+	a.ai.roots = buildTree(a.ai.sess)
+	page := a.ai.build(a.pageWidth())
+	a.setPage(page)
+	if a.bufs != nil {
+		a.bufs[a.cur] = &buffer{page: page, name: "hermes, live"}
+	}
+	a.view.EnsureBounds()
 }
 
 // liveSend sends a message to the agent.
