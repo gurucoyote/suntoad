@@ -15,10 +15,11 @@ func TestACPCommandNamesTheProgram(t *testing.T) {
 	}{
 		{"hermes", []string{"hermes", "acp"}},
 		{"claude", []string{"claude-agent-acp"}},
-		{"hermes@linux", []string{"ssh", "-T", "linux", "hermes acp"}},
-		{"claude@martin@linux", []string{"ssh", "-T", "linux", "ssh -T martin@linux claude-agent-acp"}[0:0]},
+		{"hermes@linux", []string{"ssh", "-T", "-o", "BatchMode=yes", "linux", "bash -lc 'exec hermes acp'"}},
+		{"hermes@martin@linux", []string{"ssh", "-T", "-o", "BatchMode=yes", "martin@linux", "bash -lc 'exec hermes acp'"}},
+		{"claude@linux", []string{"ssh", "-T", "-o", "BatchMode=yes", "linux", "bash -lc 'exec claude-agent-acp'"}},
 	}
-	for _, c := range cases[:3] {
+	for _, c := range cases {
 		got, err := acpCommand(c.target)
 		if err != nil {
 			t.Fatalf("%s: %v", c.target, err)

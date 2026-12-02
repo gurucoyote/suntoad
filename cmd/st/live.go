@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -43,6 +44,12 @@ type liveState struct {
 // startLive opens an agent over ACP and shows it as a conversation page.
 func (a *app) startLive(harness string, cols int) {
 	cwd, _ := os.Getwd()
+	if dir := os.Getenv("SUNTOAD_ACP_CWD"); dir != "" {
+		cwd = dir
+	} else if isRemote(harness) {
+		// Our own path means nothing on the other machine; its home does.
+		cwd = remoteHome(harness)
+	}
 	title := harness + ", live"
 	sess := &transcript.Session{Title: title, Cwd: cwd, Start: time.Now(), Last: time.Now()}
 	sess.Blocks = append(sess.Blocks, transcript.Block{
@@ -403,7 +410,9 @@ func acpCommand(target string) ([]string, error) {
 		return env, nil
 	}
 	harness, dest := target, ""
-	if i := strings.LastIndexByte(target, '@'); i > 0 {
+	if i := strings.IndexByte(target, '@'); i > 0 {
+		// hermes@localhost, or hermes@martin@localhost for another user: the
+		// harness is the first word, everything after it is ssh's business.
 		harness, dest = target[:i], target[i+1:]
 	}
 	var local []string
@@ -421,8 +430,12 @@ func acpCommand(target string) ([]string, error) {
 	if dest == "" {
 		return local, nil
 	}
-	remote := strings.Join(local, " ")
-	return []string{"ssh", "-T", dest, remote}, nil
+	// A login shell, because the agent often lives in ~/.local/bin, which a
+	// non-interactive ssh does not have in PATH.
+	remote := "bash -lc 'exec " + strings.Join(local, " ") + "'"
+	// BatchMode: no password prompt. st has no terminal for it, and a hang
+	// would look like a broken agent.
+	return []string{"ssh", "-T", "-o", "BatchMode=yes", dest, remote}, nil
 }
 
 // mustACPCmd is acpCommand for a status line; the failure is shown anyway when
@@ -441,4 +454,23 @@ func (a *app) liveName() string {
 		return "live"
 	}
 	return a.live.target + ", live"
+}
+
+// isRemote says whether the target runs the agent over ssh.
+func isRemote(target string) bool { return strings.IndexByte(target, '@') > 0 }
+
+// remoteHome asks the other side where its home is, so session/new gets a path
+// that exists there. The local path would only produce "permission denied".
+func remoteHome(target string) string {
+	dest := target[strings.IndexByte(target, '@')+1:]
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", dest, "printf %s \"$HOME\"").Output()
+	if err != nil {
+		return "/tmp"
+	}
+	if h := strings.TrimSpace(string(out)); h != "" {
+		return h
+	}
+	return "/tmp"
 }
