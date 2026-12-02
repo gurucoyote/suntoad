@@ -20,6 +20,7 @@ import (
 	"suntoad/internal/mdhtml"
 	"suntoad/internal/pdfmd"
 	"suntoad/internal/rtfhtml"
+	"suntoad/internal/transcript"
 )
 
 // Format is what a document is, as far as its bytes tell.
@@ -33,6 +34,8 @@ const (
 	EPUB
 	DOCX
 	RTF
+	// Transcript is a stored agent conversation (Claude Code, so far).
+	Transcript
 	// ViaPandoc is a document read by the optional external program, not by us.
 	ViaPandoc
 )
@@ -52,6 +55,8 @@ func (f Format) Name() string {
 		return "DOCX"
 	case RTF:
 		return "RTF"
+	case Transcript:
+		return "Transcript"
 	case ViaPandoc:
 		return "pandoc"
 	}
@@ -77,6 +82,15 @@ func Detect(name string, raw []byte) Format {
 	case bytes.HasPrefix(bytes.TrimSpace(head), []byte("{\\rtf")):
 		return RTF
 	}
+	// An agent transcript is JSON lines; the markers name the program that
+	// wrote it, because a bare .jsonl could be anything.
+	wide := raw
+	if len(wide) > 32768 {
+		wide = wide[:32768]
+	}
+	if isClaudeTranscript(wide) {
+		return Transcript
+	}
 	// The name decides next, but only for markup: an address says little.
 	lower := strings.ToLower(name)
 	switch {
@@ -93,6 +107,20 @@ func Detect(name string, raw []byte) Format {
 		return Markdown
 	}
 	return Unknown
+}
+
+// isClaudeTranscript reports whether the bytes look like the JSON lines Claude
+// Code stores: a session id plus the linking the conversation needs.
+func isClaudeTranscript(b []byte) bool {
+	if !bytes.Contains(b, []byte(`"sessionId"`)) {
+		return false
+	}
+	for _, marker := range []string{`"parentUuid"`, `"isSidechain"`, `"toolUseResult"`, `"api-request"`, `"ai-title"`} {
+		if bytes.Contains(b, []byte(marker)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Image is a picture a reader pulled out of the document, so a caller can put
@@ -144,6 +172,13 @@ func ToHTMLWith(name string, raw []byte, base, imagesDir string, p Pandoc) (Form
 	case RTF:
 		page, err := rtfhtml.HTML(raw)
 		return f, page, nil, err
+	case Transcript:
+		sess, err := transcript.Parse(bytes.NewReader(raw))
+		if err != nil {
+			return f, "", nil, err
+		}
+		page, err := mdhtml.ConvertWithBase([]byte(sess.Markdown()), base)
+		return f, string(page), nil, err
 	case Markdown:
 		page, err := mdhtml.ConvertWithBase(raw, base)
 		return f, string(page), nil, err

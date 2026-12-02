@@ -275,6 +275,19 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 			}
 			p.html = page
 			p.Title = title
+		} else if docread.Detect(path, src) == docread.Transcript {
+			// A stored agent conversation (a .jsonl of Claude Code) is read
+			// into Markdown and laid out like any other document, so the jump
+			// keys, the search and the filter view work without new code.
+			format, page, _, err := docread.ToHTML(path, src, p.baseURL, "")
+			if err != nil {
+				return nil, err
+			}
+			say(fmt.Sprintf("read the %s, laying out the page", format.Name()))
+			p.html = page
+			if t := docTitle(page); t != "" {
+				p.Title = t
+			}
 		} else if want := docread.PandocFormatOfExtension(path); want != "" {
 			// A format we do not read ourselves: pandoc turns it into HTML, and
 			// from there it is an ordinary document. It stays a fallback, so
