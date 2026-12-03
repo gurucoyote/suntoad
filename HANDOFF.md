@@ -2569,3 +2569,25 @@ internal/render/cdp/process_unix.go an Pdeathsig.
 
 Belegt: less, Strg-Z -> "[1]+ Stopped less cmd/st/term.go"; :jobs zeigt die
 Zeile; :fg 1 bringt less zurueck (Schirm wieder da); Tests gruen.
+
+## Naht fuer mehrere Plattformen, ConPTY noch nicht (03.12., 16:45)
+
+Der Shell-Puffer haengt jetzt an einer kleinen Schnittstelle (shellTerm: Run,
+Keys, Screen, Running, Dir, Pid, Resize, Close). buffer.term ist diese
+Schnittstelle, nicht mehr *shellSession. Je Plattform liegen die Helfer:
+startShell, wrapCommand, setWindow, signalGroup - in pty_linux.go echt, in
+pty_other.go als Stubs, die errNoPTY liefern. Linux laeuft voll (PTY, Jobs,
+Strg-Z); GOOS=windows go build ./... ist gruen, und ein Shell-Puffer sagt dort
+klar, dass das Terminal fehlt.
+
+Ein ConPTY-Versuch (CreatePseudoConsole, CreateProcessW, Pseudokonsole als
+Attribut) wurde gebaut und wieder entfernt, weil er keine Ausgabe lieferte und
+ich die Ursache hier nicht sicher klaeren konnte. Die Befunde stehen in
+suntoad-59k: CreateProcess ueberschreibt Cb (also CreateProcessW direkt rufen),
+Rohre muessen vererbbar sein, die Enden der Pseudokonsole nach dem Erzeugen
+schliessen, unsere offen lassen; danach kam CreateProcessW mit Fehler 0 zurueck.
+Wichtig: die Pruefung ist moeglich - GOOS=windows go test -c und das .exe ueber
+die WSL-Bruecke starten geht; der Prozess startete und lieferte eine pid.
+
+Naechster Schritt dort: ein minimales Windows-Programm, das nur die beiden
+Aufrufe macht und seine Fehlercodes in eine Datei unter %TEMP% schreibt.

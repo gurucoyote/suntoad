@@ -38,7 +38,7 @@ type buffer struct {
 	shell []browser.Line
 	// term is the shell that stays open for this buffer: folder, variables and
 	// environment survive from one command to the next (suntoad-shell).
-	term *shellSession
+	term shellTerm
 	// liveCmd is the command a running program was started with, and liveText
 	// the screen as last shown; while liveCmd is set the page is the screen,
 	// not the transcript (suntoad-z3s).

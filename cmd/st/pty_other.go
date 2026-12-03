@@ -29,3 +29,8 @@ func quietSlave(f *os.File) {}
 func shellSysProcAttr(ctty int) *syscall.SysProcAttr { return nil }
 
 func signalGroup(pid int, stop bool) error { return errNoPTY }
+
+func wrapCommand(line string) string { return line + "\n" }
+
+// startShell has no terminal to offer here.
+func startShell(dir string, rows, cols int) (shellTerm, error) { return nil, errNoPTY }

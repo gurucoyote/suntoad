@@ -8,8 +8,11 @@ package main
 // everywhere and says plainly what is missing there.
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"strconv"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -71,6 +74,81 @@ func quietSlave(f *os.File) {
 // is the given fd of its own table, which is what a PTY needs.
 func shellSysProcAttr(ctty int) *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: ctty}
+}
+
+func startShell(dir string, rows, cols int) (shellTerm, error) {
+	if !ptySupported {
+		return nil, errNoPTY
+	}
+	if rows < 6 {
+		rows = 24
+	}
+	if cols < 20 {
+		cols = 80
+	}
+	master, slavePath, err := openPTY()
+	if err != nil {
+		return nil, err
+	}
+	setWindow(master, rows, cols)
+	slave, err := os.OpenFile(slavePath, os.O_RDWR, 0)
+	if err != nil {
+		master.Close()
+		return nil, err
+	}
+	// The shell reads its commands from a pipe, not from the terminal: only so
+	// can a program that wants input read the terminal itself. Every command
+	// leans on the terminal for its input and output (devTTYRedirect).
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		slave.Close()
+		master.Close()
+		return nil, err
+	}
+	c := exec.Command(shellExe)
+	if dir != "" {
+		c.Dir = dir
+	}
+	c.Env = append(os.Environ(), "TERM=xterm", "PS1=", "PS2=")
+	quietSlave(slave)
+	c.Stdin, c.Stdout, c.Stderr = inR, slave, slave
+	// Ctty counts in the child's own fds: stdin is the pipe, so the terminal
+	// is stdout (fd 1).
+	c.SysProcAttr = shellSysProcAttr(1)
+	if err := c.Start(); err != nil {
+		inR.Close()
+		inW.Close()
+		slave.Close()
+		master.Close()
+		return nil, err
+	}
+	inR.Close()
+	slave.Close()
+	s := &shellSession{
+		cmd: c, master: master, in: inW,
+		screen: newTermScreen(rows, cols), dir: dir, rows: rows, cols: cols,
+	}
+	go s.pump()
+	// Job control: a stopped program goes into the background of this shell
+	// instead of stopping it, so :jobs and :fg have something to work with.
+	_, _ = s.Run(context.Background(), "set -m 2>/dev/null || true")
+	if res, err := s.Run(context.Background(), "pwd"); err == nil && res.Dir != "" {
+		s.mu.Lock()
+		s.dir = res.Dir
+		s.mu.Unlock()
+	}
+	return s, nil
+}
+
+// wrapCommand is the line as /bin/sh gets it. A builtin of the shell ("fg",
+// "jobs") must not run in a subshell: it has to be the shell itself that takes a
+// job back, so builtins go in plain (suntoad-z3s).
+func wrapCommand(line string) string {
+	line = strings.TrimSpace(line)
+	if builtinLine(line) {
+		return line + "\n"
+	}
+	return "{ " + line + "\n}" + devTTYRedirect + "\n"
 }
 
 // signalGroup sends a signal to the whole process group of the shell: that is
