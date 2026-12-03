@@ -44,6 +44,9 @@ type buffer struct {
 	// not the transcript (suntoad-z3s).
 	liveCmd  string
 	liveText string
+	// susp says the program is stopped in the background: the transcript is
+	// back, and :fg brings the program forward again.
+	susp bool
 	// conv is the agent conversation this buffer carries, or nil for a plain
 	// document. Two buffers may hold two harnesses at once (suntoad-multi).
 	conv *conversation

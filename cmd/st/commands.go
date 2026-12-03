@@ -56,6 +56,11 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.shellCommand(ctx, rest)
 		return false, nil
 	}
+	// :fg brings a stopped program in a shell buffer forward again.
+	if name == "fg" && a.wayOf() == "shell" {
+		a.resumeShell(a.bufs[a.cur])
+		return false, nil
+	}
 	// In a shell buffer ':!' hands the rest to the shell, as in vim
 	// (suntoad-shell); every other command of ours keeps working.
 	if a.wayOf() == "shell" && strings.HasPrefix(line, "!") {

@@ -409,6 +409,27 @@ func (s *shellSession) write(text string) {
 	}
 }
 
+// Pid is the shell's process group: a session leader with its own group, so a
+// signal to -Pid reaches the program it started.
+func (s *shellSession) Pid() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cmd == nil || s.cmd.Process == nil {
+		return 0
+	}
+	return s.cmd.Process.Pid
+}
+
+// Signal sends sig to the shell's whole process group: that is how a running
+// program is stopped and started again (suntoad-z3s).
+func (s *shellSession) Signal(sig syscall.Signal) error {
+	pid := s.Pid()
+	if pid == 0 {
+		return errors.New("die Shell ist beendet worden")
+	}
+	return syscall.Kill(-pid, sig)
+}
+
 // Keys sends key presses to the program that owns the terminal.
 func (s *shellSession) Keys(b []byte) {
 	s.write(string(b))

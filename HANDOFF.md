@@ -2533,3 +2533,18 @@ waehrend eines laufenden Programms an st herankommt (:!q geht an das Programm,
 Belegt in tmux: vim /tmp/x-vim.txt, dann i, "hallo welt", Esc, :wq - die Datei
 enthaelt "hallo welt", vim endet, der Block schliesst mit (beendet).
 Test: raw_test.go prueft die Zuordnung der Tasten.
+
+## Strg-Z haelt an, :fg holt zurueck (03.12., 16:00)
+
+Strg-Z im laufenden Programm: st schickt 0x1a an das Terminal und zusaetzlich
+SIGTSTP an die Prozessgruppe der Shell (Session Leader, also Pid == Pgid). Das
+Programm steht, und die Seite ist wieder der Verlauf: die Befehlszeile mit dem
+Befehl und darunter "(angehalten - :fg holt es zurück ...)". Lesen, suchen und
+filtern gehen in dieser Zeit wie immer.
+
+:fg in einem Shell-Puffer schickt SIGCONT an dieselbe Gruppe und zeigt wieder
+den Schirm; Strg-Z haelt erneut an. Auch waehrend ein Programm steht, gehen die
+Tasten an st (`b.susp` schaltet den Rohzeichenweg ab).
+
+Belegt in tmux: less, Strg-Z -> "angehalten: less cmd/st/term.go", Verlauf
+lesbar; :fg -> "weiter: less cmd/st/term.go", Schirm wieder da; q beendet.

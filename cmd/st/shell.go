@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -65,8 +66,12 @@ func (a *app) shellRawKey(ev *tcell.EventKey) bool {
 		return false
 	}
 	b := a.bufs[a.cur]
-	if b.way != "shell" || b.term == nil || b.liveCmd == "" || !b.term.Running() {
+	if b.way != "shell" || b.term == nil || b.liveCmd == "" || !b.term.Running() || b.susp {
 		return false
+	}
+	if ev.Key() == tcell.KeyCtrlZ {
+		a.suspendShell(b)
+		return true
 	}
 	if ev.Key() == tcell.KeyCtrlBackslash {
 		a.msg = "Strg-\\ gehoert st: eine Zeile mit :... gilt st, :!q dem Programm"
@@ -79,6 +84,55 @@ func (a *app) shellRawKey(ev *tcell.EventKey) bool {
 	}
 	a.refreshShell(b)
 	return true
+}
+
+// suspendShell stops the program and gives the transcript back: the block stays
+// in place, so the reader can go on reading and come back with :fg (suntoad-z3s).
+func (a *app) suspendShell(b *buffer) {
+	b.term.Keys([]byte{0x1a})
+	time.Sleep(250 * time.Millisecond)
+	if err := b.term.Signal(syscall.SIGTSTP); err != nil {
+		a.msg = err.Error()
+		return
+	}
+	b.susp = true
+	a.shellLive.Store(false)
+	snap := b.term.Screen()
+	b.liveText = ""
+	lines := append([]browser.Line{}, b.shell...)
+	lines = append(lines,
+		browser.Line{Text: "$ " + b.liveCmd, Heading: 1},
+		browser.Line{Text: "(angehalten - :fg holt es zurück, Strg-Z hält wieder an)"})
+	page := browser.BuiltPage("shell", lines)
+	b.page = page
+	if a.view != nil {
+		a.setPage(page)
+		// The note that says what happened belongs on the screen, not below it.
+		a.view.CursorRow = len(lines) - 1
+		a.view.TopRow = len(lines) - 3
+		if a.view.TopRow < 0 {
+			a.view.TopRow = 0
+		}
+		a.view.EnsureBounds()
+	}
+	_ = snap
+	a.msg = "angehalten: " + b.liveCmd + " - :fg holt es zurück"
+}
+
+// resumeShell brings a stopped program forward again.
+func (a *app) resumeShell(b *buffer) {
+	if b.term == nil || b.liveCmd == "" {
+		a.msg = "kein Programm zum Fortsetzen"
+		return
+	}
+	if err := b.term.Signal(syscall.SIGCONT); err != nil {
+		a.msg = err.Error()
+		return
+	}
+	b.susp = false
+	a.refreshShell(b)
+	a.startShellWatch()
+	a.msg = "weiter: " + b.liveCmd
 }
 
 // rawKey turns a key press into the bytes a terminal would send.
@@ -293,6 +347,7 @@ func shellWelcome(dir string) *browser.Page {
 		":!ls  ein Befehl an die Shell, wie in vim; :r wiederholt ihn",
 		":r    denselben Befehl noch einmal",
 		"cd X  den Ordner wechseln (auch: cd .., cd ~)",
+		"Strg-Z  das Programm anhalten und den Verlauf zurueckholen, :fg holt es wieder",
 		":sh   einen weiteren Shell-Puffer öffnen",
 		"",
 		"Alles läuft als externes Programm; st zeigt nur die Ausgabe.",
