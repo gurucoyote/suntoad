@@ -107,3 +107,17 @@ func TestShellSessionGivesARealTerminal(t *testing.T) {
 		t.Fatalf("tty sagt %q", res.Output)
 	}
 }
+
+// TestShellSaysWhetherItHasJobControl: st asks the shell instead of assuming.
+// Every real /bin/sh here (dash, bash, busybox ash) knows "set -m"; a shell that
+// only claims to be one answers with an error, and then the answer must be no.
+func TestShellSaysWhetherItHasJobControl(t *testing.T) {
+	s, err := startShell(t.TempDir(), 24, 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if !s.JobControl() {
+		t.Fatalf("the real /bin/sh reported no job control")
+	}
+}

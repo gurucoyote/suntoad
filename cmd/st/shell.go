@@ -89,6 +89,12 @@ func (a *app) shellRawKey(ev *tcell.EventKey) bool {
 // suspendShell stops the program and gives the transcript back: the block stays
 // in place, so the reader can go on reading and come back with :fg (suntoad-z3s).
 func (a *app) suspendShell(b *buffer) {
+	if b.term != nil && !b.term.JobControl() {
+		// Without "set -m" the program has no process group of its own, so
+		// stopping it would stop the shell too. Say it instead of breaking it.
+		a.msg = noJobControlMsg
+		return
+	}
 	// The terminal itself stops the foreground job; the shell takes the line
 	// back and says which job it is ("[1]+ Stopped ...").
 	// susp first: the watcher must not read the stopped program as an ended one.
@@ -123,6 +129,12 @@ func (a *app) shellJobs(ctx context.Context) {
 	b := a.bufs[a.cur]
 	if b.term == nil {
 		a.msg = "keine Shell in diesem Puffer"
+		return
+	}
+	if !b.term.JobControl() {
+		a.appendShell(browser.Line{Text: "$ jobs", Heading: 1},
+			browser.Line{Text: "(" + noJobControlMsg + ")"})
+		a.msg = noJobControlMsg
 		return
 	}
 	a.appendShell(browser.Line{Text: "$ jobs", Heading: 1})
@@ -167,6 +179,10 @@ func lineOf(s string) string {
 func (a *app) resumeShell(ctx context.Context, b *buffer, job int) {
 	if b.term == nil || b.liveCmd == "" {
 		a.msg = "kein Programm zum Fortsetzen"
+		return
+	}
+	if !b.term.JobControl() {
+		a.msg = noJobControlMsg
 		return
 	}
 	line := "fg"
@@ -388,6 +404,10 @@ func (a *app) shellFolder() string {
 	return dir
 }
 
+// noJobControlMsg is what st says when the shell behind the buffer cannot do
+// job control: the truth is better than a Ctrl-Z that stops the shell as well.
+const noJobControlMsg = "diese Shell kann keine Jobs (kein \"set -m\"): fg, bg und Strg-Z entfallen"
+
 // shellWelcome is what an empty shell buffer says.
 func shellWelcome(dir string) *browser.Page {
 	var lines []browser.Line
@@ -466,6 +486,9 @@ func (a *app) shellRun(ctx context.Context, line string) {
 			return
 		}
 		b.term = term
+		if !term.JobControl() {
+			a.appendShell(browser.Line{Text: "(" + noJobControlMsg + ")"})
+		}
 	}
 	res, err := b.term.Run(ctx, line)
 	if err != nil {

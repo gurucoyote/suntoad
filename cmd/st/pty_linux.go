@@ -20,10 +20,13 @@ import (
 // shellExe is the shell the buffer runs, and ptySupported says whether this
 // platform has the terminal the buffer needs.
 const (
-	shellExe       = "/bin/sh"
 	ptySupported   = true
 	devTTYRedirect = " </dev/tty >/dev/tty 2>&1"
 )
+
+// shellExe is the shell the buffer runs. It is a variable so a test can put a
+// shell without job control in its place; the browser never changes it.
+var shellExe = "/bin/sh"
 
 // openPTY returns the master side and the path of the slave.
 func openPTY() (*os.File, string, error) {
@@ -129,9 +132,13 @@ func startShell(dir string, rows, cols int) (shellTerm, error) {
 		screen: newTermScreen(rows, cols), dir: dir, rows: rows, cols: cols,
 	}
 	go s.pump()
-	// Job control: a stopped program goes into the background of this shell
-	// instead of stopping it, so :jobs and :fg have something to work with.
-	_, _ = s.Run(context.Background(), "set -m 2>/dev/null || true")
+	// Job control is the shell's, not st's: only a shell that knows "set -m"
+	// can stop a program and take it back. Ask it instead of assuming it - with
+	// a shell that has no job control, Ctrl-Z would stop the shell as well.
+	res, err := s.Run(context.Background(), jobControlProbe)
+	s.mu.Lock()
+	s.jobControl = jobControlFromAnswer(res.Output, err)
+	s.mu.Unlock()
 	if res, err := s.Run(context.Background(), "pwd"); err == nil && res.Dir != "" {
 		s.mu.Lock()
 		s.dir = res.Dir

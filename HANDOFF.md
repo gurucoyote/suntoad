@@ -2718,3 +2718,77 @@ den Test `pty_windows_test.go` zurueck (Muster stand schon: `startShell` in
 ConPTY-Punkt 3: Kind-Lebenszeichen und Exit-Code ins Protokoll, dann entscheiden,
 ob das Rohrende zu frueh zu ist oder cmd.exe stirbt. Danach `pty_windows.go`
 zurueckholen, Windows-Test ueber `scripts/winrun.sh` gruen machen, Ticket zu.
+
+## Stand 2026-12-03, 19:00: ConPTY laeuft (suntoad-59k zu)
+
+Die Ursache war nicht die Konsole, sondern die Vererbung: das Kind bekam die
+Standardhandles des aufrufenden Prozesses (hier ein schon geschlossenes Rohr aus
+der WSL-Seite), las sofort EOF und endete nach 13 ms mit Code 0. Die Konsole
+zeigte nur ihr Banner, und das Lesen brach danach ab.
+
+Fix, dreifach gemessen:
+- bInheritHandles = FALSE beim CreateProcessW
+- STARTF_USESTDHANDLES mit INVALID_HANDLE_VALUE auf stdin/stdout/stderr; dann
+  setzt Windows die Handles der Pseudokonsole ein
+- die uebergebenen Rohrenden (inR, outW) nach CreatePseudoConsole schliessen,
+  die eigenen (inW, outR) behalten
+
+Weitere Befunde, die Zeit kosteten:
+- Ein zweites Leerzeichen im Marker half nicht: die Konsole echot die getippte
+  Zeile, deshalb wird der Marker ueber eine Shell-Variable gebaut
+  ("echo %STM%id:%ERRORLEVEL%:%CD%"), so steht der Markertext nicht in der
+  Eingabezeile. Status zuerst, weil ein Ordner wie C:\Windows selbst einen
+  Doppelpunkt traegt.
+- cmd.exe behaelt bei leerem PROMPT seinen Standardprompt; "prompt $S" (ein
+  Leerzeichen) loest es, und stripEcho trimmt ihn weg.
+- Die Konsole setzt den Fenstertitel aus der Befehlszeile; die OSC-Sequenz steht
+  mitten in der Markerzeile und muss vor dem Zerlegen abgestreift werden.
+- drawsScreen taugt auf Windows nicht (die Konsole bewegt fast immer den
+  Cursor). Regel dort: Alternativschirm (?1049h, ?1047h, ?47h) heisst Bild,
+  sonst Text.
+
+Im Baum: cmd/st/pty_windows.go mit allen Helfern und der Schnittstelle
+shellTerm, cmd/st/pty_other.go auf !linux && !windows, und
+cmd/st/pty_windows_test.go. Belegt ueber scripts/winrun.sh: echo hallo ->
+"hallo", Variable haelt ueber zwei Zeilen, cd /d C:\Windows meldet C:\Windows,
+cd .. meldet C:\, cmd /c exit 3 meldet Status 3, Alternativschirm-Regel sechs
+Faelle. Nebenbefund aufgeraeumt: der Debug-Rest logDbg (schrieb bei jedem
+Befehl nach /tmp/dbg-shell.log) ist aus shellsess.go weg.
+
+Was man nicht annehmen darf:
+- Ein echtes Vollbildprogramm (vim, less) ist auf Windows NICHT live gelaufen;
+  belegt ist nur die Regel, nach der Schirm und Text getrennt werden.
+- Jobkontrolle gibt es unter Windows nicht; das ist jetzt auch gesagt (siehe
+  naechster Abschnitt).
+- Die Pakettests von cmd/st sind unter Windows nicht gruen (Pfade, /root) -
+  das war vorher unsichtbar, weil kein Windows-Lauf moeglich war.
+
+## Stand 2026-12-03, 19:15: Jobkontrolle wird erfragt (suntoad-5si zu)
+
+Der Shell-Puffer nahm an, dass /bin/sh Jobs kann. akmesh's sh (mvdan.cc/sh)
+sagt zu "set -m": "invalid option", und dann haette Strg-Z die Shell mit
+angehalten, weil mvdan keine Prozessgruppen setzt.
+
+Gebaut:
+- shellTerm.JobControl(); shellSession traegt das Ergebnis der Startprobe.
+- jobControlProbe: "set -m 2>/dev/null; echo __ST_JOBCTL__=$?"; nur
+  __ST_JOBCTL__=0 gilt als ja (jobControlFromAnswer).
+- Ohne Jobkontrolle: Strg-Z sendet NICHTS (suspendShell sagt es), :jobs und :fg
+  erklaeren sich statt zu laufen, ein frischer Shell-Puffer schreibt es einmal
+  in den Verlauf.
+- Windows meldet immer false (cmd.exe hat keine Jobkontrolle dieser Art).
+- shellExe ist auf Linux eine Variable, damit ein Test eine fremde Shell
+  einsetzen kann; der Browser aendert sie nie.
+
+Belegt:
+- cmd/st/shell_jobs_test.go: Antwort-Auswertung sechs Faelle, Strg-Z sendet
+  nichts, :jobs/:fg laufen nicht, und mit Jobkontrolle geht das Ctrl-Z-Byte
+  weiterhin hinaus.
+- cmd/st/shell_jobs_linux_test.go: startet /root/akmesh/akmesh-shell sh und
+  erwartet JobControl false (gruen, 0,9 s); die echte /bin/sh meldet true.
+- gofmt leer, build, vet, test ./... gruen, GOOS=windows build und vet gruen,
+  scripts/build.sh gelaufen.
+
+Offen: st hat keine waehlbare Shell (SUNTOAD_SHELL o. ae.); im akmesh-Image ist
+/bin/sh die akmesh-Shell, dort also keine Jobs - richtig erkannt, aber nicht
+abschaltbar.

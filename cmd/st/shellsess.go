@@ -47,20 +47,39 @@ var errNoShell = errors.New("die Shell ist beendet worden")
 // shellMarkerPrefix marks the line the shell sends when a command is done.
 const shellMarkerPrefix = "__ST_ENDE_"
 
+// jobControlMark is what the shell answers when it is asked about "set -m".
+const jobControlMark = "__ST_JOBCTL__"
+
+// jobControlProbe asks the shell whether "set -m" works. dash, bash and busybox
+// ash answer 0; a shell that only claims to be a shell - an in-process
+// interpreter, for instance - answers with an error and an exit code of its own.
+const jobControlProbe = "set -m 2>/dev/null; echo " + jobControlMark + "=$?"
+
+// jobControlFromAnswer reads the probe's answer. Only a zero status counts:
+// anything else means st must not stop a program, because the shell would stop
+// with it.
+func jobControlFromAnswer(out string, err error) bool {
+	if err != nil {
+		return false
+	}
+	return strings.Contains(out, jobControlMark+"=0")
+}
+
 type shellSession struct {
-	mu      sync.Mutex
-	cmd     *exec.Cmd
-	master  *os.File
-	in      *os.File
-	raw     []byte
-	carry   []byte
-	screen  *termScreen
-	dir     string
-	dead    bool
-	busy    bool
-	pending string
-	rows    int
-	cols    int
+	mu         sync.Mutex
+	cmd        *exec.Cmd
+	master     *os.File
+	in         *os.File
+	jobControl bool
+	raw        []byte
+	carry      []byte
+	screen     *termScreen
+	dir        string
+	dead       bool
+	busy       bool
+	pending    string
+	rows       int
+	cols       int
 }
 
 // shellTerm is one shell the browser drives: the same five things on every
@@ -70,6 +89,11 @@ type shellTerm interface {
 	Keys(b []byte)
 	Screen() string
 	Running() bool
+	// JobControl says whether the shell itself can stop a program and take it
+	// back (set -m). st asks, it does not assume: a shell from another toolkit
+	// may not know job control, and then Ctrl-Z would stop the shell with the
+	// program.
+	JobControl() bool
 	Dir() string
 	Pid() int
 	Resize(rows, cols int)
@@ -249,7 +273,6 @@ func (s *shellSession) take(marker string, from int) (shellResult, bool) {
 		s.dir = res.Dir
 	}
 	text := string(body[:at])
-	logDbg("TAKE marker=%s from=%d len=%d at=%d end=%d text=%q", marker, from, len(s.raw), at, end, text)
 	if end >= 0 {
 		cut := from + at + len(key) + end + 1
 		if cut <= len(s.raw) {
@@ -265,15 +288,6 @@ func (s *shellSession) take(marker string, from int) (shellResult, bool) {
 		res.Output = stripANSI(res.Output)
 	}
 	return res, true
-}
-
-func logDbg(format string, args ...any) {
-	f, err := os.OpenFile("/tmp/dbg-shell.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	fmt.Fprintf(f, format+"\n", args...)
 }
 
 // snapshot answers a running program with the screen as it stands.
@@ -405,6 +419,13 @@ func (s *shellSession) Running() bool {
 }
 
 // Dir is the folder the shell stands in now.
+// JobControl reports what the shell said about "set -m" at start.
+func (s *shellSession) JobControl() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.jobControl
+}
+
 func (s *shellSession) Dir() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
