@@ -194,10 +194,16 @@ func (a *app) aiOpenPicked(cols int) bool {
 		return false
 	}
 	e := a.pick.entries[i]
-	if e.Path == "" && e.Harness == "hermes" {
+	if e.Path == "" && (e.Harness == "hermes" || e.Harness == "lait") {
 		// hermes keeps its conversation in a database; the reader turns the rows
 		// into the same blocks a Claude file gives (suntoad-ai-hermes).
-		sess, err := transcript.ParseHermes(sessions.HermesDB(), e.ID)
+		var sess *transcript.Session
+		var err error
+		if e.Harness == "lait" {
+			sess, err = transcript.ParseLait(sessions.LaitDB(), e.ID)
+		} else {
+			sess, err = transcript.ParseHermes(sessions.HermesDB(), e.ID)
+		}
 		if err != nil {
 			sel := e
 			a.pickSel = &sel

@@ -2291,3 +2291,25 @@ Agenten-Sitzung hängt ein laufender Zug und ungesendete Arbeit daran.
 lait: eigene Tabellen (messages mit ts und tool_use_id; große Werkzeugausgaben
 in ccr_blocks, verbunden über token/tool_use_id). Braucht einen eigenen Leser,
 weil die Form abweicht - noch nicht gebaut.
+
+## lait lesbar, lait-Pfad war falsch (03.12.)
+
+internal/transcript/lait.go liest eine lait-Sitzung aus ihrer Datenbank. Die
+Form weicht von hermes ab: messages trägt ts und tool_use_id, der Werkzeugaufruf
+ist gar nicht gespeichert, nur das Ergebnis als eigene Zeile mit role tool.
+Deshalb wird daraus ein Werkzeugblock mit leerem Aufruf und dem Ergebnis; große
+Ausgaben liegen in ccr_blocks, erreichbar über tool_use_id. Die Speisung, die
+lait sich selbst gibt (<memory stand=...> und die ACP-Backend-Vorrede), wird
+verworfen - sie gehört nicht zum Gespräch.
+
+Dabei ein alter Fehler gefunden: suntoad suchte laits Datenbank unter
+~/.local/share/lait/sessions.db. Die gibt es nicht. lait legt sie nach seinen
+eigenen Regeln ab: LAIT_HOME, sonst Nutzer-Konfigurationsverzeichnis, dann
+<base>/data/state/search.db - hier also
+/root/.config/lait/data/state/search.db (169 MB). sessions.Lait.db() probiert
+jetzt die Kandidaten der Reihe nach und nimmt den ersten, der existiert.
+
+Belegt: ./st -ai lait listet die echten Sitzungen mit ihrer letzten Aussage
+(JSON gelesen, weil eine Nachricht ein Absatz ist und kein Zeilenende hat), und
+öffnet eine mit 8 Blöcken. Ein Test liest zusätzlich die größte echte Sitzung,
+wenn die Datenbank vorhanden ist.

@@ -323,25 +323,55 @@ type Lait struct{ Path string }
 
 func (Lait) Name() string { return "lait" }
 
+// db finds lait's session database the way lait itself resolves it: LAIT_HOME
+// first, then the user config directory (lait keeps its data under
+// <base>/data/state/search.db), then the old fallback. Guessing one path was
+// wrong before: ~/.local/share/lait/sessions.db never existed here.
 func (l Lait) db() string {
 	if l.Path != "" {
 		return l.Path
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
+	var cands []string
+	if dir := strings.TrimSpace(os.Getenv("LAIT_HOME")); dir != "" {
+		cands = append(cands, filepath.Join(dir, "data", "state", "search.db"))
 	}
-	return filepath.Join(home, ".local", "share", "lait", "sessions.db")
+	if cfg, err := os.UserConfigDir(); err == nil {
+		cands = append(cands, filepath.Join(cfg, "lait", "data", "state", "search.db"))
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		cands = append(cands,
+			filepath.Join(home, ".lait", "data", "state", "search.db"),
+			filepath.Join(home, ".config", "lait", "data", "state", "search.db"),
+			filepath.Join(home, ".local", "share", "lait", "sessions.db"),
+		)
+	}
+	for _, c := range cands {
+		if _, err := os.Stat(c); err == nil {
+			return c
+		}
+	}
+	if len(cands) > 0 {
+		return cands[0]
+	}
+	return ""
+}
+
+// LaitDB is lait's session database, for the transcript reader.
+func LaitDB() string {
+	return Lait{}.db()
 }
 
 const laitQuery = `
-SELECT s.id, COALESCE(s.title,''), '',
-       COALESCE(s.created_at, 0),
+SELECT s.id AS id, COALESCE(s.title,'') AS title, '' AS cwd,
+       COALESCE((SELECT MAX(m.ts) FROM messages m WHERE m.session_id = s.id), s.created_at) AS last,
        COALESCE((SELECT m.content FROM messages m
-                 WHERE m.session_id = s.id AND m.role = 'assistant'
-                 ORDER BY m.id DESC LIMIT 1), '')
+                 WHERE m.session_id = s.id AND length(trim(m.content)) > 0
+                   AND m.role IN ('user','assistant')
+                 ORDER BY m.id DESC LIMIT 1), '') AS last_text,
+       COALESCE((SELECT CASE WHEN COUNT(m2.id) = 0 THEN 1 ELSE 0 END FROM messages m2
+                 WHERE m2.session_id = s.id), 1) AS is_empty
 FROM sessions s
-ORDER BY s.created_at DESC
+ORDER BY 4 DESC
 LIMIT 50;`
 
 func (l Lait) List(cwd string, all bool) ([]Entry, error) {
@@ -352,28 +382,37 @@ func (l Lait) List(cwd string, all bool) ([]Entry, error) {
 	if _, err := os.Stat(l.db()); err != nil {
 		return nil, fmt.Errorf("lait: %s nicht gefunden", l.db())
 	}
-	cmd := exec.Command(bin, "-readonly", "-separator", "\x1f", l.db(), laitQuery)
-	out, err := cmd.Output()
+	out, err := exec.Command(bin, "-readonly", "-json", l.db(), laitQuery).Output()
 	if err != nil {
 		return nil, fmt.Errorf("lait: %s: %w", l.db(), err)
 	}
+	// JSON because a message is a paragraph, not a line.
+	var rows []struct {
+		ID       string  `json:"id"`
+		Title    string  `json:"title"`
+		Cwd      string  `json:"cwd"`
+		Last     float64 `json:"last"`
+		LastText string  `json:"last_text"`
+		Empty    int     `json:"is_empty"`
+	}
+	raw := strings.TrimSpace(string(out))
+	if raw == "" {
+		return nil, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+		return nil, fmt.Errorf("lait: %s: %w", l.db(), err)
+	}
 	var entries []Entry
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if line == "" {
-			continue
-		}
-		f := strings.Split(line, "\x1f")
-		if len(f) < 5 {
-			continue
-		}
-		e := Entry{Harness: "lait", ID: f[0], Title: f[1], Cwd: f[2]}
-		if secs, perr := parseFloat(f[3]); perr == nil && secs > 0 {
+	for _, r := range rows {
+		e := Entry{Harness: "lait", ID: r.ID, Title: r.Title, Cwd: r.Cwd, OpenKnown: true, Open: r.Empty == 0}
+		if r.Last > 0 {
+			secs := r.Last
 			if secs > 1e12 {
 				secs /= 1000
 			}
 			e.Last = time.Unix(int64(secs), 0)
 		}
-		e.LastText = clip(contentText(f[4]), 200)
+		e.LastText = clip(contentText(r.LastText), 200)
 		entries = append(entries, e)
 	}
 	return entries, nil
