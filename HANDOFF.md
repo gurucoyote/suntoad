@@ -2903,3 +2903,30 @@ modifyOtherKeys oder eine eigene Taste.
 Nebenwirkung, die im Kopf bleiben muss: wer eine Sitzung nur LESEN will, startet
 jetzt einen Agenten. shutdownAgents beim Beenden raeumt ihn weg (belegt
 03.12. 19:45).
+
+## Stand 2026-12-03, 20:45: Strg+Enter sendet
+
+Martins Befund: in lait und in seiner gepatchten hermes funktioniert Strg+Enter
+im Windows Terminal. In st kam es nicht an, weil tcell fuer Strg+Enter keinen
+Keycode kennt - die Terminalantwort kam als gewoehnliche Zeichen an
+("[13;5u" stand im Eingabefeld).
+
+Gebaut:
+- cmd/st/ttyctl.go: beim Start "\x1b[>4;1m" (modifyOtherKeys Level 1) direkt auf
+  /dev/tty, beim Ende "\x1b[>4m". Level 1 laesst jede Taste mit eigenem Code in
+  Ruhe, nur eindeutig fehlende (Strg+Enter, Strg+Tab) bekommen eine Sequenz. Auf
+  Windows ist das ein No-op.
+- cmd/st/ctrlenter.go: ctrlEnterFilter haelt einen Zeichenburst, der mit "["
+  beginnt, 40 ms und macht aus "[13;5u" (kitty/CSI-u) und "[27;5;13~" (xterm)
+  ein Enter mit Strg. Ein einzelnes "[" geht danach normal durch.
+- Verdrahtet in pump(), also vor jedem Verbraucher; prompt.go nimmt Enter+Strg
+  schon als Abschicken an.
+
+Belegt: ctrlenter_test.go (beide Formen, einzelnes "[", Fremdereignis mitten im
+Burst, "[x]" ungebremst) und im tmux mit den rohen Bytes einer echten
+Terminalantwort - beide Formen haben die Nachricht abgeschickt.
+
+Was offen bleibt: ob ein Terminal die modifyOtherKeys-Anfrage beachtet, entscheidet
+das Terminal; im tmux ist das nicht nachstellbar, im Windows Terminal muss es
+Martin probieren. Und: Level 1 ist bewusst gewaehlt, Level 2 wuerde auch
+Strg+W und Strg+N umkodieren und die vorhandenen Bindungen brechen.

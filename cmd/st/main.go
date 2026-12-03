@@ -339,6 +339,8 @@ type app struct {
 	// pickSel is the entry under the cursor when it has no readable text (a
 	// database session): :fortsetzen can still continue it by its id.
 	pickSel *sessions.Entry
+	// keyFilter turns the terminal's Ctrl+Enter sequence into one key.
+	keyFilter *ctrlEnterFilter
 	// live is the running agent conversation; nil unless -ai live:<harness>.
 	live *liveState
 	// perms remembers what the visitor allowed once and for good; permDlg is
@@ -410,11 +412,16 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		return err
 	}
 	defer scr.Fini()
+	// Ask for Ctrl+Enter before the first frame: a terminal that honors
+	// modifyOtherKeys sends it as a sequence, and ctrlEnterFilter turns that
+	// into one key.
+	defer askModifyOtherKeys()()
 
 	if w, _ := scr.Size(); w > 0 {
 		cols = w
 	}
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
+	a.keyFilter = newCtrlEnterFilter(a.events)
 	// Whatever ends the session - Q, Ctrl-C, an error - the agents go with it.
 	defer a.shutdownAgents()
 	// New buffers read the way this run was started (suntoad-y29).
@@ -497,7 +504,11 @@ func (a *app) pump() {
 			}
 			return
 		}
-		a.events <- ev
+		// Ctrl+Enter arrives as a rune burst; the filter turns it back into
+		// one key before anyone else sees the characters.
+		for _, e := range a.keyFilter.feed(ev) {
+			a.events <- e
+		}
 	}
 }
 

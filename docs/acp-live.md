@@ -110,9 +110,12 @@ Wenn `lait` nicht im PATH liegt:
   eigener Schritt, weil `session/load` dort den Verlauf einspielt.
 - Der Hinweis "Nachricht? Hier laeuft kein Agent - :fortsetzen haengt ihn an"
   bleibt fuer diesen Datei-Fall stehen.
-- Abschicken im Eingabefeld ist Strg+D. Strg+Enter ist verdrahtet, aber ein
-  Terminal liefert ein modifiziertes Enter als einfaches Enter, deshalb steht
-  Strg+D auch in der Statuszeile (gemessen 03.12.).
+- Abschicken im Eingabefeld: Strg+D, und Strg+Enter. tcell kennt fuer Strg+Enter
+  keinen Keycode, deshalb fragt st beim Start modifyOtherKeys Level 1 an
+  (direkt auf /dev/tty, Level 1 laesst alle Tasten mit eigenem Code in Ruhe) und
+  erkennt beide Formen der Antwort: ESC[13;5u (kitty/CSI-u) und ESC[27;5;13~
+  (xterm). Ein einzelnes "[" wird dafuer 40 ms gehalten und dann normal
+  getippt. Belegt mit den rohen Bytes im tmux, beide Formen.
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,
