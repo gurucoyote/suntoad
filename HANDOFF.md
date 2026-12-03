@@ -2851,3 +2851,9 @@ Die Testdatei im echten Profil wurde wieder geloescht.
 Offen: keine Beschreibung von selbst; ein `:bild` fuer das letzte Bild waere
 der naechste Schritt. Und ob lait oder hermes Bilder wirklich schicken, ist
 nicht gemessen - belegt ist der Protokollweg.
+
+Regel zu Bildern (Martin, 03.12., nach dem Einbau): eine Bildbeschreibung kostet
+Tokens und wird NIE automatisch erzeugt. st nennt Pfad und Groesse und laesst
+das Deuten beim Leser; ein ausdruecklicher Befehl waere erlaubt, ein
+automatischer Hinweis nicht. Steht in docs/acp-live.md und im Paketkommentar
+von cmd/st/images.go.

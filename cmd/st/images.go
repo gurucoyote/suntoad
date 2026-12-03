@@ -15,6 +15,8 @@ import (
 // look at it, so st does two things: it stores the bytes where the profile
 // keeps its files, and it says one line with path and size. From there the
 // reader decides what to do with it - describe it, or hand it to someone.
+// A description is NEVER produced on its own: it costs tokens, and st does not
+// spend the reader's money on a guess (Martin, 2026-12-03).
 
 // imageLine is the one line a picture becomes: path and size, nothing to read
 // aloud twice.

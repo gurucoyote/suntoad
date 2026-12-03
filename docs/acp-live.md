@@ -121,9 +121,11 @@ Leser.
 
 Reihenfolge nach Nutzen fuer einen blinden Leser:
 
-1. Eine Bildbeschreibung anbieten: der Pfad steht jetzt da, aber ein Leser
-   muss selbst zu `lait tool describe_image` greifen. Ein Befehl wie `:bild`
-   fuer das letzte Bild waere der naechste Schritt.
+1. Bilder bleiben ohne Beschreibung, bis jemand sie verlangt. Eine
+   Bildbeschreibung kostet Tokens und wird deshalb NIE von selbst erzeugt
+   (Martin, 03.12.). Der Pfad steht da, das Deuten bleibt beim Leser; ein
+   ausdruecklicher Befehl (`:bild`) waere erlaubt, ein automatischer Hinweis
+   nicht.
 2. Der Abbruch beim Verlassen ist gebaut: Strg-C stoppt, Pufferwechsel laesst
    absichtlich weiterlaufen, und beim Beenden wird abgebrochen und geschlossen.
    Offen bleibt die Feinheit, wie lange auf einen Agenten gewartet wird, der
