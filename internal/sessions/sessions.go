@@ -279,6 +279,7 @@ SELECT s.id, COALESCE(s.title,''), COALESCE(s.cwd,''), COALESCE(s.git_branch,'')
                  ORDER BY m.id DESC LIMIT 1), ''),
        CASE WHEN s.ended_at IS NULL OR s.ended_at = 0 THEN 1 ELSE 0 END
 FROM sessions s
+%s
 ORDER BY COALESCE(s.last_activity_at, s.started_at) DESC
 LIMIT 50;`
 
@@ -290,7 +291,15 @@ func (h Hermes) List(cwd string, all bool) ([]Entry, error) {
 	if _, err := os.Stat(h.db()); err != nil {
 		return nil, fmt.Errorf("hermes: %s nicht gefunden", h.db())
 	}
-	cmd := exec.Command(bin, "-readonly", "-separator", "\x1f", h.db(), hermesQuery)
+	// The directory filter belongs in the query: filtering the newest 50 rows
+	// afterwards leaves nothing for an older project (found 2026-12-03, when
+	// /root/messenger had no sessions left in that window).
+	where := ""
+	if !all && cwd != "" {
+		where = "WHERE s.cwd = " + sqlString(cwd)
+	}
+	q := strings.Replace(hermesQuery, "%s", where, 1)
+	cmd := exec.Command(bin, "-readonly", "-separator", "\x1f", h.db(), q)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("hermes: %s: %w", h.db(), err)
@@ -310,9 +319,6 @@ func (h Hermes) List(cwd string, all bool) ([]Entry, error) {
 			e.Last = time.Unix(int64(secs), 0)
 		}
 		e.LastText = clip(contentText(f[5]), 200)
-		if !all && cwd != "" && e.Cwd != cwd {
-			continue
-		}
 		entries = append(entries, e)
 	}
 	return entries, nil
@@ -599,4 +605,10 @@ func RemoteRead(dest, path string, max int64) ([]byte, error) {
 // path, and two places guessing it would drift apart.
 func HermesDB() string {
 	return Hermes{}.db()
+}
+
+// sqlString quotes a value for the queries above, which are built as text
+// because sqlite3 is called as a program.
+func sqlString(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }

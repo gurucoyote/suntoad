@@ -267,7 +267,14 @@ func (a *app) liveApply() {
 			a.live.mu.Unlock()
 			text := u.Status
 			if !asked && changesSomething(u.Title) {
-				text = "ohne Freigabe ausgeführt? hermes fragt nur, was es für gefährlich hält: " + text
+				// Name the harness that runs, not the one this was written for:
+				// lait and Claude ask differently (or not at all).
+				name := a.liveName()
+				if i := strings.IndexByte(name, '@'); i > 0 {
+					name = name[:i]
+				}
+				name = strings.TrimSuffix(name, ", live")
+				text = fmt.Sprintf("ohne Freigabe ausgeführt? %s fragt nur, was es für gefährlich hält: %s", name, text)
 			}
 			sess.Blocks = append(sess.Blocks, transcript.Block{
 				Kind: transcript.KindToolCall, Tool: u.Title, Text: text, Time: time.Now(),

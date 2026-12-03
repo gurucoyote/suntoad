@@ -438,7 +438,9 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 // quitAsk leaves on the second Q within a short while and only announces that
 // on the first: one key must not end a conversation with an agent inside it.
 func (a *app) quitAsk() {
-	if !a.quitArmedAt.IsZero() && time.Since(a.quitArmedAt) < 1500*time.Millisecond {
+	// TWO seconds, not one: a finger on a screenreader setup is slower than a
+	// keystroke, and the question must not expire under it (2026-12-03).
+	if !a.quitArmedAt.IsZero() && time.Since(a.quitArmedAt) < 2*time.Second {
 		a.quit = true
 		return
 	}

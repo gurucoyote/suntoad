@@ -688,8 +688,7 @@ func (a *app) reflow(ctx context.Context, cols int) {
 		// The session list is rebuilt at the new width instead of being
 		// replaced by the history page, and the cursor stays on its entry.
 		keep := a.pick.pickAt(a.view.CursorRow)
-		cwd, _ := os.Getwd()
-		page := a.pick.build(a.pageWidth(), cwd, a.pick.all)
+		page := a.pick.build(a.pageWidth(), a.pick.cwd, a.pick.all)
 		a.setPage(page)
 		if keep >= 0 {
 			for i, e := range a.pick.rows {

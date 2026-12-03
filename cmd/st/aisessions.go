@@ -20,6 +20,9 @@ type picker struct {
 	entries []sessions.Entry
 	// all says the list shows every directory, not only the current one.
 	all bool
+	// cwd is the directory the list was built for: a rebuild must keep it, or
+	// every redraw would fall back to the local directory and lose the filter.
+	cwd string
 	// running is the id of the session that is live in this st, so the list
 	// can say so instead of offering it as another conversation.
 	running string
@@ -45,13 +48,13 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 		name += "@" + dest
 	}
 	cwd, _ := os.Getwd()
-	if dest != "" {
+	// SUNTOAD_ACP_CWD says which directory's sessions are meant; it matters for
+	// a remote target as much as for a local one (suntoad-ai-waehler).
+	if dir := os.Getenv("SUNTOAD_ACP_CWD"); dir != "" {
+		cwd = dir
+	} else if dest != "" {
 		// The sessions live in the other machine's home, not in our path.
-		if dir := os.Getenv("SUNTOAD_ACP_CWD"); dir != "" {
-			cwd = dir
-		} else {
-			cwd = remoteHome("_@" + dest)
-		}
+		cwd = remoteHome("_@" + dest)
 	}
 	entries, err := src.List(cwd, all)
 	if err != nil {
@@ -76,7 +79,7 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
 
-	a.pick = &picker{harness: name, entries: entries, all: all, running: a.liveSessionID()}
+	a.pick = &picker{harness: name, entries: entries, all: all, running: a.liveSessionID(), cwd: cwd}
 	page := a.pick.build(cols, cwd, all)
 	a.setPage(page)
 	if a.bufs != nil {

@@ -2313,3 +2313,21 @@ Belegt: ./st -ai lait listet die echten Sitzungen mit ihrer letzten Aussage
 (JSON gelesen, weil eine Nachricht ein Absatz ist und kein Zeilenende hat), und
 öffnet eine mit 8 Blöcken. Ein Test liest zusätzlich die größte echte Sitzung,
 wenn die Datenbank vorhanden ist.
+
+## Zwei Fehler behoben (03.12., 11:50)
+
+Der Verzeichnisfilter für ferne Sitzungen griff nicht: beim ersten Neuzeichnen
+baute main.go die Liste mit os.Getwd() neu, und damit fiel jede gefilterte
+Ansicht auf das lokale Verzeichnis zurück. Die Liste merkt sich jetzt ihr
+Verzeichnis (picker.cwd), der Rebuild nimmt es. Belegt: SUNTOAD_ACP_CWD=
+/home/martin/work-admin mit claude@martin@localhost zeigt die Kopfzeile
+/home/martin/work-admin und nur die Sitzungen dieses Projekts.
+
+Der Hinweis bei einem Werkzeugaufruf ohne Freigabe sagte immer "hermes fragt
+nur, was es für gefährlich hält", auch unter lait. Er nennt jetzt das Harness,
+das wirklich läuft.
+
+Nebenbei: die Wartezeit für das zweite Q ist von 1,5 auf 2 Sekunden gewachsen -
+für einen Screenreader-Nutzer ist schnelleres Doppeldrücken nicht verlässlich.
+Belegt: einzelnes Q fragt ("Q noch einmal beendet st"), das zweite innerhalb von
+zwei Sekunden beendet (tmux-Sitzung endet).
