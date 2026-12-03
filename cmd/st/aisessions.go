@@ -213,16 +213,16 @@ func (a *app) aiOpenPicked(cols int) bool {
 			a.msg = fmt.Sprintf("%s, %s: %v", e.Harness, shortID(e.ID), err)
 			return true
 		}
-		page := a.aiPageFromSession(sess, cols)
 		a.pick = nil
 		if a.ai != nil {
 			a.ai.id, a.ai.harness = e.ID, e.Harness
 		}
-		a.setPage(page)
-		if a.bufs != nil {
-			a.putPage(page, bufferName(page))
-		}
-		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(sess.Blocks))
+		// A loaded session is meant to be continued: the agent is attached
+		// right away, so ':' is the message from the first keystroke on
+		// (Martin, 03.12.). hermes and lait resume in their own database, so
+		// attaching costs nothing.
+		a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(sess.Blocks))
+		a.startLive(e.Harness, e.ID, cols)
 		return true
 	}
 	if e.Path == "" {

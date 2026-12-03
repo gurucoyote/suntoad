@@ -2877,3 +2877,29 @@ Statuszeile zeigt den Hinweis vollstaendig.
 
 Nicht gebaut, bewusst: das Fortsetzen von selbst anzubieten ("fortsetzen und
 senden?") - das kostet Tokens und startet einen Agenten ohne Ansage.
+
+## Stand 2026-12-03, 20:30: Sitzung laden heisst fortsetzen; Abschicken ist Strg+D
+
+Zweiter Dogfood-Befund von Martin: eine gespeicherte Sitzung zu oeffnen und dann
+erst :fortsetzen tippen zu muessen, ist keine sinnvolle Vorgabe - wer laedt, will
+weiterreden.
+
+Gebaut: `aiOpenPicked` (cmd/st/aisessions.go) haengt bei hermes und lait den
+Agenten sofort an (startLive mit der Sitzungs-ID; der Verlauf bleibt stehen, weil startLive
+a.ai.sess wiederverwendet). ":" ist damit ab der ersten Taste die
+Nachricht. Bei Sitzungen aus Dateien (Claude) bleibt :fortsetzen ein eigener
+Schritt, weil session/load dort den Verlauf einspielt.
+
+Belegt im tmux: st -ai hermes, dritter Eintrag, Enter - Statuszeile "Sitzung
+wird fortgesetzt: Verlauf laedt, die naechste Nachricht geht schon", die alten
+Bloecke stehen oben.
+
+Strg+Enter: ist in internal/ui/prompt verdrahtet (ModCtrl auf KeyEnter), aber ein
+Terminal liefert ein modifiziertes Enter als einfaches Enter - in tmux gemessen,
+Alt+Enter kam ebenso wenig an (Versuch wieder zurueckgenommen). Abschicken
+bleibt Strg+D, so steht es in der Statuszeile. Wer es anders will, braucht
+modifyOtherKeys oder eine eigene Taste.
+
+Nebenwirkung, die im Kopf bleiben muss: wer eine Sitzung nur LESEN will, startet
+jetzt einen Agenten. shutdownAgents beim Beenden raeumt ihn weg (belegt
+03.12. 19:45).

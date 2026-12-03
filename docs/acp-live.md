@@ -102,10 +102,17 @@ Wenn `lait` nicht im PATH liegt:
 - Beim Beenden von st gehen die Agenten mit: `shutdownAgents` fragt einen
   laufenden Zug ab (session/cancel), wartet kurz, schliesst dann die Verbindung
   und beendet den Prozess. Gemessen: nach Q Q ist kein Agentenprozess uebrig.
-- In einer gespeicherten Sitzung ist ":" die Befehlszeile, und ein Text, der
-  kein Befehl ist, sagt das: "Nachricht? Hier laeuft kein Agent - :fortsetzen
-  haengt ihn an". Der Nachrichtenmodus entsteht erst mit dem laufenden
-  Gespraech.
+- Eine gespeicherte Sitzung zu oeffnen heisst sie fortzusetzen: Enter haengt
+  den Agenten gleich an (hermes und lait aus ihrer Datenbank, kostenlos), und
+  ":" ist von der ersten Taste an die Nachricht (Martins Entscheidung, 03.12.).
+  Wer nur lesen will, blaettert, ohne zu schreiben; das Gespraech laeuft dann
+  ohne Zug. Nur bei Sitzungen aus Dateien (Claude) bleibt das Anhaengen ein
+  eigener Schritt, weil `session/load` dort den Verlauf einspielt.
+- Der Hinweis "Nachricht? Hier laeuft kein Agent - :fortsetzen haengt ihn an"
+  bleibt fuer diesen Datei-Fall stehen.
+- Abschicken im Eingabefeld ist Strg+D. Strg+Enter ist verdrahtet, aber ein
+  Terminal liefert ein modifiziertes Enter als einfaches Enter, deshalb steht
+  Strg+D auch in der Statuszeile (gemessen 03.12.).
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,
