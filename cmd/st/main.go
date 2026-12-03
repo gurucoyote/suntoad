@@ -815,6 +815,13 @@ func (a *app) dispatch(ev *tcell.EventKey) {
 		return
 	}
 	k := toKey(ev)
+	// A key the reader presses himself ends the following: he is reading now,
+	// not waiting for the answer. ':' starts the next message and keeps it.
+	if a.live != nil && !a.ps.Active && !(k.Code == keymap.KeyRune && k.Rune == ':') {
+		a.live.mu.Lock()
+		a.live.follow = false
+		a.live.mu.Unlock()
+	}
 	if a.confirm != nil {
 		f := a.confirm
 		a.confirm = nil

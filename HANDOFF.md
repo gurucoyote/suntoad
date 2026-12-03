@@ -2951,3 +2951,22 @@ TestCtrlJSubmitsLikeCtrlD.
 
 Zu wissen: schickt ein Terminal Enter als LF (selten, etwa manche Telnet-Clients),
 dann schickt Enter dort ab statt eine neue Zeile zu machen.
+
+## Stand 2026-12-03, 21:10: Der Cursor folgt der Antwort
+
+Martins Befund: nach dem Absenden blieb der Lesecursor irgendwo im Fenster; er
+braucht ihn dort, wo die Antwort entsteht.
+
+Ursache: der Update-Pfad folgte nur, wenn der Cursor schon nahe am Seitenende
+stand (CursorRow >= len(Lines)-3). Eine Antwort, die in einem Stueck kommt, macht
+die Seite viel laenger - dann war "near end" falsch und der Cursor blieb am
+alten Block.
+
+Gebaut: liveState.follow. liveSend setzt es und ruft cursorToEnd(); der
+Update-Pfad folgt damit unabhaengig von der Naehe (follow = near end ODER
+follow-Flag) und setzt den Cursor auf die letzte Zeile mit Inhalt. Jede Taste,
+die der Leser selbst drueckt (ausser ":"), nimmt ihm den Cursor zurueck:
+follow = false in dispatch, solange kein Prompt offen ist.
+
+Belegt: keys_test.go (cursorToEnd setzt ans Ende; j/k/G beenden das Folgen) und
+im tmux: g g (Cursor 1/8), Nachricht, Strg+D - danach Status "21/21".

@@ -228,3 +228,32 @@ func TestCtrlCStopsTheTurnInsteadOfQuitting(t *testing.T) {
 		t.Fatal("Ctrl-C ended st although a turn was running")
 	}
 }
+
+// TestSendingFollowsTheAnswer: after sending, the cursor sits at the end where
+// the answer appears, and it stays there until the reader presses a key himself
+// (Martin, 03.12.).
+func TestSendingFollowsTheAnswer(t *testing.T) {
+	a := newTestApp(t, textLines(20))
+	a.live = &liveState{}
+	a.view.CursorRow = 2
+	a.live.follow = true
+	a.cursorToEnd()
+	if a.view.CursorRow != len(a.view.Lines)-1 {
+		t.Fatalf("Cursor auf %d, erwartet Ende %d", a.view.CursorRow, len(a.view.Lines)-1)
+	}
+}
+
+// TestAKeyOfTheReaderStopsFollowing: a movement key takes the cursor back to
+// his hands, so the answer stops pulling it away (Martin, 03.12.). ':' is
+// exempt in dispatch, because it starts the next message; that path opens the
+// prompt and cannot run in a unit test without a terminal.
+func TestAKeyOfTheReaderStopsFollowing(t *testing.T) {
+	for _, r := range []rune{'j', 'k', 'G'} {
+		a := newTestApp(t, textLines(20))
+		a.live = &liveState{follow: true}
+		a.dispatch(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
+		if a.live.follow {
+			t.Errorf("%q: follow steht noch", r)
+		}
+	}
+}

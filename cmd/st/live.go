@@ -33,6 +33,10 @@ type liveState struct {
 	// decision comes back on (buffered, so a closed browser cannot block it).
 	perm   *acp.Permission
 	answer chan string
+	// follow keeps the reader at the end of the conversation while the answer
+	// grows: sent means "I want to read what comes now" (Martin, 03.12.). Any
+	// key he presses himself takes the cursor back to his hands.
+	follow bool
 	// asked is set when the agent asked for permission in this turn. A tool
 	// call that writes without it is reported as such: hermes only asks for
 	// what its own classifier finds dangerous, so silence is not consent
@@ -293,10 +297,15 @@ func (a *app) liveApply() {
 	}
 
 	sess := a.ai.sess
-	// Was the cursor at the end of the conversation? Then it should follow the
-	// newest block instead of staying behind (Martins rule: the cursor stays at
-	// the start of the new answer).
+	// Following is the reader's wish from the moment he sends: the answer comes
+	// where he is looking. A cursor near the end counts too, so reading along
+	// during a stream keeps working.
 	follow := a.view.CursorRow >= len(a.view.Lines)-3
+	if a.live != nil {
+		a.live.mu.Lock()
+		follow = follow || a.live.follow
+		a.live.mu.Unlock()
+	}
 
 	for _, u := range q {
 		// While a stored session is being attached, the agent may replay its
@@ -375,6 +384,16 @@ func (a *app) liveApply() {
 			}
 		}
 	}
+	a.view.EnsureBounds()
+}
+
+// cursorToEnd puts the reading cursor on the last line of the page: where the
+// next words of the answer will land.
+func (a *app) cursorToEnd() {
+	if len(a.view.Lines) == 0 {
+		return
+	}
+	a.view.CursorRow = len(a.view.Lines) - 1
 	a.view.EnsureBounds()
 }
 
@@ -541,6 +560,12 @@ func (a *app) liveSend(text string) {
 		a.putPage(page, a.liveName())
 	}
 	a.msg = "gesendet, der Agent arbeitet ..."
+	// The answer will appear below: the cursor goes there and stays there
+	// until the reader moves it himself.
+	a.live.mu.Lock()
+	a.live.follow = true
+	a.live.mu.Unlock()
+	a.cursorToEnd()
 
 	go func() {
 		stop, err := cl.Prompt(context.Background(), sid, text)
