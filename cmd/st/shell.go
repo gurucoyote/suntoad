@@ -53,6 +53,20 @@ func (r *shellRenderer) Load(ctx context.Context, target, dir string, cols int, 
 	return browser.TextPage(ctx, r.engine, text, "shell:"+cmdline, "sh: "+cmdline, cols)
 }
 
+// textLines turns command output into page lines.
+func shellLines(out string) []browser.Line {
+	out = strings.TrimRight(out, "\n")
+	if strings.TrimSpace(out) == "" {
+		return []browser.Line{{Text: "(keine Ausgabe)"}}
+	}
+	rows := strings.Split(out, "\n")
+	lines := make([]browser.Line, 0, len(rows))
+	for _, r := range rows {
+		lines = append(lines, browser.Line{Text: r})
+	}
+	return lines
+}
+
 // shellScrollback is how much of a shell buffer stays; older commands fall off
 // so a long session does not grow without end.
 const shellScrollback = 4000
@@ -134,29 +148,19 @@ func (a *app) shellBuffer(ctx context.Context, cmd, dir string) error {
 	if dir == "" {
 		dir = a.shellFolder()
 	}
-	var page *browser.Page
-	if strings.TrimSpace(cmd) == "" {
-		page = shellWelcome(dir)
-	} else {
-		p, err := a.loadIn(ctx, "shell", cmd, dir, a.pageWidth())
-		if err != nil {
-			a.msg = err.Error()
-			page = shellWelcome(dir)
-		} else {
-			page = p
-		}
-	}
+	page := shellWelcome(dir)
 	a.saveBuffer()
 	buf := &buffer{page: page, name: "shell", way: "shell", dir: dir}
-	if strings.TrimSpace(cmd) == "" {
-		buf.shell = page.Lines
-	}
+	buf.shell = page.Lines
 	a.bufs = append(a.bufs, buf)
 	a.cur = len(a.bufs) - 1
 	a.ai, a.live = nil, nil
 	a.hist, a.fwd = nil, nil
 	a.setPage(page)
-	a.msg = "Shell-Puffer " + page.Title + " - i tippt einen Befehl"
+	if strings.TrimSpace(cmd) != "" {
+		a.shellRun(ctx, cmd)
+	}
+	a.msg = "Shell-Puffer - i tippt einen Befehl"
 	return nil
 }
 
@@ -190,17 +194,26 @@ func (a *app) shellRun(ctx context.Context, line string) {
 	if line == "" {
 		return
 	}
-	if line == "cd" || strings.HasPrefix(line, "cd ") {
-		a.shellChangeDir(strings.TrimSpace(strings.TrimPrefix(line, "cd")))
-		return
+	b := a.bufs[a.cur]
+	if b.term == nil {
+		term, err := startShell(a.shellFolder())
+		if err != nil {
+			a.msg = err.Error()
+			return
+		}
+		b.term = term
 	}
-	out, err := a.loadIn(ctx, "shell", line, a.shellFolder(), a.pageWidth())
+	res, err := b.term.Run(ctx, line)
 	var body []browser.Line
 	if err != nil {
+		b.term = nil // a dead shell starts fresh on the next line
 		body = []browser.Line{{Text: err.Error()}}
 		a.msg = err.Error()
 	} else {
-		body = out.Lines
+		if res.Dir != "" {
+			b.dir = res.Dir
+		}
+		body = shellLines(res.Output)
 		a.msg = "sh: " + line
 	}
 	a.appendShell(browser.Line{Text: "$ " + line, Heading: 1}, body...)

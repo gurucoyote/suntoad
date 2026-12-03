@@ -2451,3 +2451,21 @@ i im Shell-Puffer tippt, Enter fuehrt aus, / findet, :fv filtert.
 
 Damit ist auch im Shell-Puffer i die Eingabezeile (eine Zeile, Enter sendet), und
 :! bleibt als vim-Form.
+
+## Shell-Puffer mit bleibender Sitzung (03.12., 14:50)
+
+Jede Shell-Puffer-Zeile fuehrt jetzt in dieselbe offene /bin/sh (cmd/st/shellsess.go)
+statt in ein neues sh -lc. Damit bleiben Zustand: cd, Variablen, exportierte
+Umgebung. Nach jeder Zeile kommt eine Markerzeile zurueck (Ordner, Rueckgabewert),
+so kennt der Puffer den Ordner ohne nachzufragen; buffer.dir und b.term wandern
+mit.
+
+Es gibt kein PTY: Vollbildprogramme (vim, less, top) gehen nicht, und ein Befehl,
+der auf Eingabe wartet, laesst die Shell nach 120 s beenden (naechste Zeile startet
+eine frische). Als suntoad-z3s (P2) festgehalten, inklusive der Lizenzfrage fuer
+github.com/creack/pty.
+
+cd ist kein Sonderfall mehr, es laeuft in der Shell. Belegt: shellsess_test.go
+(Variable, cd ueber zwei Befehle, Rueckgabewert, leere Ausgabe), cmd/st gruen, und
+in tmux: MERKE=hallo, dann echo $MERKE -> hallo; cd internal, dann pwd ->
+/root/suntoad/internal.
