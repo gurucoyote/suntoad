@@ -31,6 +31,8 @@ type buffer struct {
 	// way is how this buffer reads: "engine" (our browser) or "cdp" (obscura).
 	// Empty means the run's default (suntoad-y29).
 	way string
+	// dir is the folder a shell buffer works in ("" means the run's folder).
+	dir string
 	// conv is the agent conversation this buffer carries, or nil for a plain
 	// document. Two buffers may hold two harnesses at once (suntoad-multi).
 	conv *conversation

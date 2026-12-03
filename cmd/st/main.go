@@ -358,6 +358,8 @@ type app struct {
 	defaultWay string
 	// ways is the table of readers a buffer can ask for by name (suntoad-y29).
 	ways map[string]renderer
+	// shellHist is what was typed in shell buffers, most recent last.
+	shellHist []string
 	// switchWay is set by :cdp: the loop leaves with a switchRequest and the
 	// other renderer takes the same address.
 	switchWay string

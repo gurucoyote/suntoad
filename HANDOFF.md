@@ -2392,3 +2392,21 @@ auf die Engine zurueck, damit ein Puffer immer lesbar bleibt.
 
 Belegt: Zeile/cmd/st/ways_test.go (drei Tests), tmux R1: :cdp on, :r, obscura
 startet und liest; Word in Puffer 2 neben Webseite in Puffer 1 (Test 13:30).
+
+## Shell-Puffer in st (03.12., 14:05)
+
+:sh [befehl] oeffnet einen Shell-Puffer: externe Programme laufen ueber
+/bin/sh -lc, ihre Ausgabe wird die Seite des Puffers und wird mit den normalen
+Tasten gelesen. Es ist bewusst keine Integration von akmesh oder anderen
+Werkzeugen; st startet fremde Programme und zeigt, was sie sagen.
+
+In einem Shell-Puffer fuehrt :!befehl aus (vim-Form), cd X wechselt den Ordner
+(auch cd .. und cd ~), und :ls nennt den Puffer [shell] mit dem letzten Befehl
+als Namen. Der Eintrag "shell" liegt in derselben Registratur wie engine und cdp;
+damit ist die Naht nicht mehr nur im Test, sondern im Betrieb belegt.
+
+Test: cmd/st/shell_test.go (Ausgabe, Fehlerfall, cd), tmux: :sh, :!ls -d cmd/*
+zeigt die Ordner, :!pwd zeigt /root/suntoad, cd internal/browser wirkt.
+
+Offen (Ticket suntoad-u9k): die direkte Eingabezeile ueber i im Shell-Puffer malt
+sich im Test ueber den ganzen Schirm; bis dahin ist :! der Weg.

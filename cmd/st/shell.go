@@ -1,0 +1,199 @@
+package main
+
+// A shell buffer: a command line inside st. It runs an external program and
+// shows its output as the page of the buffer, read with the browser's own keys.
+// Nothing is integrated: the shell is /bin/sh, the programs are the ones on the
+// machine (suntoad-shell).
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"suntoad/fetch"
+	"suntoad/internal/browser"
+	"suntoad/internal/ui/prompt"
+)
+
+// shellRenderer runs one command line and turns stdout and stderr into lines.
+type shellRenderer struct{ engine *fetch.Session }
+
+func (r *shellRenderer) Name() string  { return "shell" }
+func (r *shellRenderer) Label() string { return "shell" }
+
+func (r *shellRenderer) Load(ctx context.Context, target, dir string, cols int, log func(string)) (*browser.Page, error) {
+	cmdline := strings.TrimSpace(target)
+	if cmdline == "" {
+		return nil, fmt.Errorf("kein Befehl")
+	}
+	if log != nil {
+		log("sh: " + cmdline)
+	}
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-lc", cmdline)
+	if dir != "" {
+		cmd.Dir = dir
+	}
+	cmd.Env = append(os.Environ(), "PAGER=cat", "GIT_PAGER=cat", "TERM=dumb")
+	out, err := cmd.CombinedOutput()
+	text := string(out)
+	if err != nil && strings.TrimSpace(text) == "" {
+		text = err.Error()
+	}
+	if strings.TrimSpace(text) == "" {
+		text = "(keine Ausgabe)"
+	}
+	if r.engine == nil {
+		// A shell buffer needs an engine to lay the text out; it is the same
+		// session a browser buffer uses when the run has one.
+		r.engine = fetch.New()
+	}
+	return browser.TextPage(ctx, r.engine, text, "shell:"+cmdline, "sh: "+cmdline, cols)
+}
+
+// showPage puts a page in front and starts at its first line.
+func (a *app) showPage(page *browser.Page) {
+	if a.view == nil {
+		return
+	}
+	a.setPage(page)
+	a.view.CursorRow, a.view.TopRow = 0, 0
+}
+
+// shellFolder is the folder a shell buffer works in; empty means the run's.
+func (a *app) shellFolder() string {
+	if len(a.bufs) > 0 && a.cur < len(a.bufs) && a.bufs[a.cur] != nil && a.bufs[a.cur].dir != "" {
+		return a.bufs[a.cur].dir
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return "/"
+	}
+	return dir
+}
+
+// shellWelcome is what an empty shell buffer says.
+func shellWelcome(dir string) *browser.Page {
+	var lines []browser.Line
+	for _, text := range []string{
+		"shell in " + dir,
+		"",
+		":!ls  ein Befehl an die Shell, wie in vim; :r wiederholt ihn",
+		":r    denselben Befehl noch einmal",
+		"cd X  den Ordner wechseln (auch: cd .., cd ~)",
+		":sh   einen weiteren Shell-Puffer öffnen",
+		"",
+		"Alles läuft als externes Programm; st zeigt nur die Ausgabe.",
+	} {
+		lines = append(lines, browser.Line{Text: text})
+	}
+	return browser.BuiltPage("shell", lines)
+}
+
+// shellBuffer opens a shell buffer in dir, optionally running cmd at once.
+func (a *app) shellBuffer(ctx context.Context, cmd, dir string) error {
+	if dir == "" {
+		dir = a.shellFolder()
+	}
+	var page *browser.Page
+	if strings.TrimSpace(cmd) == "" {
+		page = shellWelcome(dir)
+	} else {
+		p, err := a.loadIn(ctx, "shell", cmd, dir, a.pageWidth())
+		if err != nil {
+			a.msg = err.Error()
+			page = shellWelcome(dir)
+		} else {
+			page = p
+		}
+	}
+	a.saveBuffer()
+	a.bufs = append(a.bufs, &buffer{page: page, name: page.Title, way: "shell", dir: dir})
+	a.cur = len(a.bufs) - 1
+	a.ai, a.live = nil, nil
+	a.hist, a.fwd = nil, nil
+	a.setPage(page)
+	a.msg = "Shell-Puffer " + page.Title + " - i tippt einen Befehl"
+	return nil
+}
+
+// loadIn reads target with a given way and folder, before the buffer exists.
+func (a *app) loadIn(ctx context.Context, way, target, dir string, cols int) (*browser.Page, error) {
+	r := a.rendererFor(way)
+	if r == nil {
+		return nil, fmt.Errorf("keine Leseweise eingerichtet")
+	}
+	return r.Load(ctx, target, dir, cols, a.progress)
+}
+
+// shellPrompt asks for one command and runs it in the shell buffer in front.
+func (a *app) shellPrompt() {
+	line, ok := a.ask(prompt.PromptShell, "$ ", a.shellHist)
+	if !ok {
+		return
+	}
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return
+	}
+	a.shellHist = append(a.shellHist, line)
+	a.shellRun(a.curCtx, line)
+}
+
+// shellRun runs one line in the buffer in front: cd changes the folder, every
+// other line is handed to the shell.
+func (a *app) shellRun(ctx context.Context, line string) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return
+	}
+	if line == "cd" || strings.HasPrefix(line, "cd ") {
+		a.shellChangeDir(strings.TrimSpace(strings.TrimPrefix(line, "cd")))
+		return
+	}
+	page, err := a.loadIn(ctx, "shell", line, a.shellFolder(), a.pageWidth())
+	if err != nil {
+		a.msg = err.Error()
+		return
+	}
+	a.putPage(page, page.Title)
+	a.showPage(page)
+	a.msg = "sh: " + line
+}
+
+// shellChangeDir moves the shell buffer to another folder and says where it is.
+func (a *app) shellChangeDir(dir string) {
+	if len(a.bufs) == 0 {
+		return
+	}
+	from := a.shellFolder()
+	if dir == "" || dir == "~" {
+		dir = os.Getenv("HOME")
+	} else if strings.HasPrefix(dir, "~/") {
+		dir = filepath.Join(os.Getenv("HOME"), dir[2:])
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(from, dir)
+	}
+	dir = filepath.Clean(dir)
+	st, err := os.Stat(dir)
+	if err != nil || !st.IsDir() {
+		a.msg = "kein Ordner: " + dir
+		return
+	}
+	a.bufs[a.cur].dir = dir
+	page := shellWelcome(dir)
+	a.putPage(page, "shell")
+	a.showPage(page)
+	a.msg = "shell in " + dir
+}
+
+// shellCommand answers :sh - without text a new shell buffer, with text a new
+// buffer that runs it at once.
+func (a *app) shellCommand(ctx context.Context, arg string) {
+	if err := a.shellBuffer(ctx, arg, ""); err != nil {
+		a.msg = err.Error()
+	}
+}

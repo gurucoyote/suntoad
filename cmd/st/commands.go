@@ -51,6 +51,17 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.askCDP(rest)
 		return false, nil
 	}
+	// A shell buffer: external programs, their output as the page.
+	if name == "sh" || name == "shell" || name == "bash" || name == "term" || name == "terminal" {
+		a.shellCommand(ctx, rest)
+		return false, nil
+	}
+	// In a shell buffer ':!' hands the rest to the shell, as in vim
+	// (suntoad-shell); every other command of ours keeps working.
+	if a.wayOf() == "shell" && strings.HasPrefix(line, "!") {
+		a.shellRun(ctx, strings.TrimSpace(strings.TrimPrefix(line, "!")))
+		return false, nil
+	}
 	switch name {
 	case "sitzungen", "sessions", "liste":
 		// A harness name picks whose list to show; without one it is the list
@@ -544,6 +555,8 @@ func helpPage() *browser.Page {
 		":pandoc [alle]    ob pandoc da ist und welche Formate es liest",
 		":cdp [on|off]     die Seite mit dem kopflosen Browser (obscura) lesen, oder",
 		"                 zurueck in diesen; ohne Wort umschalten",
+		":sh [befehl]      ein Shell-Puffer: externe Programme, ihre Ausgabe als Seite;",
+		"                 in ihm fuehrt :!befehl aus ( cd X wechselt den Ordner )",
 		":reload           die Seite neu laden (auch: r, :e)",
 		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
 		":next [n]         n Seiten vor, wie F (Vorgabe 1)",

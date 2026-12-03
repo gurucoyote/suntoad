@@ -24,7 +24,7 @@ type renderer interface {
 	// Label is what the status line calls it.
 	Label() string
 	// Load reads target and lays it out for cols columns.
-	Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error)
+	Load(ctx context.Context, target, dir string, cols int, log func(string)) (*browser.Page, error)
 }
 
 // engineRenderer is our own browser: it fetches the bytes and lays them out.
@@ -33,7 +33,7 @@ type engineRenderer struct{ sess *fetch.Session }
 func (r *engineRenderer) Name() string  { return "engine" }
 func (r *engineRenderer) Label() string { return "engine" }
 
-func (r *engineRenderer) Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error) {
+func (r *engineRenderer) Load(ctx context.Context, target, dir string, cols int, log func(string)) (*browser.Page, error) {
 	return browser.LoadWith(ctx, r.sess, target, cols, log)
 }
 
@@ -48,7 +48,7 @@ type cdpRenderer struct {
 func (r *cdpRenderer) Name() string  { return "cdp" }
 func (r *cdpRenderer) Label() string { return "cdp (obscura)" }
 
-func (r *cdpRenderer) Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error) {
+func (r *cdpRenderer) Load(ctx context.Context, target, dir string, cols int, log func(string)) (*browser.Page, error) {
 	if log != nil {
 		log("cdp: " + target)
 	}
@@ -77,6 +77,7 @@ func (a *app) registerWays() {
 	a.ways = map[string]renderer{
 		"engine": &engineRenderer{sess: a.sess},
 		"cdp":    &cdpRenderer{engine: a.sess},
+		"shell":  &shellRenderer{engine: a.sess},
 	}
 	if a.defaultWay == "" {
 		a.defaultWay = "engine"
@@ -122,7 +123,11 @@ func (a *app) loadWay(ctx context.Context, way, target string, cols int, log fun
 	if r == nil {
 		return nil, fmt.Errorf("keine Leseweise eingerichtet")
 	}
-	return r.Load(ctx, target, cols, log)
+	dir := ""
+	if len(a.bufs) > 0 && a.cur < len(a.bufs) && a.bufs[a.cur] != nil {
+		dir = a.bufs[a.cur].dir
+	}
+	return r.Load(ctx, target, dir, cols, log)
 }
 
 // setWay switches the buffer in front to another reader. The page is not
@@ -167,7 +172,7 @@ func (a *app) wayForNewBuffer() string {
 // waySummary names the ways for the help page.
 func (a *app) waySummary() string {
 	names := make([]string, 0, len(a.ways))
-	for _, key := range []string{"engine", "cdp"} {
+	for _, key := range []string{"engine", "cdp", "shell"} {
 		if _, ok := a.ways[key]; ok {
 			names = append(names, a.wayName(key))
 		}

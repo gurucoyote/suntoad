@@ -18,7 +18,7 @@ type fakeRenderer struct {
 func (f *fakeRenderer) Name() string  { return f.name }
 func (f *fakeRenderer) Label() string { return f.name + " (attrappe)" }
 
-func (f *fakeRenderer) Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error) {
+func (f *fakeRenderer) Load(ctx context.Context, target, dir string, cols int, log func(string)) (*browser.Page, error) {
 	f.calls = append(f.calls, target)
 	return &browser.Page{Target: target, URL: target, Title: f.name}, nil
 }

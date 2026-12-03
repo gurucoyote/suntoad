@@ -26,6 +26,8 @@ const (
 	PromptSearchBackward
 	PromptFuzzyForward
 	PromptFuzzyBackward
+	// PromptShell asks for one command in a shell buffer.
+	PromptShell
 )
 
 // State is one open prompt. The zero value is closed.
