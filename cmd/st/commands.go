@@ -56,9 +56,14 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.shellCommand(ctx, rest)
 		return false, nil
 	}
-	// :fg brings a stopped program in a shell buffer forward again.
+	// :jobs and :fg belong to a shell buffer: what is stopped, and back to it.
+	if (name == "jobs" || name == "auftraege") && a.wayOf() == "shell" {
+		a.shellJobs(ctx)
+		return false, nil
+	}
 	if name == "fg" && a.wayOf() == "shell" {
-		a.resumeShell(a.bufs[a.cur])
+		job, _ := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(rest, "%")))
+		a.resumeShell(ctx, a.bufs[a.cur], job)
 		return false, nil
 	}
 	// In a shell buffer ':!' hands the rest to the shell, as in vim

@@ -7,57 +7,9 @@ package main
 // comes in; the calls are Linux's.
 
 import (
-	"os"
 	"strconv"
 	"strings"
-	"syscall"
-	"unsafe"
 )
-
-// openPTY returns the master side and the path of the slave.
-func openPTY() (*os.File, string, error) {
-	fd, err := syscall.Open("/dev/ptmx", syscall.O_RDWR|syscall.O_NOCTTY, 0)
-	if err != nil {
-		return nil, "", err
-	}
-	var unlock int32
-	if err := ioctl(fd, syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); err != nil {
-		syscall.Close(fd)
-		return nil, "", err
-	}
-	var n uint32
-	if err := ioctl(fd, syscall.TIOCGPTN, uintptr(unsafe.Pointer(&n))); err != nil {
-		syscall.Close(fd)
-		return nil, "", err
-	}
-	return os.NewFile(uintptr(fd), "ptmx"), "/dev/pts/" + strconv.Itoa(int(n)), nil
-}
-
-func ioctl(fd int, req uintptr, arg uintptr) error {
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), req, arg); errno != 0 {
-		return errno
-	}
-	return nil
-}
-
-// setWindow tells the terminal how big it is, which is what a full-screen
-// program asks for.
-func setWindow(f *os.File, rows, cols int) {
-	ws := struct{ Row, Col, X, Y uint16 }{uint16(rows), uint16(cols), 0, 0}
-	_ = ioctl(int(f.Fd()), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&ws)))
-}
-
-// quietSlave turns the echo off: st writes the command itself and shows it as
-// the heading of the run, so the terminal must not send it back a second time.
-func quietSlave(f *os.File) {
-	var t syscall.Termios
-	fd := int(f.Fd())
-	if err := ioctl(fd, syscall.TCGETS, uintptr(unsafe.Pointer(&t))); err != nil {
-		return
-	}
-	t.Lflag &^= syscall.ECHO | syscall.ECHONL
-	_ = ioctl(fd, syscall.TCSETS, uintptr(unsafe.Pointer(&t)))
-}
 
 // termScreen is the picture a full-screen program draws: rows of cells, with
 // the cursor, wrapped text and the sequences vim and less actually send.

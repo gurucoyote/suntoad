@@ -11,8 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -89,13 +89,12 @@ func (a *app) shellRawKey(ev *tcell.EventKey) bool {
 // suspendShell stops the program and gives the transcript back: the block stays
 // in place, so the reader can go on reading and come back with :fg (suntoad-z3s).
 func (a *app) suspendShell(b *buffer) {
-	b.term.Keys([]byte{0x1a})
-	time.Sleep(250 * time.Millisecond)
-	if err := b.term.Signal(syscall.SIGTSTP); err != nil {
-		a.msg = err.Error()
-		return
-	}
+	// The terminal itself stops the foreground job; the shell takes the line
+	// back and says which job it is ("[1]+ Stopped ...").
+	// susp first: the watcher must not read the stopped program as an ended one.
 	b.susp = true
+	b.term.Keys([]byte{0x1a})
+	time.Sleep(400 * time.Millisecond)
 	a.shellLive.Store(false)
 	snap := b.term.Screen()
 	b.liveText = ""
@@ -119,20 +118,66 @@ func (a *app) suspendShell(b *buffer) {
 	a.msg = "angehalten: " + b.liveCmd + " - :fg holt es zurück"
 }
 
+// shellJobs shows what is stopped in this shell.
+func (a *app) shellJobs(ctx context.Context) {
+	b := a.bufs[a.cur]
+	if b.term == nil {
+		a.msg = "keine Shell in diesem Puffer"
+		return
+	}
+	a.appendShell(browser.Line{Text: "$ jobs", Heading: 1})
+	res, err := b.term.Run(ctx, "jobs")
+	if err != nil {
+		a.appendShell(browser.Line{Text: err.Error()})
+		return
+	}
+	a.appendShell2(shellLines(res.Output)...)
+	a.msg = "jobs: " + lineOf(res.Output)
+}
+
+// appendShell2 adds lines to the transcript under the last heading.
+func (a *app) appendShell2(lines ...browser.Line) {
+	b := a.bufs[a.cur]
+	b.shell = append(b.shell, lines...)
+	page := browser.BuiltPage("shell", b.shell)
+	b.page = page
+	if a.view == nil {
+		return
+	}
+	a.setPage(page)
+	a.view.CursorRow = len(b.shell) - 1
+	a.view.TopRow = len(b.shell) - 3
+	if a.view.TopRow < 0 {
+		a.view.TopRow = 0
+	}
+	a.view.EnsureBounds()
+}
+
+// lineOf says the first line of an answer, for the status bar.
+func lineOf(s string) string {
+	for _, l := range strings.Split(s, "\n") {
+		if strings.TrimSpace(l) != "" {
+			return strings.TrimSpace(l)
+		}
+	}
+	return "nichts"
+}
+
 // resumeShell brings a stopped program forward again.
-func (a *app) resumeShell(b *buffer) {
+func (a *app) resumeShell(ctx context.Context, b *buffer, job int) {
 	if b.term == nil || b.liveCmd == "" {
 		a.msg = "kein Programm zum Fortsetzen"
 		return
 	}
-	if err := b.term.Signal(syscall.SIGCONT); err != nil {
-		a.msg = err.Error()
-		return
+	line := "fg"
+	if job > 0 {
+		line = "fg %" + strconv.Itoa(job)
 	}
 	b.susp = false
-	a.refreshShell(b)
-	a.startShellWatch()
 	a.msg = "weiter: " + b.liveCmd
+	// fg runs the program again in the foreground, so it goes through the same
+	// way as any command that keeps running.
+	a.shellRun(ctx, line)
 }
 
 // rawKey turns a key press into the bytes a terminal would send.
@@ -218,6 +263,11 @@ func (a *app) shellRefresh() {
 	}
 	b := a.bufs[a.cur]
 	if b.way != "shell" || b.term == nil || b.liveCmd == "" {
+		a.shellLive.Store(false)
+		return
+	}
+	if b.susp {
+		// Stopped on purpose: not ended, and not to be closed.
 		a.shellLive.Store(false)
 		return
 	}

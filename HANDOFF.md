@@ -2548,3 +2548,24 @@ Tasten an st (`b.susp` schaltet den Rohzeichenweg ab).
 
 Belegt in tmux: less, Strg-Z -> "angehalten: less cmd/st/term.go", Verlauf
 lesbar; :fg -> "weiter: less cmd/st/term.go", Schirm wieder da; q beendet.
+
+## Jobs, und die Plattform-Trennung (03.12., 16:30)
+
+Jobkontrolle: die Shell startet mit "set -m". Strg-Z geht als 0x1a an das
+Terminal, das stoppt den Vordergrund-Job, die Shell meldet "[1]+ Stopped ..."
+und nimmt die Zeile zurueck (pump erkennt "Stopped"/"Suspended" und loescht busy).
+:jobs fuehrt "jobs" in der Shell aus und zeigt die Liste im Verlauf; :fg 1 holt
+den Job zurueck. Wichtig: eingebaute Befehle (fg, bg, jobs, cd, set, export,
+unset, alias, wait) laufen NICHT in einer Subshell, sonst kann fg den Job nicht
+uebernehmen (builtinLine/script in cmd/st/shellsess.go).
+
+platform: die PTY-Helfer liegen in cmd/st/pty_linux.go (openPTY, ioctl,
+setWindow, quietSlave, shellSysProcAttr, signalGroup, shellExe, devTTYRedirect),
+und cmd/st/pty_other.go haelt dieselben Namen als Stubs (openPTY liefert
+errNoPTY). startShell prueft ptySupported und antwortet sonst mit einer klaren
+Meldung. GOOS=windows go build ./... ist gruen; der Shell-Puffer dort sagt, dass
+ConPTY fehlt (Ticket suntoad-59k). GOOS=darwin bricht unabhaengig davon in
+internal/render/cdp/process_unix.go an Pdeathsig.
+
+Belegt: less, Strg-Z -> "[1]+ Stopped less cmd/st/term.go"; :jobs zeigt die
+Zeile; :fg 1 bringt less zurueck (Schirm wieder da); Tests gruen.

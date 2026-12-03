@@ -22,12 +22,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 )
 
@@ -41,6 +39,11 @@ const shellSettle = 900 * time.Millisecond
 
 var shellSeq atomic.Int64
 
+// errNoPTY says this platform has no terminal for the shell buffer.
+var errNoPTY = errors.New("der Shell-Puffer braucht ein Terminal (PTY); auf dieser Plattform ist es noch nicht gebaut (suntoad-z3s)")
+
+var errNoShell = errors.New("die Shell ist beendet worden")
+
 // shellMarkerPrefix marks the line the shell sends when a command is done.
 const shellMarkerPrefix = "__ST_ENDE_"
 
@@ -48,8 +51,7 @@ type shellSession struct {
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	master  *os.File
-	fifo    *os.File
-	fifoDir string
+	in      *os.File
 	raw     []byte
 	carry   []byte
 	screen  *termScreen
@@ -72,6 +74,9 @@ type shellResult struct {
 
 // startShell opens a shell on a PTY in dir.
 func startShell(dir string, rows, cols int) (*shellSession, error) {
+	if !ptySupported {
+		return nil, errNoPTY
+	}
 	if rows < 6 {
 		rows = 24
 	}
@@ -83,53 +88,47 @@ func startShell(dir string, rows, cols int) (*shellSession, error) {
 		return nil, err
 	}
 	setWindow(master, rows, cols)
-	slave, err := os.OpenFile(slavePath, os.O_RDWR|syscall.O_NOCTTY, 0)
+	slave, err := os.OpenFile(slavePath, os.O_RDWR, 0)
 	if err != nil {
 		master.Close()
 		return nil, err
 	}
 	// The shell reads its commands from a pipe, not from the terminal: only so
 	// can a program that wants input read the terminal itself. Every command
-	// leans on /dev/tty for its input and output.
-	fifoDir, err := os.MkdirTemp("", "st-shell")
+	// leans on the terminal for its input and output (devTTYRedirect).
+	inR, inW, err := os.Pipe()
 	if err != nil {
 		slave.Close()
 		master.Close()
 		return nil, err
 	}
-	fifoPath := filepath.Join(fifoDir, "cmds")
-	if err := syscall.Mkfifo(fifoPath, 0o600); err != nil {
-		slave.Close()
-		master.Close()
-		return nil, err
-	}
-	fifo, err := os.OpenFile(fifoPath, os.O_RDWR, 0)
-	if err != nil {
-		slave.Close()
-		master.Close()
-		return nil, err
-	}
-	c := exec.Command("/bin/sh")
+	c := exec.Command(shellExe)
 	if dir != "" {
 		c.Dir = dir
 	}
 	c.Env = append(os.Environ(), "TERM=xterm", "PS1=", "PS2=")
 	quietSlave(slave)
-	c.Stdin, c.Stdout, c.Stderr = fifo, slave, slave
+	c.Stdin, c.Stdout, c.Stderr = inR, slave, slave
 	// Ctty counts in the child's own fds: stdin is the pipe, so the terminal
 	// is stdout (fd 1).
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 1}
+	c.SysProcAttr = shellSysProcAttr(1)
 	if err := c.Start(); err != nil {
+		inR.Close()
+		inW.Close()
 		slave.Close()
 		master.Close()
 		return nil, err
 	}
+	inR.Close()
 	slave.Close()
 	s := &shellSession{
-		cmd: c, master: master, fifo: fifo, fifoDir: fifoDir,
+		cmd: c, master: master, in: inW,
 		screen: newTermScreen(rows, cols), dir: dir, rows: rows, cols: cols,
 	}
 	go s.pump()
+	// Job control: a stopped program goes into the background of this shell
+	// instead of stopping it, so :jobs and :fg have something to work with.
+	_, _ = s.Run(context.Background(), "set -m 2>/dev/null || true")
 	if res, err := s.Run(context.Background(), "pwd"); err == nil && res.Dir != "" {
 		s.mu.Lock()
 		s.dir = res.Dir
@@ -173,6 +172,10 @@ func (s *shellSession) feedScreen(b []byte) {
 		}
 		line := s.carry[:i+1]
 		s.carry = append([]byte(nil), s.carry[i+1:]...)
+		if bytes.Contains(line, []byte("Stopped")) || bytes.Contains(line, []byte("Suspended")) {
+			// The program went into the background: the line is the shell's again.
+			s.busy, s.pending = false, ""
+		}
 		if bytes.Contains(line, []byte(shellMarkerPrefix)) {
 			// The command that owned the line is done: the line is free again.
 			if id := markerID(line); id != "" && id == s.pending {
@@ -224,7 +227,7 @@ func (s *shellSession) Run(ctx context.Context, line string) (shellResult, error
 	s.raw = nil
 	s.mu.Unlock()
 	const from = 0
-	s.command("{ " + strings.TrimSpace(line) + "\n} </dev/tty >/dev/tty 2>&1" + markerScript(marker))
+	s.command(s.script(line) + markerScript(marker))
 
 	deadline := time.Now().Add(shellTimeout)
 	settle := time.Now().Add(shellSettle)
@@ -251,6 +254,30 @@ func (s *shellSession) Run(ctx context.Context, line string) (shellResult, error
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// script is the line as the shell gets it. A builtin of the shell ("fg", "jobs")
+// must not run in a subshell: it has to be the shell itself that takes a job
+// back, so builtins go in plain (suntoad-z3s).
+func (s *shellSession) script(line string) string {
+	line = strings.TrimSpace(line)
+	if builtinLine(line) {
+		return line + "\n"
+	}
+	return "{ " + line + "\n}" + devTTYRedirect + "\n"
+}
+
+// builtinLine says the line has to be run by the shell itself.
+func builtinLine(line string) bool {
+	first := line
+	if i := strings.IndexAny(first, " \t;|&"); i >= 0 {
+		first = first[:i]
+	}
+	switch first {
+	case "fg", "bg", "jobs", "set", "cd", "export", "unset", "alias", "wait":
+		return true
+	}
+	return false
 }
 
 // take cuts the answer out of the raw stream if the marker has arrived.
@@ -392,7 +419,7 @@ func stripCR(s string) string {
 // free for the program that is started.
 func (s *shellSession) command(text string) {
 	s.mu.Lock()
-	f := s.fifo
+	f := s.in
 	s.mu.Unlock()
 	if f != nil {
 		_, _ = io.WriteString(f, text)
@@ -418,16 +445,6 @@ func (s *shellSession) Pid() int {
 		return 0
 	}
 	return s.cmd.Process.Pid
-}
-
-// Signal sends sig to the shell's whole process group: that is how a running
-// program is stopped and started again (suntoad-z3s).
-func (s *shellSession) Signal(sig syscall.Signal) error {
-	pid := s.Pid()
-	if pid == 0 {
-		return errors.New("die Shell ist beendet worden")
-	}
-	return syscall.Kill(-pid, sig)
 }
 
 // Keys sends key presses to the program that owns the terminal.
@@ -489,10 +506,7 @@ func (s *shellSession) Close() {
 	if s.master != nil {
 		s.master.Close()
 	}
-	if s.fifo != nil {
-		s.fifo.Close()
-	}
-	if s.fifoDir != "" {
-		os.RemoveAll(s.fifoDir)
+	if s.in != nil {
+		s.in.Close()
 	}
 }
