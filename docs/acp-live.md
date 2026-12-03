@@ -1,6 +1,6 @@
 # ACP live: lait und hermes als Agent im Browser
 
-Stand 2026-12-02, 19:20. Diese Notiz sagt, wie der ACP-Client in
+Stand 2026-12-03, 19:20. Diese Notiz sagt, wie der ACP-Client in
 `internal/acp` heute gegen die zwei Server laeuft, die es gibt, was jeder
 Server kann und was der naechste echte Client-Schritt ist.
 
@@ -85,24 +85,40 @@ Wenn `lait` nicht im PATH liegt:
 ## Was suntoad heute kann, gegen beide Server
 
 - `initialize`, `session/new`, `session/prompt`, Streaming von Text, Denken,
-  Werkzeugbloecken, Statuszeile, Freigabeantwort.
-- Nicht: `session/load`, `session/list`, Anzeige von Bildbloecken,
-  Abbruch (`session/cancel`).
+  Werkzeugbloecken, Statuszeile.
+- `session/load` (Claude) und `session/resume` (hermes) ueber `:fortsetzen`: der
+  Agent haengt sich an eine gespeicherte Sitzung, und der naechste Zug geht
+  dorthin. Belegt an einer fernen Claude-Sitzung (310 auf 313 Bloecke).
+- `session/list` ist im Client gebaut (`SessionList`), wird aber bewusst nicht
+  benutzt: die Antwort traegt keinen Text, deshalb liest der Waehler die Dateien
+  beziehungsweise die Datenbank des Harness (suntoad-ai-waehler).
+- Freigaben: Dialog mit Ziel, Art und den Optionen des Agenten, eigene Scopes
+  ("einmal", "diese Sitzung", "immer") in `<profil>/permissions.json`; Esc ist
+  Nein, Timeout und Agentenende sind Nein.
+- `session/cancel` auf Esc waehrend eines Zuges (`liveCancel`): "Abbruch
+  angefragt", und der Agent meldet `stopReason: cancelled`.
+- Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
+  Hintergrund-Agent schreibt in seinen eigenen Puffer.
+- Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,
+  Login-Shell, `SUNTOAD_ACP_CMD` uebersteuert alles.
+
+Nicht gebaut: Anzeige von `image`-Bloecken (eine Zeile "Bild: <Pfad>, <KB>"
+fehlt), Modellwahl, Plaene (`sessionUpdate plan` wird verworfen).
 
 ## Der naechste echte Client-Schritt
 
 Reihenfolge nach Nutzen fuer einen blinden Leser:
 
-1. `session/list` und `session/load` gegen lait: der Waehler kann dann eine
-   alte Sitzung wirklich oeffnen statt zu sagen, dass der Leser fehlt. lait
-   liefert beides schon; es fehlt nur die Client-Seite in `internal/acp`.
-2. Bildblaetter: `image`-Block im Update erkennen. Fuer den Screenreader ist
-   der Text die Hauptsache; das Bild braucht eine Zeile "Bild: <Pfad>, <KB>"
-   und, wenn lait eine Beschreibung mitgeschickt hat, deren Text. Der Pfad
-   laesst sich notfalls mit `lait tool describe_image` beschreiben.
-3. `session/cancel` beim Verlassen einer Live-Sitzung, damit kein Zug
-   weiterlaeuft, den niemand mehr liest.
-4. Freigaben: gegen lait gibt es keine, gegen hermes bleiben sie wie jetzt.
+1. Bildblaetter: einen `image`-Block im Update erkennen und als eine Zeile
+   zeigen ("Bild: /pfad.png, 42 KB"), dazu die Beschreibung, wenn der Agent eine
+   mitschickt. Der Pfad laesst sich notfalls mit `lait tool describe_image`
+   beschreiben. Heute faellt der Block still weg.
+2. Den Abbruch beim Verlassen schaerfen: Esc bricht an, aber wer den Puffer
+   wechselt oder st beendet, laesst den Zug weiterlaufen. Zu klaeren ist, ob
+   beim Verlassen ein `session/cancel` folgen soll und wie lange man darauf
+   wartet.
+3. Den Waehler aus `session/list` speisen, sobald ein Harness Text mitliefert;
+   bis dahin bleibt es bei den Dateien (Grund oben).
 
 ## Fallstricke
 
