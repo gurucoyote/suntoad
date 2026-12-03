@@ -409,6 +409,11 @@ func (s *shellSession) write(text string) {
 	}
 }
 
+// Keys sends key presses to the program that owns the terminal.
+func (s *shellSession) Keys(b []byte) {
+	s.write(string(b))
+}
+
 // Screen is the picture as it stands now.
 func (s *shellSession) Screen() string {
 	s.mu.Lock()

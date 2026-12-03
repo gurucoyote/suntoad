@@ -56,6 +56,86 @@ func (r *shellRenderer) Load(ctx context.Context, target, dir string, cols int, 
 	return browser.TextPage(ctx, r.engine, text, "shell:"+cmdline, "sh: "+cmdline, cols)
 }
 
+// shellRawKey hands a key press to the program that owns the shell line: while
+// vim or less runs, the keys belong to it, not to the browser. Ctrl-\\ is the
+// way back to a line of our own, because a lone Esc is a key the program needs
+// (suntoad-z3s).
+func (a *app) shellRawKey(ev *tcell.EventKey) bool {
+	if len(a.bufs) == 0 || a.cur >= len(a.bufs) {
+		return false
+	}
+	b := a.bufs[a.cur]
+	if b.way != "shell" || b.term == nil || b.liveCmd == "" || !b.term.Running() {
+		return false
+	}
+	if ev.Key() == tcell.KeyCtrlBackslash {
+		a.msg = "Strg-\\ gehoert st: eine Zeile mit :... gilt st, :!q dem Programm"
+		a.commandPrompt()
+		return true
+	}
+	if data := rawKey(ev); len(data) > 0 {
+		b.term.Keys(data)
+		time.Sleep(80 * time.Millisecond)
+	}
+	a.refreshShell(b)
+	return true
+}
+
+// rawKey turns a key press into the bytes a terminal would send.
+func rawKey(ev *tcell.EventKey) []byte {
+	k := ev.Key()
+	switch k {
+	case tcell.KeyRune:
+		return []byte(string(ev.Rune()))
+	case tcell.KeyEnter:
+		return []byte("\r")
+	case tcell.KeyEsc:
+		return []byte("\x1b")
+	case tcell.KeyTab:
+		return []byte("\t")
+	case tcell.KeyBacktab:
+		return []byte("\x1b[Z")
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		return []byte("\x7f")
+	case tcell.KeyUp:
+		return []byte("\x1b[A")
+	case tcell.KeyDown:
+		return []byte("\x1b[B")
+	case tcell.KeyRight:
+		return []byte("\x1b[C")
+	case tcell.KeyLeft:
+		return []byte("\x1b[D")
+	case tcell.KeyHome:
+		return []byte("\x1b[H")
+	case tcell.KeyEnd:
+		return []byte("\x1b[F")
+	case tcell.KeyPgUp:
+		return []byte("\x1b[5~")
+	case tcell.KeyPgDn:
+		return []byte("\x1b[6~")
+	case tcell.KeyInsert:
+		return []byte("\x1b[2~")
+	case tcell.KeyDelete:
+		return []byte("\x1b[3~")
+	}
+	if k >= tcell.KeyCtrlA && k <= tcell.KeyCtrlZ {
+		return []byte{byte(k - tcell.KeyCtrlA + 1)}
+	}
+	return nil
+}
+
+// refreshShell redraws the screen of the running program for this buffer.
+func (a *app) refreshShell(b *buffer) {
+	if b == nil || b.term == nil || b.liveCmd == "" {
+		return
+	}
+	snap := b.term.Screen()
+	if snap != b.liveText {
+		b.liveText = snap
+		a.showShellLive(b, b.liveCmd, snap)
+	}
+}
+
 // eventShell wakes the key loop while a program owns the line.
 type eventShell struct{ tcell.EventTime }
 
@@ -87,14 +167,11 @@ func (a *app) shellRefresh() {
 		a.shellLive.Store(false)
 		return
 	}
-	snap := b.term.Screen()
 	if b.term.Running() {
-		if snap != b.liveText {
-			b.liveText = snap
-			a.showShellLive(b, b.liveCmd, snap)
-		}
+		a.refreshShell(b)
 		return
 	}
+	snap := b.term.Screen()
 	a.shellLive.Store(false)
 	cmd := b.liveCmd
 	b.liveCmd, b.liveText = "", ""

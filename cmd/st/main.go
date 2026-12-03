@@ -797,6 +797,10 @@ func (a *app) draw() {
 // command that fails leaves its message on the status line; Esc cancels an open
 // sequence (a first d or g) and clears the message.
 func (a *app) dispatch(ev *tcell.EventKey) {
+	// A program that owns a shell line gets the keys as they come.
+	if a.shellRawKey(ev) {
+		return
+	}
 	k := toKey(ev)
 	if a.confirm != nil {
 		f := a.confirm

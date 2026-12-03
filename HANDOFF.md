@@ -2518,3 +2518,18 @@ es, danach steht der Block mit (beendet); less ebenso. Headless: read x mit
 Grenze: Tasten gehen zeilenweise hinein, nicht als Rohzeichen (Pfeiltasten,
 Esc-Sequenzen fehlen), und waehrend ein Programm laeuft, ist die Seite sein
 Schirm - der Verlauf kommt erst nach dem Ende zurueck.
+
+## Rohzeichen im Programm (03.12., 15:50)
+
+Solange ein Programm die Shell-Zeile hat, geht jede Taste als Rohzeichen an das
+Programm: Buchstaben als UTF-8, Enter als \r, Esc als \x1b, Pfeile als
+ESC[A..D, Bild auf/ab, Pos1/Ende, Entf, Einfg, Tab, Rueck, und Strg-A..Z als
+Steuerbytes (rawKey in cmd/st/shell.go, dispatch fragt zuerst shellRawKey).
+
+Strg-\\ ist die Ausnahme und gehoert st: es oeffnet die Befehlszeile, damit man
+waehrend eines laufenden Programms an st herankommt (:!q geht an das Programm,
+:q beendet st).
+
+Belegt in tmux: vim /tmp/x-vim.txt, dann i, "hallo welt", Esc, :wq - die Datei
+enthaelt "hallo welt", vim endet, der Block schliesst mit (beendet).
+Test: raw_test.go prueft die Zuordnung der Tasten.
