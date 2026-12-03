@@ -358,6 +358,9 @@ type app struct {
 	defaultWay string
 	// ways is the table of readers a buffer can ask for by name (suntoad-y29).
 	ways map[string]renderer
+	// shellLive says a program owns a shell line right now; the watcher asks
+	// for a redraw while it is set (suntoad-z3s).
+	shellLive atomic.Bool
 	// shellHist is what was typed in shell buffers, most recent last.
 	shellHist []string
 	// switchWay is set by :cdp: the loop leaves with a switchRequest and the
@@ -539,6 +542,8 @@ func (a *app) load(ctx context.Context, target string, cols int) (page *browser.
 				}
 			case *eventLive:
 				a.liveApply()
+			case *eventShell:
+				a.shellRefresh()
 			case *tcell.EventResize:
 				a.scr.Sync()
 			}
@@ -600,6 +605,8 @@ func (a *app) loop(ctx context.Context) error {
 		switch ev := ev.(type) {
 		case *eventLive:
 			a.liveApply()
+		case *eventShell:
+			a.shellRefresh()
 		case *tcell.EventResize:
 			a.scr.Sync()
 			newCols, _ := a.scr.Size()

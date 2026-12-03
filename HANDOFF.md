@@ -2495,3 +2495,26 @@ Offen (suntoad-z3s bleibt auf): nach einem Vollbildprogramm ist die naechste
 Seite unsauber, weil die Reste des Programms noch im Ausgabestrom stehen, und
 waehrend ein Programm laeuft zeichnet st erst beim naechsten Tastendruck neu.
 Beides braucht eine eigene Live-Ansicht.
+
+## Live-Ansicht des Schirms und Eingaben im Programm (03.12., 15:35)
+
+Zwei Aenderungen, die zusammengehoeren:
+
+1. Die Shell liest ihre Befehle aus einer Pipe (mkfifo), nicht aus dem Terminal.
+   Jeder Befehl laeuft mit </dev/tty >/dev/tty 2>&1. Damit gehoert das Terminal
+   dem Programm: read, less und vim bekommen die Tasten, und die Shell klaut
+   keine Zeile mehr. (Vorher lief "read x" leer und "hallo" wurde als Befehl
+   ausgefuehrt.) Ctty zaehlt in den fds des Kindes, also 1, weil stdin die Pipe ist.
+
+2. Solange ein Programm laeuft, fragt st den Schirm alle 200 ms ab
+   (a.startShellWatch, eventShell, a.shellRefresh) und zeichnet nur bei
+   Aenderung neu. Ist das Programm weg, schliesst sich der Block mit
+   "$ befehl" + letztem Bild + "(beendet)".
+
+Belegt in tmux: vim /tmp/probe-vim.txt zeigt die Datei als Bild, ":q" beendet
+es, danach steht der Block mit (beendet); less ebenso. Headless: read x mit
+"hallo" antwortet "got hallo" und der Befehl endet.
+
+Grenze: Tasten gehen zeilenweise hinein, nicht als Rohzeichen (Pfeiltasten,
+Esc-Sequenzen fehlen), und waehrend ein Programm laeuft, ist die Seite sein
+Schirm - der Verlauf kommt erst nach dem Ende zurueck.

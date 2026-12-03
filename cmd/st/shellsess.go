@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,6 +48,8 @@ type shellSession struct {
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	master  *os.File
+	fifo    *os.File
+	fifoDir string
 	raw     []byte
 	carry   []byte
 	screen  *termScreen
@@ -85,14 +88,37 @@ func startShell(dir string, rows, cols int) (*shellSession, error) {
 		master.Close()
 		return nil, err
 	}
+	// The shell reads its commands from a pipe, not from the terminal: only so
+	// can a program that wants input read the terminal itself. Every command
+	// leans on /dev/tty for its input and output.
+	fifoDir, err := os.MkdirTemp("", "st-shell")
+	if err != nil {
+		slave.Close()
+		master.Close()
+		return nil, err
+	}
+	fifoPath := filepath.Join(fifoDir, "cmds")
+	if err := syscall.Mkfifo(fifoPath, 0o600); err != nil {
+		slave.Close()
+		master.Close()
+		return nil, err
+	}
+	fifo, err := os.OpenFile(fifoPath, os.O_RDWR, 0)
+	if err != nil {
+		slave.Close()
+		master.Close()
+		return nil, err
+	}
 	c := exec.Command("/bin/sh")
 	if dir != "" {
 		c.Dir = dir
 	}
 	c.Env = append(os.Environ(), "TERM=xterm", "PS1=", "PS2=")
 	quietSlave(slave)
-	c.Stdin, c.Stdout, c.Stderr = slave, slave, slave
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
+	c.Stdin, c.Stdout, c.Stderr = fifo, slave, slave
+	// Ctty counts in the child's own fds: stdin is the pipe, so the terminal
+	// is stdout (fd 1).
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 1}
 	if err := c.Start(); err != nil {
 		slave.Close()
 		master.Close()
@@ -100,7 +126,7 @@ func startShell(dir string, rows, cols int) (*shellSession, error) {
 	}
 	slave.Close()
 	s := &shellSession{
-		cmd: c, master: master,
+		cmd: c, master: master, fifo: fifo, fifoDir: fifoDir,
 		screen: newTermScreen(rows, cols), dir: dir, rows: rows, cols: cols,
 	}
 	go s.pump()
@@ -198,7 +224,7 @@ func (s *shellSession) Run(ctx context.Context, line string) (shellResult, error
 	s.raw = nil
 	s.mu.Unlock()
 	const from = 0
-	s.write("{ " + strings.TrimSpace(line) + "\n}" + markerScript(marker))
+	s.command("{ " + strings.TrimSpace(line) + "\n} </dev/tty >/dev/tty 2>&1" + markerScript(marker))
 
 	deadline := time.Now().Add(shellTimeout)
 	settle := time.Now().Add(shellSettle)
@@ -362,6 +388,18 @@ func stripCR(s string) string {
 	return strings.ReplaceAll(s, "\r", "")
 }
 
+// command hands a line to the shell on its own input, so the terminal stays
+// free for the program that is started.
+func (s *shellSession) command(text string) {
+	s.mu.Lock()
+	f := s.fifo
+	s.mu.Unlock()
+	if f != nil {
+		_, _ = io.WriteString(f, text)
+	}
+}
+
+// write sends keys to the terminal: that is what a running program reads.
 func (s *shellSession) write(text string) {
 	s.mu.Lock()
 	m := s.master
@@ -369,6 +407,13 @@ func (s *shellSession) write(text string) {
 	if m != nil {
 		_, _ = io.WriteString(m, text)
 	}
+}
+
+// Screen is the picture as it stands now.
+func (s *shellSession) Screen() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Join(s.screen.Rows(), "\n")
 }
 
 // Running says a program owns the line right now.
@@ -417,5 +462,11 @@ func (s *shellSession) Close() {
 	}
 	if s.master != nil {
 		s.master.Close()
+	}
+	if s.fifo != nil {
+		s.fifo.Close()
+	}
+	if s.fifoDir != "" {
+		os.RemoveAll(s.fifoDir)
 	}
 }

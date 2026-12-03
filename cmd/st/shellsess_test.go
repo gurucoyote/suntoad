@@ -101,7 +101,9 @@ func TestShellSessionGivesARealTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(res.Output, "/dev/pts/") {
+	// "tty" answers /dev/tty because that is what each command leans on; either
+	// name proves a terminal is there.
+	if !strings.Contains(res.Output, "/dev/pts/") && !strings.Contains(res.Output, "/dev/tty") {
 		t.Fatalf("tty sagt %q", res.Output)
 	}
 }

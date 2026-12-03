@@ -12,6 +12,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
 
 	"suntoad/fetch"
 	"suntoad/internal/browser"
@@ -51,6 +54,71 @@ func (r *shellRenderer) Load(ctx context.Context, target, dir string, cols int, 
 		r.engine = fetch.New()
 	}
 	return browser.TextPage(ctx, r.engine, text, "shell:"+cmdline, "sh: "+cmdline, cols)
+}
+
+// eventShell wakes the key loop while a program owns the line.
+type eventShell struct{ tcell.EventTime }
+
+// startShellWatch keeps asking for a redraw while a program runs, so its screen
+// is what the reader sees, not a picture from three keystrokes ago.
+func (a *app) startShellWatch() {
+	if a.scr == nil || !a.shellLive.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		for a.shellLive.Load() {
+			time.Sleep(200 * time.Millisecond)
+			if a.scr != nil {
+				a.scr.PostEvent(&eventShell{EventTime: tcell.EventTime{}})
+			}
+		}
+	}()
+}
+
+// shellRefresh redraws the running program's screen; when the program has ended
+// it closes the block and stops watching.
+func (a *app) shellRefresh() {
+	if len(a.bufs) == 0 {
+		a.shellLive.Store(false)
+		return
+	}
+	b := a.bufs[a.cur]
+	if b.way != "shell" || b.term == nil || b.liveCmd == "" {
+		a.shellLive.Store(false)
+		return
+	}
+	snap := b.term.Screen()
+	if b.term.Running() {
+		if snap != b.liveText {
+			b.liveText = snap
+			a.showShellLive(b, b.liveCmd, snap)
+		}
+		return
+	}
+	a.shellLive.Store(false)
+	cmd := b.liveCmd
+	b.liveCmd, b.liveText = "", ""
+	a.appendShell(browser.Line{Text: "$ " + cmd, Heading: 1},
+		append(shellLines(snap), browser.Line{Text: "(beendet)"})...)
+	a.msg = "das Programm ist beendet"
+}
+
+// showShellLive shows the transcript and, below it, the screen of the program
+// that owns the line.
+func (a *app) showShellLive(b *buffer, cmd, screen string) {
+	lines := make([]browser.Line, 0, len(b.shell)+16)
+	lines = append(lines, b.shell...)
+	lines = append(lines, browser.Line{Text: "$ " + cmd, Heading: 1})
+	lines = append(lines, shellLines(screen)...)
+	page := browser.BuiltPage("shell", lines)
+	b.page = page
+	if a.view == nil {
+		return
+	}
+	a.setPage(page)
+	a.view.CursorRow = len(lines) - len(shellLines(screen))
+	a.view.TopRow = a.view.CursorRow
+	a.view.EnsureBounds()
 }
 
 // shellRows is how many rows a full-screen program may draw: the screen minus
@@ -218,19 +286,37 @@ func (a *app) shellRun(ctx context.Context, line string) {
 		b.term = term
 	}
 	res, err := b.term.Run(ctx, line)
-	var body []browser.Line
 	if err != nil {
 		b.term = nil // a dead shell starts fresh on the next line
-		body = []browser.Line{{Text: err.Error()}}
+		a.appendShell(browser.Line{Text: "$ " + line, Heading: 1}, browser.Line{Text: err.Error()})
 		a.msg = err.Error()
-	} else {
-		if res.Dir != "" {
-			b.dir = res.Dir
-		}
-		body = shellLines(res.Output)
-		a.msg = "sh: " + line
+		return
 	}
-	a.appendShell(browser.Line{Text: "$ " + line, Heading: 1}, body...)
+	if res.Dir != "" {
+		b.dir = res.Dir
+	}
+	if res.Running {
+		// The program owns the line: the page is its screen, and st asks again
+		// while it runs (suntoad-z3s).
+		if b.liveCmd == "" {
+			b.liveCmd = line
+		}
+		b.liveText = res.Output
+		a.showShellLive(b, b.liveCmd, res.Output)
+		a.startShellWatch()
+		a.msg = "das Programm läuft - Eingaben gehen hinein, :!q beendet es"
+		return
+	}
+	if b.liveCmd != "" {
+		// The program is gone: what it left behind closes the block.
+		cmd := b.liveCmd
+		b.liveCmd, b.liveText = "", ""
+		a.appendShell(browser.Line{Text: "$ " + cmd, Heading: 1},
+			append(shellLines(res.Output), browser.Line{Text: "(beendet)"})...)
+	} else {
+		a.appendShell(browser.Line{Text: "$ " + line, Heading: 1}, shellLines(res.Output)...)
+	}
+	a.msg = "sh: " + line
 }
 
 // shellChangeDir moves the shell buffer to another folder and says where it is.

@@ -39,6 +39,11 @@ type buffer struct {
 	// term is the shell that stays open for this buffer: folder, variables and
 	// environment survive from one command to the next (suntoad-shell).
 	term *shellSession
+	// liveCmd is the command a running program was started with, and liveText
+	// the screen as last shown; while liveCmd is set the page is the screen,
+	// not the transcript (suntoad-z3s).
+	liveCmd  string
+	liveText string
 	// conv is the agent conversation this buffer carries, or nil for a plain
 	// document. Two buffers may hold two harnesses at once (suntoad-multi).
 	conv *conversation
