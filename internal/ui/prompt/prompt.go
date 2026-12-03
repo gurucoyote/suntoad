@@ -65,6 +65,12 @@ type Result struct {
 func (s *State) Start(kind Kind, prefix string, history []string) {
 	s.Active = true
 	s.Kind = kind
+	// A prompt starts as one line and sends on Enter. The multi-line editor is
+	// something the caller turns on, because it belongs to a particular line
+	// (the command line), not to every prompt of that kind. Without the reset
+	// the flag survived a command line and made search, field and shell prompts
+	// insert newlines instead of sending (suntoad-u9k).
+	s.Multi = false
 	s.Prefix = prefix
 	s.Buf = s.Buf[:0]
 	s.Cursor = 0

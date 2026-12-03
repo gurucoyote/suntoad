@@ -2429,3 +2429,25 @@ Offen: Suche und Filter laufen ueber dieselbe Page wie in jeder Ansicht und
 sollten damit gehen; im tmux-Test war die Eingabe der Suchzeile nicht sauber zu
 setzen (Enter erreichte den Prompt nicht zuverlaessig). Das ist dieselbe Baustelle
 wie suntoad-u9k, bitte dort mitpruefen.
+
+## Eingabezeilen repariert: Multi blieb haengen (03.12., 14:35, suntoad-u9k)
+
+Ursache gefunden: prompt.State.Start() setzte das Flag Multi nicht zurueck. Der
+erste :Befehl schaltet es ein (mehrzeilige Befehlszeile, Enter = neue Zeile,
+Ctrl+D sendet), und danach war es fuer jeden weiteren Prompt an - Suchzeile,
+Feldzeile und die neue Shell-Zeile. Folge: Enter fuegte eine Leerzeile ein statt
+zu senden, und der Schirm fuellte sich mit dem Prefix ($ je Zeile), was ich im
+Shell-Test fuer einen Zeichenfehler hielt.
+
+Jetzt: Start setzt Multi immer auf false, und nur a.ask() schaltet es fuer die
+Befehlszeile ein. Damit bleibt die mehrzeilige Befehlszeile, wie sie war, und
+jede andere Zeile sendet mit Enter. Der cdp-Leser hatte dasselbe Problem
+(TestCDPReaderTypesIntoAField hing, weil Enter nicht mehr sendete) - jetzt wieder
+gruen.
+
+Belegt: internal/ui/prompt/kind_test.go (Start setzt zurueck, Enter sendet
+einzeilig, Ctrl+D sendet in der Befehlszeile), cmd/st gruen in 0,5 s, und in tmux:
+i im Shell-Puffer tippt, Enter fuehrt aus, / findet, :fv filtert.
+
+Damit ist auch im Shell-Puffer i die Eingabezeile (eine Zeile, Enter sendet), und
+:! bleibt als vim-Form.

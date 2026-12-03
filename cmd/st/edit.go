@@ -51,6 +51,12 @@ func (a *app) startEdit() {
 		a.setInsert(true)
 		return
 	}
+	// In a shell buffer i is the command line, as in a terminal (suntoad-shell):
+	// one line, Enter runs it.
+	if a.wayOf() == "shell" {
+		a.shellPrompt()
+		return
+	}
 	doc := a.sourceDoc()
 	if doc.Src == nil {
 		a.msg = "read only: nur Text- und Markdown-Dateien lassen sich bearbeiten"

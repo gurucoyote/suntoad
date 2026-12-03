@@ -1225,6 +1225,9 @@ func (a *app) pushHist(e entry) {
 // then leaves everything as it was.
 func (a *app) ask(kind prompt.Kind, prefix string, hist []string) (string, bool) {
 	a.ps.Start(kind, prefix, hist)
+	// Only the command line is the multi-line editor; Start resets the flag, so
+	// this is the one place that turns it on (suntoad-u9k, suntoad-ai-multiline).
+	a.ps.Multi = kind == prompt.PromptCommand
 	if kind == prompt.PromptCommand {
 		// A command line here is a message or several commands: Enter starts
 		// a new line, Ctrl+D sends (suntoad-ai-multiline).

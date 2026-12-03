@@ -109,6 +109,7 @@ func TestPromptInsertionAndDelete(t *testing.T) {
 func TestPromptSpaceAndCancel(t *testing.T) {
 	p := &State{}
 	p.Start(PromptCommand, ":", nil)
+	p.Multi = true // the app turns this on for the command line
 
 	p.HandleEvent(input.RuneEvent('o'))
 	p.HandleEvent(input.RuneEvent(' '))
@@ -128,11 +129,14 @@ func TestPromptSpaceAndCancel(t *testing.T) {
 func TestPromptAccept(t *testing.T) {
 	p := &State{}
 	p.Start(PromptCommand, ":", nil)
+	p.Multi = true // the app turns this on for the command line
 
 	p.HandleEvent(input.RuneEvent('o'))
 	p.HandleEvent(input.RuneEvent('k'))
 
-	res := p.HandleEvent(input.KeyEvent(input.KeyEnter))
+	// The command line is the multi-line editor: Enter starts a new line and
+	// Ctrl+D sends (suntoad-ai-multiline). One line therefore accepts on Ctrl+D.
+	res := p.HandleEvent(input.Event{Key: input.KeyRune, Rune: 'd', Mod: input.ModCtrl})
 	if !res.Accepted {
 		t.Fatalf("expected accepted result")
 	}
