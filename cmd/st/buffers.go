@@ -33,6 +33,9 @@ type buffer struct {
 	way string
 	// dir is the folder a shell buffer works in ("" means the run's folder).
 	dir string
+	// shell is the transcript of a shell buffer: the command lines as headings
+	// and what they printed below them (suntoad-shell).
+	shell []browser.Line
 	// conv is the agent conversation this buffer carries, or nil for a plain
 	// document. Two buffers may hold two harnesses at once (suntoad-multi).
 	conv *conversation

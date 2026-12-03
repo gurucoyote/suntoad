@@ -53,6 +53,43 @@ func (r *shellRenderer) Load(ctx context.Context, target, dir string, cols int, 
 	return browser.TextPage(ctx, r.engine, text, "shell:"+cmdline, "sh: "+cmdline, cols)
 }
 
+// shellScrollback is how much of a shell buffer stays; older commands fall off
+// so a long session does not grow without end.
+const shellScrollback = 4000
+
+// appendShell adds a command line and its output to the shell buffer in front,
+// lays the whole transcript out again and puts the cursor on the new command
+// line: that line is the navigation point of the run (suntoad-shell).
+func (a *app) appendShell(head browser.Line, body ...browser.Line) {
+	if len(a.bufs) == 0 || a.cur >= len(a.bufs) {
+		return
+	}
+	b := a.bufs[a.cur]
+	b.shell = append(b.shell, head)
+	b.shell = append(b.shell, body...)
+	if len(b.shell) > shellScrollback {
+		b.shell = b.shell[len(b.shell)-shellScrollback:]
+	}
+	page := browser.BuiltPage("shell", b.shell)
+	b.page, b.name, b.row, b.top = page, "shell", 0, 0
+	if a.view == nil {
+		return
+	}
+	a.setPage(page)
+	// The new command line is the last heading: put the cursor there and roll
+	// the screen until it shows.
+	last := 0
+	for i := len(b.shell) - 1; i >= 0; i-- {
+		if b.shell[i].Heading > 0 {
+			last = i
+			break
+		}
+	}
+	a.view.CursorRow = last
+	a.view.TopRow = last
+	a.view.EnsureBounds()
+}
+
 // showPage puts a page in front and starts at its first line.
 func (a *app) showPage(page *browser.Page) {
 	if a.view == nil {
@@ -110,7 +147,11 @@ func (a *app) shellBuffer(ctx context.Context, cmd, dir string) error {
 		}
 	}
 	a.saveBuffer()
-	a.bufs = append(a.bufs, &buffer{page: page, name: page.Title, way: "shell", dir: dir})
+	buf := &buffer{page: page, name: "shell", way: "shell", dir: dir}
+	if strings.TrimSpace(cmd) == "" {
+		buf.shell = page.Lines
+	}
+	a.bufs = append(a.bufs, buf)
 	a.cur = len(a.bufs) - 1
 	a.ai, a.live = nil, nil
 	a.hist, a.fwd = nil, nil
@@ -153,14 +194,16 @@ func (a *app) shellRun(ctx context.Context, line string) {
 		a.shellChangeDir(strings.TrimSpace(strings.TrimPrefix(line, "cd")))
 		return
 	}
-	page, err := a.loadIn(ctx, "shell", line, a.shellFolder(), a.pageWidth())
+	out, err := a.loadIn(ctx, "shell", line, a.shellFolder(), a.pageWidth())
+	var body []browser.Line
 	if err != nil {
+		body = []browser.Line{{Text: err.Error()}}
 		a.msg = err.Error()
-		return
+	} else {
+		body = out.Lines
+		a.msg = "sh: " + line
 	}
-	a.putPage(page, page.Title)
-	a.showPage(page)
-	a.msg = "sh: " + line
+	a.appendShell(browser.Line{Text: "$ " + line, Heading: 1}, body...)
 }
 
 // shellChangeDir moves the shell buffer to another folder and says where it is.
@@ -184,9 +227,7 @@ func (a *app) shellChangeDir(dir string) {
 		return
 	}
 	a.bufs[a.cur].dir = dir
-	page := shellWelcome(dir)
-	a.putPage(page, "shell")
-	a.showPage(page)
+	a.appendShell(browser.Line{Text: "$ cd " + dir, Heading: 1}, browser.Line{Text: "shell in " + dir})
 	a.msg = "shell in " + dir
 }
 

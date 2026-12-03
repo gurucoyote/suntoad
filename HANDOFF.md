@@ -2410,3 +2410,22 @@ zeigt die Ordner, :!pwd zeigt /root/suntoad, cd internal/browser wirkt.
 
 Offen (Ticket suntoad-u9k): die direkte Eingabezeile ueber i im Shell-Puffer malt
 sich im Test ueber den ganzen Schirm; bis dahin ist :! der Weg.
+
+## Shell-Puffer: Befehlszeilen als Sprungziele (03.12., 14:20)
+
+Ein Shell-Puffer fuehrt jetzt einen Verlauf: jede Eingabe steht als "$ befehl"
+mit Stufe 1 (Ueberschrift) in der Seite, darunter die Ausgabe. Damit sind die
+Eingaben die Navigationspunkte: h/H springen von Befehl zu Befehl, 1..6 auf die
+Stufe, und die Statuszeile zeigt die Zeile. Belegt in tmux: h springt 1 -> 9 ->
+11 -> 13, also zu den drei Befehlen.
+
+Nach jedem Lauf steht der Zeiger auf der neuen Befehlszeile, und die Zeile ist
+die oberste auf dem Schirm, damit die Ausgabe darunter gelesen wird. Der Verlauf
+bleibt bei 4000 Zeilen (shellScrollback), aeltere Befehle fallen vorne weg.
+
+cd erscheint im Verlauf als "$ cd <ordner>" mit der Antwort "shell in <ordner>".
+
+Offen: Suche und Filter laufen ueber dieselbe Page wie in jeder Ansicht und
+sollten damit gehen; im tmux-Test war die Eingabe der Suchzeile nicht sauber zu
+setzen (Enter erreichte den Prompt nicht zuverlaessig). Das ist dieselbe Baustelle
+wie suntoad-u9k, bitte dort mitpruefen.
