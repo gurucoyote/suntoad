@@ -107,17 +107,23 @@ Wenn `lait` nicht im PATH liegt:
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,
   Login-Shell, `SUNTOAD_ACP_CMD` uebersteuert alles.
 
-Nicht gebaut: Anzeige von `image`-Bloecken (eine Zeile "Bild: <Pfad>, <KB>"
-fehlt), Modellwahl, Plaene (`sessionUpdate plan` wird verworfen).
+- Bilder: ein `image`-Block wird eine Zeile "Bild: <Pfad>, <Groesse>". Bytes
+  landen unter `<profil>/images/<hash>.<ext>` (gleiche Bytes, eine Datei); eine
+  `file://`-URI wird nur genannt und ihre Groesse gemessen, nicht kopiert.
+  Eine folgende Prosa beginnt einen eigenen Block, haengt also nicht am Bild.
+  Belegt mit einem Fake-Agenten (Text, Bild mit Bytes, Bild als Datei, Text).
+
+Nicht gebaut: Modellwahl, Plaene (`sessionUpdate plan` wird verworfen), und
+keine Bildbeschreibung von selbst - der Pfad steht da, das Deuten bleibt beim
+Leser.
 
 ## Der naechste echte Client-Schritt
 
 Reihenfolge nach Nutzen fuer einen blinden Leser:
 
-1. Bildblaetter: einen `image`-Block im Update erkennen und als eine Zeile
-   zeigen ("Bild: /pfad.png, 42 KB"), dazu die Beschreibung, wenn der Agent eine
-   mitschickt. Der Pfad laesst sich notfalls mit `lait tool describe_image`
-   beschreiben. Heute faellt der Block still weg.
+1. Eine Bildbeschreibung anbieten: der Pfad steht jetzt da, aber ein Leser
+   muss selbst zu `lait tool describe_image` greifen. Ein Befehl wie `:bild`
+   fuer das letzte Bild waere der naechste Schritt.
 2. Der Abbruch beim Verlassen ist gebaut: Strg-C stoppt, Pufferwechsel laesst
    absichtlich weiterlaufen, und beim Beenden wird abgebrochen und geschlossen.
    Offen bleibt die Feinheit, wie lange auf einen Agenten gewartet wird, der

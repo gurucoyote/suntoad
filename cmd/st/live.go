@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -305,6 +306,10 @@ func (a *app) liveApply() {
 		}
 		switch u.Kind {
 		case "agent_message_chunk":
+			if u.Image != nil {
+				a.showAgentImage(sess, u.Image)
+				break
+			}
 			appendToBlock(sess, transcript.KindAssistant, u.Text)
 		case "agent_thought_chunk":
 			appendToBlock(sess, transcript.KindThinking, u.Text)
@@ -455,11 +460,41 @@ func appendToBlock(sess *transcript.Session, kind transcript.Kind, text string) 
 	if text == "" {
 		return
 	}
-	if n := len(sess.Blocks); n > 0 && sess.Blocks[n-1].Kind == kind {
+	if n := len(sess.Blocks); n > 0 && sess.Blocks[n-1].Kind == kind && !isImageLine(sess.Blocks[n-1].Text) {
 		sess.Blocks[n-1].Text += text
 		return
 	}
 	sess.Blocks = append(sess.Blocks, transcript.Block{Kind: kind, Text: text, Time: time.Now()})
+}
+
+// showAgentImage turns a picture the agent sent into one line of the
+// conversation: where it lies and how big it is. Bytes are stored in the
+// profile's images folder; a file the agent points at is only named, never
+// copied, because it is already there.
+func (a *app) showAgentImage(sess *transcript.Session, img *acp.Image) {
+	line := ""
+	switch {
+	case img.Data != "" && a.prof != nil:
+		dir := filepath.Join(a.prof.Dir(), "images")
+		if path, size, err := saveImage(dir, img.Data, img.MimeType); err != nil {
+			line = "Bild: nicht gespeichert (" + err.Error() + ")"
+		} else {
+			line = imageLine(path, size)
+		}
+	case img.Data != "":
+		line = "Bild: Daten empfangen, aber kein Profil zum Ablegen"
+	case img.URI != "":
+		path := uriPath(img.URI)
+		size := 0
+		if st, err := os.Stat(path); err == nil {
+			size = int(st.Size())
+		}
+		line = imageLine(path, size)
+	}
+	if line == "" {
+		return
+	}
+	sess.Blocks = append(sess.Blocks, transcript.Block{Kind: transcript.KindAssistant, Text: line, Time: time.Now()})
 }
 
 // liveRedraw puts the conversation back on screen, e.g. after a permission

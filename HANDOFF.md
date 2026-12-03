@@ -2825,3 +2825,29 @@ Was man nicht annehmen darf:
 
 Naechster Schritt in der ACP-Arbeit: Bildblaetter (image-Block als Zeile
 "Bild: <Pfad>, <KB>"); siehe docs/acp-live.md.
+
+## Stand 2026-12-03, 20:00: Bildblaetter im Agentenmodus
+
+Ein Agent kann statt Text ein Bild schicken. Bisher fiel der Block still weg -
+fuer einen blinden Leser hiess das: nichts. Jetzt:
+
+- internal/acp: `Update.Image` (Data als Base64, MimeType, URI).
+  `decodeContent` liest einen Block oder eine Liste von Bloecken; ein Bild
+  ohne Inhalt bleibt Text und wird nicht erfunden.
+- cmd/st: `showAgentImage` haengt eine Zeile an das Gespraech,
+  "Bild: <Pfad>, <Groesse>" (imageLine/sizeText in cmd/st/images.go). Bytes
+  gehen nach `<profil>/images/<sha256[:12]><ext>`; gleiche Bytes, eine Datei.
+  Eine file://-URI wird nicht kopiert, ihre Groesse gemessen.
+- appendToBlock haengt Prosa nicht mehr an eine Bildzeile; isImageLine trennt.
+
+Belegt: internal/acp/content_test.go (sieben Faelle), cmd/st/images_test.go
+(Ablage einmal, kaputte Daten als Fehler, Zeilenform, Bytes- und Dateiweg,
+Prosa nach dem Bild), und ein Lauf mit einem Fake-Agenten
+(/root/.hermes/cache/scratch/fakeacp.py, SUNTOAD_ACP_CMD): auf dem Schirm
+"Hier ist das Bild:", "Bild: .../images/7890f25cd6a63aec87448c18.png, 66 B",
+"Bild: /tmp/fake-bild.png", "Fertig." - vier Bloecke, nichts verschluckt.
+Die Testdatei im echten Profil wurde wieder geloescht.
+
+Offen: keine Beschreibung von selbst; ein `:bild` fuer das letzte Bild waere
+der naechste Schritt. Und ob lait oder hermes Bilder wirklich schicken, ist
+nicht gemessen - belegt ist der Protokollweg.

@@ -30,6 +30,17 @@ type Update struct {
 	Title  string
 	Status string
 	CallID string
+	// Image is set when the chunk carries a picture instead of text.
+	Image *Image
+}
+
+// Image is one picture the agent sent: either the bytes themselves (base64 in
+// Data) or a file the agent points at (URI). An agent may send both; Data wins
+// when st has to store it.
+type Image struct {
+	Data     string
+	MimeType string
+	URI      string
 }
 
 // Permission is one request to allow something. Answer says whether to allow
@@ -174,25 +185,67 @@ func (c *Client) notify(method string, params json.RawMessage) {
 	var p struct {
 		SessionID string `json:"sessionId"`
 		Update    struct {
-			Kind    string `json:"sessionUpdate"`
-			Content *struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
-			} `json:"content"`
-			Title      string `json:"title"`
-			Status     string `json:"status"`
-			ToolCallID string `json:"toolCallId"`
+			Kind       string          `json:"sessionUpdate"`
+			Content    json.RawMessage `json:"content"`
+			Title      string          `json:"title"`
+			Status     string          `json:"status"`
+			ToolCallID string          `json:"toolCallId"`
 		} `json:"update"`
 	}
 	if json.Unmarshal(params, &p) != nil {
 		return
 	}
 	u := Update{SessionID: p.SessionID, Kind: p.Update.Kind, Raw: params}
-	if p.Update.Content != nil {
-		u.Text = p.Update.Content.Text
-	}
+	u.Text, u.Image = decodeContent(p.Update.Content)
 	u.Title, u.Status, u.CallID = p.Update.Title, p.Update.Status, p.Update.ToolCallID
 	c.h.Update(u)
+}
+
+// decodeContent reads one content block, or the first picture out of a list of
+// them: the protocol says one block, and an agent that sends a list must still
+// be read. Text stays text; a picture becomes an Image and is not shown as
+// characters.
+func decodeContent(raw json.RawMessage) (string, *Image) {
+	type block struct {
+		Type     string `json:"type"`
+		Text     string `json:"text"`
+		Data     string `json:"data"`
+		MimeType string `json:"mimeType"`
+		URI      string `json:"uri"`
+	}
+	asImage := func(b block) *Image {
+		if b.Data == "" && b.URI == "" {
+			return nil
+		}
+		return &Image{Data: b.Data, MimeType: b.MimeType, URI: b.URI}
+	}
+	if len(raw) == 0 {
+		return "", nil
+	}
+	var one block
+	if err := json.Unmarshal(raw, &one); err == nil && one.Type != "" {
+		if one.Type == "image" {
+			return "", asImage(one)
+		}
+		return one.Text, nil
+	}
+	var many []block
+	if err := json.Unmarshal(raw, &many); err == nil {
+		var text strings.Builder
+		var img *Image
+		for _, b := range many {
+			switch b.Type {
+			case "image":
+				if img == nil {
+					img = asImage(b)
+				}
+			case "text":
+				text.WriteString(b.Text)
+			}
+		}
+		return text.String(), img
+	}
+	return "", nil
 }
 
 // answer replies to a request from the agent - today only a permission.
