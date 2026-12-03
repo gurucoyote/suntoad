@@ -9,6 +9,7 @@ import (
 
 	"suntoad/internal/browser"
 	"suntoad/internal/sessions"
+	"suntoad/internal/transcript"
 )
 
 // picker is the session list: one line per stored conversation, Enter opens
@@ -193,6 +194,28 @@ func (a *app) aiOpenPicked(cols int) bool {
 		return false
 	}
 	e := a.pick.entries[i]
+	if e.Path == "" && e.Harness == "hermes" {
+		// hermes keeps its conversation in a database; the reader turns the rows
+		// into the same blocks a Claude file gives (suntoad-ai-hermes).
+		sess, err := transcript.ParseHermes(sessions.HermesDB(), e.ID)
+		if err != nil {
+			sel := e
+			a.pickSel = &sel
+			a.msg = fmt.Sprintf("%s, %s: %v", e.Harness, shortID(e.ID), err)
+			return true
+		}
+		page := a.aiPageFromSession(sess, cols)
+		a.pick = nil
+		if a.ai != nil {
+			a.ai.id, a.ai.harness = e.ID, e.Harness
+		}
+		a.setPage(page)
+		if a.bufs != nil {
+			a.bufs[a.cur] = &buffer{page: page, name: bufferName(page)}
+		}
+		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(sess.Blocks))
+		return true
+	}
 	if e.Path == "" {
 		// A database session has no file to read, but its id is enough to
 		// continue it: :fortsetzen writes into it.

@@ -555,3 +555,9 @@ func RemoteRead(dest, path string, max int64) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// HermesDB is where hermes keeps its sessions; the transcript reader needs the
+// path, and two places guessing it would drift apart.
+func HermesDB() string {
+	return Hermes{}.db()
+}

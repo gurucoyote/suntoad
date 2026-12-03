@@ -525,6 +525,12 @@ func (a *app) aiPageFromTranscript(raw []byte, cols int) *browser.Page {
 	if err != nil {
 		return nil
 	}
+	return a.aiPageFromSession(sess, cols)
+}
+
+// aiPageFromSession shows a conversation that is already parsed - the hermes
+// reader hands one over instead of a file (suntoad-ai-hermes).
+func (a *app) aiPageFromSession(sess *transcript.Session, cols int) *browser.Page {
 	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
 	return a.ai.build(cols)
 }

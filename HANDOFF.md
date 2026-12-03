@@ -2274,3 +2274,20 @@ gemacht.
 Offen (bewusst nicht gebaut): Warnung, wenn die Sitzungsdatei ohne eigenes
 Senden waechst, mit anschliessendem vollstaendigem Nachladen des Verlaufs. Das
 ist die naechste Stufe, falls sich der 2x-st-Fall in der Praxis zeigt.
+
+## hermes-Verlauf gelesen, Q statt q (03.12.)
+
+internal/transcript/hermes.go liest eine Sitzung aus ~/.hermes/state.db. Die
+Zeilen kommen als JSON (sqlite3 -json), weil der Nachrichtentext Zeilenumbrüche
+und Anführungszeichen jeder Art enthält - ein eigener Trenner bricht daran (an
+einer echten Sitzung mit 1426 Zeilen gemessen). Werkzeugaufruf und Antwort
+werden über tool_call_id verbunden. Angezeigt wird wie eine Claude-Sitzung:
+Baum, Faltung, "Sitzung: 1371 Blöcke".
+
+q beendet st nicht mehr. Q fragt ("Q noch einmal beendet st"), ein zweites Q
+innerhalb von 1,5 Sekunden beendet; Ctrl+C beendet sofort. Grund: in einer
+Agenten-Sitzung hängt ein laufender Zug und ungesendete Arbeit daran.
+
+lait: eigene Tabellen (messages mit ts und tool_use_id; große Werkzeugausgaben
+in ccr_blocks, verbunden über token/tool_use_id). Braucht einen eigenen Leser,
+weil die Form abweicht - noch nicht gebaut.

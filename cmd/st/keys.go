@@ -4,6 +4,7 @@ import (
 	"strings"
 	"suntoad/keymap"
 	"suntoad/nav"
+	"time"
 )
 
 // buildKeymap is the one table of the reading view (suntoad-5ah.2). It replaced
@@ -213,10 +214,11 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		})
 	}
 
-	quit := func() { a.quit = true }
-	bind(keymap.Rune('q'), quit)
-	bind(keymap.Rune('Q'), quit)
-	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'c', Mod: keymap.ModCtrl}, quit)
+	// Quitting an agent conversation is not the same as closing a pager: a
+	// running turn and unsent work go with it. Q therefore asks, QQ leaves at
+	// once (Martin, 2026-12-03).
+	bind(keymap.Rune('Q'), a.quitAsk)
+	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'c', Mod: keymap.ModCtrl}, func() { a.quit = true })
 
 	// i enters the editor on a text or Markdown file (suntoad-5ah.8).
 	bind(keymap.Rune('i'), a.startEdit)
@@ -431,4 +433,19 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 	km.Bind(em, keymap.Key{Code: keymap.KeyRune, Rune: 'z', Mod: keymap.ModCtrl}, func(int) (bool, error) {
 		return false, a.suspend()
 	})
+}
+
+// quitAsk leaves on the second Q within a short while and only announces that
+// on the first: one key must not end a conversation with an agent inside it.
+func (a *app) quitAsk() {
+	if !a.quitArmedAt.IsZero() && time.Since(a.quitArmedAt) < 1500*time.Millisecond {
+		a.quit = true
+		return
+	}
+	a.quitArmedAt = time.Now()
+	if a.live != nil {
+		a.msg = "Q noch einmal beendet st - das laufende Gespräch endet mit"
+	} else {
+		a.msg = "Q noch einmal beendet st"
+	}
 }

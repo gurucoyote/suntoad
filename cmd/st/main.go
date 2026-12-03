@@ -351,6 +351,9 @@ type app struct {
 	curCtx context.Context
 	// quit is set by q, Q and Ctrl-C; the loop returns after the key.
 	quit bool
+	// quitArmedAt is when the first Q asked; a second Q within the window
+	// leaves (suntoad-ai-quit).
+	quitArmedAt time.Time
 	// switchWay is set by :cdp: the loop leaves with a switchRequest and the
 	// other renderer takes the same address.
 	switchWay string

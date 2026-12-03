@@ -126,12 +126,9 @@ func TestKeysHeadingLevel(t *testing.T) {
 	}
 }
 
-// TestKeysQuitSetsTheFlag: q, Q and Ctrl-C leave through the quit flag the loop
-// reads, instead of a done return value threaded through every command.
+// TestKeysQuitSetsTheFlag: Ctrl-C leaves at once, Q only after asking twice.
 func TestKeysQuitSetsTheFlag(t *testing.T) {
 	for _, ev := range []*tcell.EventKey{
-		tcell.NewEventKey(tcell.KeyRune, 'q', tcell.ModNone),
-		tcell.NewEventKey(tcell.KeyRune, 'Q', tcell.ModNone),
 		tcell.NewEventKey(tcell.KeyCtrlC, 0, tcell.ModCtrl),
 	} {
 		a := newTestApp(t, textLines(2))
@@ -176,5 +173,33 @@ func TestKeysUnboundIsSilent(t *testing.T) {
 	}
 	if a.msg != "" {
 		t.Fatalf("unbound key left %q", a.msg)
+	}
+}
+
+// TestQAsksTwiceBeforeQuitting: one Q must not end a conversation with an agent
+// inside it; QQ leaves (Martin, 2026-12-03).
+func TestQAsksTwiceBeforeQuitting(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	q := tcell.NewEventKey(tcell.KeyRune, 'Q', tcell.ModNone)
+	a.dispatch(q)
+	if a.quit {
+		t.Fatal("one Q quit - it must ask first")
+	}
+	if !strings.Contains(a.msg, "Q noch einmal") {
+		t.Fatalf("kein Hinweis auf den zweiten Q: %q", a.msg)
+	}
+	a.dispatch(q)
+	if !a.quit {
+		t.Fatal("second Q did not quit")
+	}
+}
+
+// TestLowerQDoesNotQuit: the old habit is dangerous here, so q alone does
+// nothing in the reading view.
+func TestLowerQDoesNotQuit(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.dispatch(tcell.NewEventKey(tcell.KeyRune, 'q', tcell.ModNone))
+	if a.quit {
+		t.Fatal("q still quits")
 	}
 }
