@@ -110,12 +110,14 @@ Wenn `lait` nicht im PATH liegt:
   eigener Schritt, weil `session/load` dort den Verlauf einspielt.
 - Der Hinweis "Nachricht? Hier laeuft kein Agent - :fortsetzen haengt ihn an"
   bleibt fuer diesen Datei-Fall stehen.
-- Abschicken im Eingabefeld: Strg+D, und Strg+Enter. tcell kennt fuer Strg+Enter
-  keinen Keycode, deshalb fragt st beim Start modifyOtherKeys Level 1 an
-  (direkt auf /dev/tty, Level 1 laesst alle Tasten mit eigenem Code in Ruhe) und
-  erkennt beide Formen der Antwort: ESC[13;5u (kitty/CSI-u) und ESC[27;5;13~
-  (xterm). Ein einzelnes "[" wird dafuer 40 ms gehalten und dann normal
-  getippt. Belegt mit den rohen Bytes im tmux, beide Formen.
+- Abschicken im Eingabefeld: Strg+D und Strg+Enter. In WSL und im Windows
+  Terminal kommt Strg+Enter als Zeilenvorschub (Ctrl+J) an, nicht als
+  Escape-Sequenz - Enter sendet CR, Strg+Enter LF (so macht es lait, und dort
+  laeuft es bei Martin). Deshalb liest das Eingabefeld Strg+J als Abschicken.
+  Zusaetzlich erkennt st die Escape-Formen anderer Terminals (ESC[13;5u,
+  ESC[27;5;13~): beim Start wird modifyOtherKeys Level 1 auf /dev/tty
+  angefragt, ein einzelnes "[" wird 40 ms gehalten. Belegt im tmux mit 0x0d,
+  0x0a und beiden Escape-Formen.
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,

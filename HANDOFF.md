@@ -2930,3 +2930,24 @@ Was offen bleibt: ob ein Terminal die modifyOtherKeys-Anfrage beachtet, entschei
 das Terminal; im tmux ist das nicht nachstellbar, im Windows Terminal muss es
 Martin probieren. Und: Level 1 ist bewusst gewaehlt, Level 2 wuerde auch
 Strg+W und Strg+N umkodieren und die vorhandenen Bindungen brechen.
+
+## Stand 2026-12-03, 21:00: Strg+Enter sendet wirklich (es war LF, nicht ESC)
+
+Martins Test im Windows Terminal: Strg+Enter schickte nicht, Strg+D schon. Die
+Ursache war nicht die Escape-Form, sondern die einfache: in WSL/Windows Terminal
+sendet Enter CR (0x0d) und Strg+Enter LF (0x0a). So steht es auch in lait, und
+dort funktioniert es bei Martin (internal/cli/rawline_test.go).
+
+tcell meldet 0x0a als Ctrl+J, das kam als Rune "j" mit Strg an. Das Eingabefeld
+(prompt.go) liest Strg+J jetzt als Abschicken, wie Strg+D. Der Status sagt
+"Strg+D oder Strg+Enter sendet".
+
+Der ctrlEnterFilter aus a49cb85 bleibt: er deckt Terminals ab, die stattdessen
+ESC[13;5u oder ESC[27;5;13~ schicken. Er war nur nicht die Ursache.
+
+Belegt im tmux: ":zeile eins" + 0x0d + "zeile zwei" + 0x0a - die Nachricht ging
+als EINE Nachricht an den Fake-Agenten. Dazu prompt_test.go
+TestCtrlJSubmitsLikeCtrlD.
+
+Zu wissen: schickt ein Terminal Enter als LF (selten, etwa manche Telnet-Clients),
+dann schickt Enter dort ab statt eine neue Zeile zu machen.

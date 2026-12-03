@@ -171,6 +171,12 @@ func (s *State) HandleEvent(ev input.Event) Result {
 			s.resetCompletion()
 			break
 		}
+		// Ctrl+Enter arrives as Ctrl+J, a line feed: in WSL and the Windows
+		// Terminal Enter sends CR and Ctrl+Enter sends LF (measured on lait,
+		// Martin 03.12.). It means "send" here, like Ctrl+D.
+		if s.Multi && ev.Mod&input.ModCtrl != 0 && (ev.Rune == 'j' || ev.Rune == 'J') {
+			return Result{Accepted: true, Value: string(s.Buf)}
+		}
 		// Ctrl+D sends in a multi-line prompt: it is a plain control
 		// character and reaches the program in every terminal, unlike
 		// Ctrl+Enter, which needs a protocol that reports modifiers.

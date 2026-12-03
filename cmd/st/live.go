@@ -178,7 +178,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 		if resumeID != "" {
 			a.noteTo(live, "Sitzung fortgesetzt. : schreibt die nächste Nachricht")
 		} else {
-			a.noteTo(live, "bereit. : schreibt eine Nachricht, Ctrl+D sendet")
+			a.noteTo(live, "bereit. : schreibt eine Nachricht, Strg+D oder Strg+Enter sendet")
 		}
 	}()
 }

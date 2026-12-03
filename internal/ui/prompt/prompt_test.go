@@ -254,3 +254,23 @@ func TestPromptCtrlWOnEmptyLineDoesNothing(t *testing.T) {
 		t.Fatalf("got %q want an empty line", got)
 	}
 }
+
+// TestCtrlJSubmitsLikeCtrlD: in WSL and the Windows Terminal Ctrl+Enter is a
+// line feed, so the prompt must read Ctrl+J as "send" (Martin, 03.12.).
+func TestCtrlJSubmitsLikeCtrlD(t *testing.T) {
+	s := &State{Active: true, Multi: true}
+	for _, r := range "eins" {
+		s.HandleEvent(input.Event{Key: input.KeyRune, Rune: r})
+	}
+	s.HandleEvent(input.Event{Key: input.KeyEnter})
+	for _, r := range "zwei" {
+		s.HandleEvent(input.Event{Key: input.KeyRune, Rune: r})
+	}
+	res := s.HandleEvent(input.Event{Key: input.KeyRune, Rune: 'j', Mod: input.ModCtrl})
+	if !res.Accepted {
+		t.Fatalf("Strg+J schickt nicht ab: %+v", res)
+	}
+	if res.Value != "eins\nzwei" {
+		t.Errorf("Text %q", res.Value)
+	}
+}
