@@ -2469,3 +2469,29 @@ cd ist kein Sonderfall mehr, es laeuft in der Shell. Belegt: shellsess_test.go
 (Variable, cd ueber zwei Befehle, Rueckgabewert, leere Ausgabe), cmd/st gruen, und
 in tmux: MERKE=hallo, dann echo $MERKE -> hallo; cd internal, dann pwd ->
 /root/suntoad/internal.
+
+## PTY fuer den Shell-Puffer (03.12., 15:20)
+
+Der Shell-Puffer laeuft jetzt auf einem PTY: /dev/ptmx per syscall geoeffnet
+(cmd/st/term.go), keine neue Abhaengigkeit. Damit finden Programme, die ein
+Terminal fragen, eines - tty zeigt /dev/pts/N.
+
+Die Ausgabe wird zweigeteilt: reiner Text bleibt Text und behaelt seinen
+Verlauf; Farbcodes werden abgestreift (stripANSI), weil ein Screenreader von
+Farben nichts hat. Erst wenn ein Programm den Schirm uebernimmt (CUP, ED, K,
+Alt-Screen), zeigt st das Bild aus cmd/st/term.go (termScreen: Cursor, Loeschen,
+Zeilen einfuegen/loeschen, Zeilenumbruch).
+
+Ein Programm, das nach 900 ms nicht zurueck ist, besitzt die Zeile: weitere
+Eingaben gehen hinein (ein Zeichen allein, laengere Zeilen mit Enter), und die
+Seite zeigt den Schirm. Das Echo der Eingabe ist am Slave abgeschaltet, damit
+die Befehlszeile nicht doppelt erscheint; PS1/PS2 sind leer.
+
+Belegt: TestShellSessionGivesARealTerminal (tty -> /dev/pts/), term_test.go
+(Cursor, Loeschen, Farben), shellsess_test.go (Zustand, Rueckgabewert, leere
+Ausgabe), und tmux: less cmd/st/term.go zeigt die Datei als Bild, q beendet.
+
+Offen (suntoad-z3s bleibt auf): nach einem Vollbildprogramm ist die naechste
+Seite unsauber, weil die Reste des Programms noch im Ausgabestrom stehen, und
+waehrend ein Programm laeuft zeichnet st erst beim naechsten Tastendruck neu.
+Beides braucht eine eigene Live-Ansicht.

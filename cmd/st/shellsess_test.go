@@ -16,7 +16,7 @@ func TestShellSessionKeepsState(t *testing.T) {
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s, err := startShell(dir)
+	s, err := startShell(dir, 24, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestShellSessionKeepsState(t *testing.T) {
 // TestShellSessionReportsStatusAndErrors: the exit status comes back, and a
 // failing command still shows what the program said.
 func TestShellSessionReportsStatusAndErrors(t *testing.T) {
-	s, err := startShell(t.TempDir())
+	s, err := startShell(t.TempDir(), 24, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestShellSessionReportsStatusAndErrors(t *testing.T) {
 // TestShellSessionEmptyOutput: a command that says nothing yields no text, and
 // the caller says so instead of showing an empty page.
 func TestShellSessionEmptyOutput(t *testing.T) {
-	s, err := startShell(t.TempDir())
+	s, err := startShell(t.TempDir(), 24, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,5 +86,22 @@ func TestShellSessionEmptyOutput(t *testing.T) {
 	}
 	if got := shellLines(res.Output); len(got) != 1 || got[0].Text != "(keine Ausgabe)" {
 		t.Fatalf("Zeilen %+v", got)
+	}
+}
+
+// TestShellSessionGivesARealTerminal: a program that asks the terminal which
+// device it is finds a PTY, which is what less, git and ssh need.
+func TestShellSessionGivesARealTerminal(t *testing.T) {
+	s, err := startShell(t.TempDir(), 24, 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	res, err := s.Run(context.Background(), "tty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.Output, "/dev/pts/") {
+		t.Fatalf("tty sagt %q", res.Output)
 	}
 }

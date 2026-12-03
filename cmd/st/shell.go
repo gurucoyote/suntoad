@@ -53,7 +53,21 @@ func (r *shellRenderer) Load(ctx context.Context, target, dir string, cols int, 
 	return browser.TextPage(ctx, r.engine, text, "shell:"+cmdline, "sh: "+cmdline, cols)
 }
 
-// textLines turns command output into page lines.
+// shellRows is how many rows a full-screen program may draw: the screen minus
+// the status and the message line.
+func (a *app) shellRows() int {
+	if a.view == nil {
+		return 24
+	}
+	w, h := a.scr.Size()
+	_ = w
+	if h > 4 {
+		return h - 2
+	}
+	return 24
+}
+
+// shellLines turns command output into page lines.
 func shellLines(out string) []browser.Line {
 	out = strings.TrimRight(out, "\n")
 	if strings.TrimSpace(out) == "" {
@@ -196,7 +210,7 @@ func (a *app) shellRun(ctx context.Context, line string) {
 	}
 	b := a.bufs[a.cur]
 	if b.term == nil {
-		term, err := startShell(a.shellFolder())
+		term, err := startShell(a.shellFolder(), a.shellRows(), a.pageWidth())
 		if err != nil {
 			a.msg = err.Error()
 			return
