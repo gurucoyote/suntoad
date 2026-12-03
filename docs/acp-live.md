@@ -95,8 +95,13 @@ Wenn `lait` nicht im PATH liegt:
 - Freigaben: Dialog mit Ziel, Art und den Optionen des Agenten, eigene Scopes
   ("einmal", "diese Sitzung", "immer") in `<profil>/permissions.json`; Esc ist
   Nein, Timeout und Agentenende sind Nein.
-- `session/cancel` auf Esc waehrend eines Zuges (`liveCancel`): "Abbruch
-  angefragt", und der Agent meldet `stopReason: cancelled`.
+- `session/cancel` auf **Strg-C** waehrend eines Zuges (`liveCancel`): "Abbruch
+  angefragt", und der Agent meldet `stopReason: cancelled`. Esc bricht NICHT ab:
+  in einem Programm aus vims Familie beendet Esc das Einfuegen, und ein Leser
+  drueckt es ohne die Absicht, den Agenten zu stoppen (Martin, 03.12.).
+- Beim Beenden von st gehen die Agenten mit: `shutdownAgents` fragt einen
+  laufenden Zug ab (session/cancel), wartet kurz, schliesst dann die Verbindung
+  und beendet den Prozess. Gemessen: nach Q Q ist kein Agentenprozess uebrig.
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,
@@ -113,10 +118,10 @@ Reihenfolge nach Nutzen fuer einen blinden Leser:
    zeigen ("Bild: /pfad.png, 42 KB"), dazu die Beschreibung, wenn der Agent eine
    mitschickt. Der Pfad laesst sich notfalls mit `lait tool describe_image`
    beschreiben. Heute faellt der Block still weg.
-2. Den Abbruch beim Verlassen schaerfen: Esc bricht an, aber wer den Puffer
-   wechselt oder st beendet, laesst den Zug weiterlaufen. Zu klaeren ist, ob
-   beim Verlassen ein `session/cancel` folgen soll und wie lange man darauf
-   wartet.
+2. Der Abbruch beim Verlassen ist gebaut: Strg-C stoppt, Pufferwechsel laesst
+   absichtlich weiterlaufen, und beim Beenden wird abgebrochen und geschlossen.
+   Offen bleibt die Feinheit, wie lange auf einen Agenten gewartet wird, der
+   cancel ignoriert (heute 400 ms, danach wird der Prozess beendet).
 3. Den Waehler aus `session/list` speisen, sobald ein Harness Text mitliefert;
    bis dahin bleibt es bei den Dateien (Grund oben).
 

@@ -165,19 +165,17 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return false, a.dropVisit()
 	})
 
-	// Esc stops a running turn: it is the key a reader reaches for when the
-	// agent works too long (suntoad-ai-abbruch).
+	// Esc does NOT stop a running turn. In a program of vim's family Esc is the
+	// key that ends an insert mode, and a reader presses it without meaning
+	// "stop the agent" (Martin, 2026-12-03; suntoad-ai-abbruch). Stopping is
+	// Ctrl-C, and only when a turn is running.
 	km.Bind(keymap.ModeNormal, keymap.KeyOf(keymap.KeyEsc), func(int) (bool, error) {
 		if a.permDlg != nil {
 			// Esc on a permission question means no, now.
 			a.answerPerm(-1)
 			return true, nil
 		}
-		if a.live == nil {
-			return false, nil
-		}
-		a.liveCancel()
-		return true, nil
+		return false, nil
 	})
 
 	// a on the session list shows every directory instead of the current one.
@@ -218,7 +216,15 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	// running turn and unsent work go with it. Q therefore asks, QQ leaves at
 	// once (Martin, 2026-12-03).
 	bind(keymap.Rune('Q'), a.quitAsk)
-	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'c', Mod: keymap.ModCtrl}, func() { a.quit = true })
+	// Ctrl-C stops a running turn; with no turn behind it, it ends st as it
+	// always did. One key, and it never does both.
+	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'c', Mod: keymap.ModCtrl}, func() {
+		if a.turnRunning() {
+			a.liveCancel()
+			return
+		}
+		a.quit = true
+	})
 
 	// i enters the editor on a text or Markdown file (suntoad-5ah.8).
 	bind(keymap.Rune('i'), a.startEdit)

@@ -373,6 +373,62 @@ func (a *app) liveApply() {
 	a.view.EnsureBounds()
 }
 
+// turnRunning says a turn is being worked on right now. Ctrl-C consults it
+// before it ends the browser: a turn gets stopped, a quiet screen gets left.
+func (a *app) turnRunning() bool {
+	if a.live == nil {
+		return false
+	}
+	a.live.mu.Lock()
+	defer a.live.mu.Unlock()
+	return a.live.busy && a.live.sid != ""
+}
+
+// shutdownAgents ends every live conversation when st is about to go: a running
+// turn is asked to stop (session/cancel), and then the agent process is ended.
+// Without that, the agent outlives the browser and keeps working for a reader
+// who is no longer there (suntoad-ai-ende).
+func (a *app) shutdownAgents() {
+	type liveConn struct {
+		cl   *acp.Client
+		sid  string
+		busy bool
+	}
+	var conns []liveConn
+	seen := map[*acp.Client]bool{}
+	for _, b := range a.bufs {
+		if b.conv == nil || b.conv.live == nil {
+			continue
+		}
+		l := b.conv.live
+		l.mu.Lock()
+		cl, sid, busy := l.cl, l.sid, l.busy
+		l.mu.Unlock()
+		if cl == nil || seen[cl] {
+			continue
+		}
+		seen[cl] = true
+		conns = append(conns, liveConn{cl: cl, sid: sid, busy: busy})
+	}
+	if len(conns) == 0 {
+		return
+	}
+	asked := false
+	for _, c := range conns {
+		if c.busy && c.sid != "" {
+			_ = c.cl.Cancel(c.sid)
+			asked = true
+		}
+	}
+	if asked {
+		// The agent decides when it stops; give it a moment, then close.
+		time.Sleep(400 * time.Millisecond)
+	}
+	for _, c := range conns {
+		c.cl.Close()
+	}
+}
+
 // liveCancel stops the running turn. The agent decides when it stops, so the
 // promise is "asked", not "stopped": the stop reason comes back on the prompt.
 func (a *app) liveCancel() {
@@ -462,7 +518,7 @@ func (a *app) liveSend(text string) {
 		case stop == "cancelled":
 			// The agent stops where it stands; what streamed so far stays on
 			// the page, because it is still what the agent said.
-			a.liveNote("Zug abgebrochen (Esc). Was bis dahin kam, steht oben.")
+			a.liveNote("Zug abgebrochen (Strg-C). Was bis dahin kam, steht oben.")
 			a.liveStatus("abgebrochen, : schreibt die nächste Nachricht")
 		case stop != "end_turn":
 			a.liveNote("Zug beendet: " + stop)

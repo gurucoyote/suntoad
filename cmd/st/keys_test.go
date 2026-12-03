@@ -203,3 +203,28 @@ func TestLowerQDoesNotQuit(t *testing.T) {
 		t.Fatal("q still quits")
 	}
 }
+
+// TestEscDoesNotStopTheAgent: in a vim-like program Esc ends an insert mode, so
+// it must never reach the agent's cancel (Martin, 2026-12-03).
+func TestEscDoesNotStopTheAgent(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.live = &liveState{busy: true, sid: "abc"}
+	a.dispatch(tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone))
+	if a.msg == "hier läuft kein Zug" || strings.Contains(a.msg, "Abbruch") {
+		t.Fatalf("Esc still stops the agent: %q", a.msg)
+	}
+	if a.quit {
+		t.Fatal("Esc ended st")
+	}
+}
+
+// TestCtrlCStopsTheTurnInsteadOfQuitting: with a turn behind it, Ctrl-C asks the
+// agent to stop and leaves st alive.
+func TestCtrlCStopsTheTurnInsteadOfQuitting(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.live = &liveState{busy: true, sid: "abc"}
+	a.dispatch(tcell.NewEventKey(tcell.KeyCtrlC, 0, tcell.ModCtrl))
+	if a.quit {
+		t.Fatal("Ctrl-C ended st although a turn was running")
+	}
+}

@@ -415,6 +415,8 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		cols = w
 	}
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
+	// Whatever ends the session - Q, Ctrl-C, an error - the agents go with it.
+	defer a.shutdownAgents()
 	// New buffers read the way this run was started (suntoad-y29).
 	a.defaultWay = startWay
 	a.registerWays()

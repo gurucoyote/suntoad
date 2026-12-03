@@ -2792,3 +2792,36 @@ Belegt:
 Offen: st hat keine waehlbare Shell (SUNTOAD_SHELL o. ae.); im akmesh-Image ist
 /bin/sh die akmesh-Shell, dort also keine Jobs - richtig erkannt, aber nicht
 abschaltbar.
+
+## Stand 2026-12-03, 19:45: Agent stoppen und beenden (suntoad-1ta zu)
+
+Martins Entscheidung: Esc bricht einen Zug NICHT ab. In einem Programm aus vims
+Familie beendet Esc das Einfuegen, und wer Esc drueckt, meint das nicht als
+"Agent stoppen". Stop ist allein Strg-C.
+
+Gebaut:
+- Esc im Agentenmodus tut nichts mehr; die Freigabe-Antwort mit Esc bleibt
+  (das ist ein Dialog, kein Zug).
+- Strg-C bei laufendem Zug: Abbruch angefragt (session/cancel). Ohne laufenden
+  Zug beendet Strg-C st wie bisher. turnRunning() entscheidet, EIN Schluessel
+  macht nie beides.
+- shutdownAgents beim Beenden (defer in run()): jeder laufende Zug bekommt
+  session/cancel, nach 400 ms werden die Verbindungen geschlossen und die
+  Prozesse beendet. Vorher blieb der Kindprozess uebrig, weil niemand
+  Client.Close() aufrief.
+- Der Hinweis im Gespraech sagt jetzt "Zug abgebrochen (Strg-C)".
+
+Belegt: cmd/st/keys_test.go (Esc stoppt nicht, Strg-C setzt quit nicht, solange
+ein Zug laeuft; Strg-C ohne Zug setzt quit weiterhin). In tmux: `st -ai
+live:hermes`, Agentenprozess laeuft (pid 438325), Q Q, danach kein
+Agentenprozess mehr.
+
+Was man nicht annehmen darf:
+- Der Beleg gilt fuer den ruhenden Fall. Ein Zug, der beim Beenden noch laeuft,
+  wird angefragt und nach 400 ms beendet; ob ein Agent in dieser Zeit sauber
+  aufhoert, ist ungemessen.
+- Pufferwechsel bricht weiterhin nichts ab (gewollt, belegt 03.12. 12:10).
+- Es gibt keine Statuszeile beim Beenden; die Zeit geht ohne Meldung herum.
+
+Naechster Schritt in der ACP-Arbeit: Bildblaetter (image-Block als Zeile
+"Bild: <Pfad>, <KB>"); siehe docs/acp-live.md.
