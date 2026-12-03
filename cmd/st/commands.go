@@ -229,6 +229,15 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.setPage(helpPage())
 		return false, nil
 	}
+	// A reader who sits in a stored conversation types the message, not a
+	// command - ":" opens the command line there, and the message mode only
+	// exists in a running conversation. Say which one is missing instead of
+	// "unknown command" (measured: Martin, 03.12.). The line fits the status
+	// row: a help text that is cut off helps nobody.
+	if a.storedAgentView() {
+		a.msg = "Nachricht? Hier läuft kein Agent - :fortsetzen hängt ihn an"
+		return false, nil
+	}
 	// No command by that name: an address on its own is enough, so ":example.com"
 	// works the way ":open example.com" does.
 	if looksLikeAddress(line) {

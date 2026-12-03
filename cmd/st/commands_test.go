@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,4 +168,35 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+// TestStoredSessionSaysWhyTheMessageDoesNotGo: in a stored conversation ':' is
+// a command, and the message mode only exists once an agent is attached. A
+// reader who types his message there must be told which one is missing, not
+// "unknown command" (measured by Martin, 03.12.).
+func TestStoredSessionSaysWhyTheMessageDoesNotGo(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.ai = &aiView{id: "local-56", harness: "hermes"}
+	if _, err := a.command(context.Background(), "hallo, mach weiter"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(a.msg, "unbekannter Befehl") {
+		t.Fatalf("alte Meldung: %q", a.msg)
+	}
+	if !strings.Contains(a.msg, "fortsetzen") {
+		t.Fatalf("Hinweis fehlt: %q", a.msg)
+	}
+}
+
+// TestStoredSessionKeepsRealCommands: the hint must not swallow a command that
+// exists - :help still opens the list.
+func TestStoredSessionKeepsRealCommands(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.ai = &aiView{id: "local-56"}
+	if _, err := a.command(context.Background(), "help"); err != nil {
+		t.Fatal(err)
+	}
+	if a.page == nil || len(a.page.Lines) == 0 {
+		t.Fatal("help hat keine Seite gesetzt")
+	}
 }

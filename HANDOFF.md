@@ -2857,3 +2857,23 @@ Tokens und wird NIE automatisch erzeugt. st nennt Pfad und Groesse und laesst
 das Deuten beim Leser; ein ausdruecklicher Befehl waere erlaubt, ein
 automatischer Hinweis nicht. Steht in docs/acp-live.md und im Paketkommentar
 von cmd/st/images.go.
+
+## Stand 2026-12-03, 20:20: ":" in einer gespeicherten Sitzung erklaert sich
+
+Dogfood-Befund von Martin: `st -ai hermes`, eine gespeicherte Sitzung geoeffnet,
+":" gedrueckt, Nachricht getippt, Strg+D - Antwort "unbekannter Befehl". Richtig
+ist: in einer gespeicherten Sitzung ist ":" die Befehlszeile, und der
+Nachrichtenmodus entsteht erst, wenn ein Agent haengt (:fortsetzen).
+
+Gebaut: `storedAgentView()` (cmd/st/live.go) und ein Hinweis in der
+Befehlskette vor dem Adress- und dem Unbekannt-Zweig (cmd/st/commands.go):
+"Nachricht? Hier laeuft kein Agent - :fortsetzen haengt ihn an". Kurz genug fuer
+die Statuszeile, sonst wird er abgeschnitten. Echte Befehle bleiben unberuehrt
+(:help oeffnet weiter die Liste).
+
+Belegt: commands_test.go (Hinweis statt "unbekannter Befehl", :help unberuehrt)
+und ein Lauf im tmux: st -ai hermes, Enter, ":hallo, mach weiter bitte", Strg+D,
+Statuszeile zeigt den Hinweis vollstaendig.
+
+Nicht gebaut, bewusst: das Fortsetzen von selbst anzubieten ("fortsetzen und
+senden?") - das kostet Tokens und startet einen Agenten ohne Ansage.

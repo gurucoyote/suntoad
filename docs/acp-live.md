@@ -102,6 +102,10 @@ Wenn `lait` nicht im PATH liegt:
 - Beim Beenden von st gehen die Agenten mit: `shutdownAgents` fragt einen
   laufenden Zug ab (session/cancel), wartet kurz, schliesst dann die Verbindung
   und beendet den Prozess. Gemessen: nach Q Q ist kein Agentenprozess uebrig.
+- In einer gespeicherten Sitzung ist ":" die Befehlszeile, und ein Text, der
+  kein Befehl ist, sagt das: "Nachricht? Hier laeuft kein Agent - :fortsetzen
+  haengt ihn an". Der Nachrichtenmodus entsteht erst mit dem laufenden
+  Gespraech.
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,
