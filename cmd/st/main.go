@@ -226,7 +226,7 @@ func main() {
 		if way == "cdp" {
 			sw, err = runCDPWay(ctx, *cdpURL, target, w)
 		} else {
-			sw, err = runEngineWay(ctx, sess, prof, target, w, *timeout)
+			sw, err = runEngineWay(ctx, sess, prof, target, w, *timeout, way)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -252,8 +252,8 @@ type switchRequest struct {
 func (s *switchRequest) Error() string { return "switch to " + s.way }
 
 // runEngineWay is our own browser, screen and keys (suntoad-6ao.8).
-func runEngineWay(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, w int, op time.Duration) (*switchRequest, error) {
-	err := run(ctx, sess, prof, target, w, op)
+func runEngineWay(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, w int, op time.Duration, way string) (*switchRequest, error) {
+	err := run(ctx, sess, prof, target, w, op, way)
 	var sw *switchRequest
 	if errors.As(err, &sw) {
 		return sw, nil
@@ -354,6 +354,10 @@ type app struct {
 	// quitArmedAt is when the first Q asked; a second Q within the window
 	// leaves (suntoad-ai-quit).
 	quitArmedAt time.Time
+	// defaultWay is how a new buffer reads, set from -renderer/-cdp.
+	defaultWay string
+	// cdp is the headless browser, started once and used by every cdp buffer.
+	cdp *cdpSession
 	// switchWay is set by :cdp: the loop leaves with a switchRequest and the
 	// other renderer takes the same address.
 	switchWay string
@@ -389,7 +393,7 @@ type app struct {
 // of fetching - and a blank terminal in that time says nothing: no sign whether
 // it works, waits or hangs. So the screen is up first, and every phase the
 // reader reports appears on the status line at once (suntoad-3yu).
-func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int, op time.Duration) error {
+func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int, op time.Duration, startWay string) error {
 	if err := checkTerminal(); err != nil {
 		return err
 	}
@@ -406,6 +410,11 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		cols = w
 	}
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
+	// New buffers read the way this run was started (suntoad-y29).
+	a.defaultWay = startWay
+	if a.defaultWay == "" {
+		a.defaultWay = "engine"
+	}
 	// Grants live with the profile: another profile may allow other things.
 	a.perms = &perm.Store{Path: filepath.Join(prof.Dir(), "permissions.json")}
 	a.keys = a.buildKeymap()
@@ -507,7 +516,7 @@ func (a *app) load(ctx context.Context, target string, cols int) (page *browser.
 	defer cancel()
 	done := make(chan result, 1)
 	go func() {
-		p, err := browser.LoadWith(ctx, a.sess, target, cols, func(msg string) { progress <- msg })
+		p, err := a.loadWay(ctx, a.wayOf(), target, cols, func(msg string) { progress <- msg })
 		done <- result{p, err}
 	}()
 	for {
@@ -625,10 +634,10 @@ func (a *app) loop(ctx context.Context) error {
 func (a *app) askCDP(arg string) {
 	switch strings.TrimSpace(arg) {
 	case "", "on":
-		a.switchWay = "cdp"
-		a.switchURL = a.page.URL
+		// The buffer, not the whole run: another buffer keeps its own way.
+		a.setWay("cdp")
 	case "off":
-		a.msg = "der eigene Browser liest schon"
+		a.setWay("engine")
 	default:
 		a.msg = "cdp, cdp on oder cdp off"
 	}
@@ -1138,7 +1147,7 @@ func (a *app) open(ctx context.Context, target string) error {
 	if a.blockedByDirtyEdit() {
 		return nil
 	}
-	page, err := browser.LoadWith(ctx, a.sess, target, a.pageWidth(), a.progress)
+	page, err := a.loadWay(ctx, a.wayOf(), target, a.pageWidth(), a.progress)
 	if err != nil {
 		return err
 	}

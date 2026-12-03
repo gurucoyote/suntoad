@@ -28,6 +28,9 @@ type buffer struct {
 	// mod is the file's timestamp when the page was loaded; zero for pages
 	// that did not come from a local file.
 	mod time.Time
+	// way is how this buffer reads: "engine" (our browser) or "cdp" (obscura).
+	// Empty means the run's default (suntoad-y29).
+	way string
 	// conv is the agent conversation this buffer carries, or nil for a plain
 	// document. Two buffers may hold two harnesses at once (suntoad-multi).
 	conv *conversation
@@ -175,12 +178,12 @@ func (a *app) openInNewBuffer(ctx context.Context, target string) error {
 	if a.blockedByDirtyEdit() {
 		return nil
 	}
-	page, err := browser.LoadWith(ctx, a.sess, target, a.pageWidth(), a.progress)
+	page, err := a.loadWay(ctx, a.wayForNewBuffer(), target, a.pageWidth(), a.progress)
 	if err != nil {
 		return err
 	}
 	a.saveBuffer()
-	a.bufs = append(a.bufs, &buffer{page: page, name: bufferName(page), mod: fileMod(page)})
+	a.bufs = append(a.bufs, &buffer{page: page, name: bufferName(page), mod: fileMod(page), way: a.wayForNewBuffer()})
 	a.cur = len(a.bufs) - 1
 	a.ai, a.live = nil, nil
 	a.hist, a.fwd = nil, nil
@@ -214,7 +217,7 @@ func (a *app) showBuffers() {
 			mark = "*"
 		}
 		items = append(items, browser.ListItem{
-			Text: fmt.Sprintf("%s %d  %s", mark, i+1, b.displayName()),
+			Text: fmt.Sprintf("%s %d  [%s] %s", mark, i+1, wayLabel(b.way), b.displayName()),
 		})
 	}
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})

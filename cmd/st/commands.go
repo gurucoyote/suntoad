@@ -45,6 +45,12 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		}
 	}
 	name, rest := splitCommand(line)
+	// The way a buffer reads is decided before the rest: it is a property of
+	// the buffer, not a jump out of the program (suntoad-y29).
+	if name == "cdp" {
+		a.askCDP(rest)
+		return false, nil
+	}
 	switch name {
 	case "sitzungen", "sessions", "liste":
 		// A harness name picks whose list to show; without one it is the list
@@ -71,8 +77,6 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "fortsetzen", "weiter", "continue":
 		a.continueSession(a.pageWidth())
 		return false, nil
-	case "cdp":
-		a.askCDP(rest)
 	case "q", "quit":
 		// While editing, :q leaves the editor and keeps the browser running.
 		if a.edit != nil {

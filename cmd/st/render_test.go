@@ -41,18 +41,20 @@ func TestInitialWay(t *testing.T) {
 	}
 }
 
-// TestEngineAsksForCDP: :cdp hands the page over, :cdp off says the browser is
-// already reading, a wrong word explains itself.
+// TestEngineAsksForCDP: :cdp switches the buffer in front, not the whole run -
+// another buffer keeps its own reader (suntoad-y29).
 func TestEngineAsksForCDP(t *testing.T) {
-	a := &app{page: &browser.Page{URL: "https://x.test/seite"}}
+	a := &app{page: &browser.Page{URL: "https://x.test/seite"}, bufs: []*buffer{{page: &browser.Page{URL: "https://x.test/seite"}}}}
 	a.askCDP("")
-	if a.switchWay != "cdp" || a.switchURL != "https://x.test/seite" {
-		t.Fatalf("switch is %q to %q", a.switchWay, a.switchURL)
+	if got := a.bufs[0].way; got != "cdp" {
+		t.Fatalf("buffer reads with %q, want cdp", got)
 	}
-	a.switchWay = ""
+	if !strings.Contains(a.msg, "cdp") {
+		t.Fatalf("the message is %q", a.msg)
+	}
 	a.askCDP("off")
-	if a.switchWay != "" || !strings.Contains(a.msg, "eigene Browser liest schon") {
-		t.Fatalf("cdp off: switch %q msg %q", a.switchWay, a.msg)
+	if got := a.bufs[0].way; got != "engine" {
+		t.Fatalf("buffer reads with %q, want engine", got)
 	}
 	a.askCDP("vielleicht")
 	if !strings.Contains(a.msg, "cdp on oder cdp off") {

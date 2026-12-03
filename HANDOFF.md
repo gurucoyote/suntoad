@@ -2356,3 +2356,23 @@ Agenten.
 
 Offen (Ticket suntoad-y29): dasselbe für die Browser-Quelle. Eine Obscura-Sitzung
 neben einer Engine-Sitzung braucht die Quelle am Puffer statt an a.sess.
+
+## Obscura je Puffer, neben der Engine (03.12., 12:35)
+
+Die Leseweise hängt jetzt am Puffer: buffer.way ("engine" oder "cdp"), und
+:cdp on/off schaltet den Puffer vorne um statt das ganze Programm zu verlassen.
+Ein neuer Puffer nimmt die Weite des Laufs (-renderer=cdp/-cdp), sonst engine.
+:ls nennt sie je Puffer, etwa "1 [cdp] Example Domain" und "2 [engine] ...".
+
+Technisch: internal/browser hat LoadHTML, das fremdes HTML (das DOM, das obscura
+liefert) genauso auslegt wie eine geholte Seite; cmd/st/ways.go hält den Weg,
+startet obscura einmal (a.cdp) und benutzt es für alle cdp-Puffer.
+
+Belegt in tmux: Puffer 1 auf example.org mit :cdp on, dann :r - Status "cdp:
+reading https://example.org", obscura läuft (pid), die Seite steht da; Puffer 2
+über :onew example.com liest mit der Engine, beide gleichzeitig, :ls zeigt die
+Weisen. Ein zweiter Test hält fest, dass :cdp nur den Puffer umschaltet.
+
+Fallstrick für später: die Weite wird in command() vor dem switch entschieden,
+weil der case "cdp" im switch nicht griff (unerklärt, ein Fall für die nächste
+Sitzung, falls es wieder auftaucht).

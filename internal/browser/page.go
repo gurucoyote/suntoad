@@ -344,6 +344,26 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 	return p, nil
 }
 
+// LoadHTML lays out HTML that came from somewhere else. The headless browser
+// (cdp) hands over the DOM's HTML instead of the bytes the server sent, and from
+// there the way is the same as for a fetched page: one layout, the same links
+// and fields (suntoad-y29).
+func LoadHTML(ctx context.Context, s *fetch.Session, base, html, title string, cols int, log func(string)) (*Page, error) {
+	if strings.TrimSpace(html) == "" {
+		return nil, fmt.Errorf("%s: nothing to lay out", base)
+	}
+	p := &Page{Target: base, URL: base, baseURL: base, html: html, Title: title, log: log}
+	if p.Title == "" {
+		if t := docTitle(html); t != "" {
+			p.Title = t
+		}
+	}
+	if err := p.Relayout(ctx, s, cols); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
 // Relayout lays the page out again for cols columns. Used on a terminal
 // resize, so the text rewraps without fetching it again.
 func (p *Page) Relayout(ctx context.Context, s *fetch.Session, cols int) error {
