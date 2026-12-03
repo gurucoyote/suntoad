@@ -2591,3 +2591,23 @@ die WSL-Bruecke starten geht; der Prozess startete und lieferte eine pid.
 
 Naechster Schritt dort: ein minimales Windows-Programm, das nur die beiden
 Aufrufe macht und seine Fehlercodes in eine Datei unter %TEMP% schreibt.
+
+## ConPTY: Befund mit einem Pruefprogramm (03.12., 17:30)
+
+WSL kann Windows-Programme starten, also habe ich ConPTY isoliert geprueft:
+/root/.hermes/cache/scratch/conptyprobe/main.go, gebaut mit GOOS=windows und als
+.exe ueber die Bruecke gestartet, Protokoll nach %TEMP%\st-conpty-probe.log.
+
+Ergebnis: CreatePseudoConsole hr=0x0, InitAttr/UpdateAttr ok, STARTUPINFOEX mit
+cb=112 (Go sizeof syscall.StartupInfo = 104), CreateProcessW ok mit pid - aber
+das Kind stirbt sofort mit 0xC0000142 (STATUS_DLL_INIT_FAILED), es liest nichts
+und schreibt nichts. Gegentest im selben Programm: ohne Pseudokonsole
+(syscall.CreateProcess, cmd.exe /c echo) laeuft das Kind mit Exit 0 durch.
+
+Damit ist es kein allgemeines Interop-Problem, sondern ConPTY spezifisch; am
+plausibelsten startet conhost in dieser Sitzung nicht. Naechster Schritt: dasselbe
+Programm auf einer echten Windows-Konsole laufen lassen (cmd.exe auf dem Desktop),
+Protokoll ansehen; erst dann pty_windows.go bauen.
+
+Im Baum steht weiter nur die Naht (shellTerm) und der Windows-Stub; pty_windows.go
+ist nicht im Repo.
