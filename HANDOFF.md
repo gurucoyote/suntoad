@@ -2628,3 +2628,22 @@ braucht es zusaetzlich eine echte Desktop-Sitzung (Doppelklick auf das .exe).
 ConPTY-Befund bleibt: Kind stirbt mit 0xC0000142, auch wenn der Start ueber
 cmd.exe geht (dreimal geprueft). Ob das die Interop-Sitzung ist oder ein Fehler
 im Aufruf, entscheidet ein Lauf auf dem Desktop.
+
+## ConPTY: grosser Schritt, Konsole verstummt noch (03.12., 17:50)
+
+Der Durchbruch: PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE nimmt den Handle SELBST als
+Wert, nicht die Adresse des Handles. Mit der Adresse starb das Kind sofort mit
+0xC0000142 (STATUS_DLL_INIT_FAILED); das war der Fehler, der auch auf dem Desktop
+auftrat, also kein Interop-Problem. Ausserdem: CreateProcessW direkt rufen (Go
+setzt Cb auf sizeof STARTUPINFO und ignoriert dann die Attributliste), und dem
+Kind KEINE Standardhandles geben - sonst schreibt es an der Konsole vorbei.
+
+Danach antwortet die Konsole: 54 Bytes Banner kommen an. Dann bricht das Lesen
+ab ("Das Handle ist ungültig"), und der Shell-Puffer bleibt leer. Vermutlich
+beendet sich cmd.exe gleich wieder (Konsole ohne Client) oder die Rohrenden
+werden geschlossen; offen. pty_windows.go samt Test liegt als Arbeitsstand in
+/root/.hermes/cache/scratch/pty_windows_work.go und ist NICHT im Baum.
+
+Pruefwerkzeug: /root/.hermes/cache/scratch/conptyprobe/main.go plus
+scripts/winrun.sh (kopiert .exe in den Windows-Temp-Ordner, startet ueber
+cmd.exe, gibt den Bericht aus). So wird Windows-Code von hier geprueft.
