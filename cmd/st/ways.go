@@ -1,93 +1,162 @@
 package main
 
-// A buffer reads either with our own browser (the engine) or through the
-// headless one (obscura via CDP). Which one is the buffer's own business: one
-// buffer can show a page obscura rendered while another shows one the engine
-// laid out (suntoad-y29). The way travels with the buffer, so :b returns to a
-// page in the way it was read.
+// The reader of a buffer is looked up by name. A buffer carries the name
+// ("engine", "cdp"), the app carries the table, and loading asks the table: a
+// third reader is one entry, not another branch in the loading path
+// (suntoad-y29).
+//
+// The connections live in the entries: two buffers with the same name share a
+// session, two with different names do not.
 
 import (
 	"context"
 	"fmt"
 	"strings"
 
+	"suntoad/fetch"
 	"suntoad/internal/browser"
 )
 
-// wayName is what the list and the status line call a way.
-func wayName(way string) string {
-	if way == "cdp" {
-		return "cdp (obscura)"
-	}
-	return "engine"
+// renderer is one way of getting HTML into lines.
+type renderer interface {
+	// Name is the key a buffer carries.
+	Name() string
+	// Label is what the status line calls it.
+	Label() string
+	// Load reads target and lays it out for cols columns.
+	Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error)
 }
 
-// wayOf says how the buffer in front reads.
-func (a *app) wayOf() string {
-	if len(a.bufs) > 0 && a.cur < len(a.bufs) && a.bufs[a.cur] != nil && a.bufs[a.cur].way != "" {
-		return a.bufs[a.cur].way
-	}
-	if a.defaultWay != "" {
-		return a.defaultWay
-	}
-	return "engine"
+// engineRenderer is our own browser: it fetches the bytes and lays them out.
+type engineRenderer struct{ sess *fetch.Session }
+
+func (r *engineRenderer) Name() string  { return "engine" }
+func (r *engineRenderer) Label() string { return "engine" }
+
+func (r *engineRenderer) Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error) {
+	return browser.LoadWith(ctx, r.sess, target, cols, log)
 }
 
-// loadWay reads target the way this buffer reads: the engine fetches the bytes
-// and lays them out, cdp lets obscura build the DOM and lays out its HTML.
-func (a *app) loadWay(ctx context.Context, way, target string, cols int, log func(string)) (*browser.Page, error) {
-	if way != "cdp" {
-		return browser.LoadWith(ctx, a.sess, target, cols, log)
-	}
+// cdpRenderer is the headless browser: obscura builds the DOM and our engine
+// lays its HTML out. Obscura is started on first use and then shared by every
+// buffer that reads this way.
+type cdpRenderer struct {
+	sess   *cdpSession
+	engine *fetch.Session
+}
+
+func (r *cdpRenderer) Name() string  { return "cdp" }
+func (r *cdpRenderer) Label() string { return "cdp (obscura)" }
+
+func (r *cdpRenderer) Load(ctx context.Context, target string, cols int, log func(string)) (*browser.Page, error) {
 	if log != nil {
 		log("cdp: " + target)
 	}
-	if a.cdp == nil {
+	if r.sess == nil {
 		sess, err := openCDP(ctx, "", target, cols)
 		if err != nil {
 			return nil, err
 		}
-		a.cdp = sess
-	} else if err := a.cdp.Navigate(ctx, cdpAddress(target)); err != nil {
+		r.sess = sess
+	} else if err := r.sess.Navigate(ctx, cdpAddress(target)); err != nil {
 		return nil, err
 	}
-	html, err := a.cdp.page.HTML(ctx)
+	html, err := r.sess.page.HTML(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("cdp: HTML: %w", err)
 	}
-	base := a.cdp.page.URL()
+	base := r.sess.page.URL()
 	if base == "" {
 		base = cdpAddress(target)
 	}
-	return browser.LoadHTML(ctx, a.sess, base, html, a.cdp.page.Title(), cols, log)
+	return browser.LoadHTML(ctx, r.engine, base, html, r.sess.page.Title(), cols, log)
 }
 
-// setWay switches the buffer in front to the other reader. The page is not
-// fetched again here: R does that, in the new way.
+// registerWays fills the table of readers this run offers.
+func (a *app) registerWays() {
+	a.ways = map[string]renderer{
+		"engine": &engineRenderer{sess: a.sess},
+		"cdp":    &cdpRenderer{engine: a.sess},
+	}
+	if a.defaultWay == "" {
+		a.defaultWay = "engine"
+	}
+}
+
+// wayName names a reader for people; an unknown name is said as it is.
+func (a *app) wayName(name string) string {
+	if r, ok := a.ways[name]; ok && r != nil {
+		return r.Label()
+	}
+	if name == "" {
+		return "engine"
+	}
+	return name
+}
+
+// wayOf says which reader the buffer in front asks for.
+func (a *app) wayOf() string {
+	if len(a.bufs) > 0 && a.cur < len(a.bufs) && a.bufs[a.cur] != nil && a.bufs[a.cur].way != "" {
+		return a.bufs[a.cur].way
+	}
+	return a.wayForNewBuffer()
+}
+
+// rendererFor answers the entry a buffer's name stands for. An unknown name
+// falls back to the engine, because a buffer must always be readable.
+func (a *app) rendererFor(name string) renderer {
+	if r, ok := a.ways[name]; ok && r != nil {
+		return r
+	}
+	if r, ok := a.ways["engine"]; ok && r != nil {
+		return r
+	}
+	// No table at all (a test, or a run that never registered): the engine is
+	// always there, because it is only a session and a layout.
+	return &engineRenderer{sess: a.sess}
+}
+
+// loadWay reads target with the reader the buffer asks for.
+func (a *app) loadWay(ctx context.Context, way, target string, cols int, log func(string)) (*browser.Page, error) {
+	r := a.rendererFor(way)
+	if r == nil {
+		return nil, fmt.Errorf("keine Leseweise eingerichtet")
+	}
+	return r.Load(ctx, target, cols, log)
+}
+
+// setWay switches the buffer in front to another reader. The page is not
+// fetched again here: :r does that, in the new way.
 func (a *app) setWay(way string) {
 	if len(a.bufs) == 0 || a.cur >= len(a.bufs) {
 		a.msg = "kein Puffer, keine Leseweise"
 		return
 	}
+	if _, ok := a.ways[way]; !ok {
+		a.msg = "diese Leseweise gibt es nicht: " + way
+		return
+	}
 	was := a.bufs[a.cur].way
 	a.bufs[a.cur].way = way
 	if was == way {
-		a.msg = "dieser Puffer liest schon mit " + wayName(way)
+		a.msg = "dieser Puffer liest schon mit " + a.wayName(way)
 		return
 	}
-	a.msg = "dieser Puffer liest jetzt mit " + wayName(way) + " - :r lädt die Seite neu"
+	a.msg = "dieser Puffer liest jetzt mit " + a.wayName(way) + " - :r lädt die Seite neu"
 }
 
 // wayLabel is the short mark the buffer list shows next to a buffer.
-func wayLabel(way string) string {
-	if way == "cdp" {
-		return "cdp"
+func (a *app) wayLabel(way string) string {
+	if r, ok := a.ways[way]; ok && r != nil {
+		return r.Name()
 	}
-	return "engine"
+	if way == "" {
+		return "engine"
+	}
+	return way
 }
 
-// wayForNewBuffer is the way a freshly opened buffer reads: the run's default,
-// unless the visitor said otherwise for this buffer before.
+// wayForNewBuffer is the way a freshly opened buffer reads: the run's default.
 func (a *app) wayForNewBuffer() string {
 	if a.defaultWay != "" {
 		return a.defaultWay
@@ -95,5 +164,13 @@ func (a *app) wayForNewBuffer() string {
 	return "engine"
 }
 
-// waySummary names both ways for the help page.
-func waySummary() string { return strings.Join([]string{wayName("engine"), wayName("cdp")}, ", ") }
+// waySummary names the ways for the help page.
+func (a *app) waySummary() string {
+	names := make([]string, 0, len(a.ways))
+	for _, key := range []string{"engine", "cdp"} {
+		if _, ok := a.ways[key]; ok {
+			names = append(names, a.wayName(key))
+		}
+	}
+	return strings.Join(names, ", ")
+}

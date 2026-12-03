@@ -356,8 +356,8 @@ type app struct {
 	quitArmedAt time.Time
 	// defaultWay is how a new buffer reads, set from -renderer/-cdp.
 	defaultWay string
-	// cdp is the headless browser, started once and used by every cdp buffer.
-	cdp *cdpSession
+	// ways is the table of readers a buffer can ask for by name (suntoad-y29).
+	ways map[string]renderer
 	// switchWay is set by :cdp: the loop leaves with a switchRequest and the
 	// other renderer takes the same address.
 	switchWay string
@@ -412,9 +412,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
 	// New buffers read the way this run was started (suntoad-y29).
 	a.defaultWay = startWay
-	if a.defaultWay == "" {
-		a.defaultWay = "engine"
-	}
+	a.registerWays()
 	// Grants live with the profile: another profile may allow other things.
 	a.perms = &perm.Store{Path: filepath.Join(prof.Dir(), "permissions.json")}
 	a.keys = a.buildKeymap()

@@ -44,7 +44,8 @@ func TestInitialWay(t *testing.T) {
 // TestEngineAsksForCDP: :cdp switches the buffer in front, not the whole run -
 // another buffer keeps its own reader (suntoad-y29).
 func TestEngineAsksForCDP(t *testing.T) {
-	a := &app{page: &browser.Page{URL: "https://x.test/seite"}, bufs: []*buffer{{page: &browser.Page{URL: "https://x.test/seite"}}}}
+	a := &app{page: &browser.Page{URL: "https://x.test/seite"}, bufs: []*buffer{{page: &browser.Page{URL: "https://x.test/seite"}}},
+		ways: map[string]renderer{"engine": &fakeRenderer{name: "engine"}, "cdp": &fakeRenderer{name: "cdp"}}}
 	a.askCDP("")
 	if got := a.bufs[0].way; got != "cdp" {
 		t.Fatalf("buffer reads with %q, want cdp", got)

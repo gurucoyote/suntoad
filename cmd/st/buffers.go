@@ -217,7 +217,7 @@ func (a *app) showBuffers() {
 			mark = "*"
 		}
 		items = append(items, browser.ListItem{
-			Text: fmt.Sprintf("%s %d  [%s] %s", mark, i+1, wayLabel(b.way), b.displayName()),
+			Text: fmt.Sprintf("%s %d  [%s] %s", mark, i+1, a.wayLabel(b.way), b.displayName()),
 		})
 	}
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})

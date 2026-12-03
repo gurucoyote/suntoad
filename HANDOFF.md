@@ -2376,3 +2376,19 @@ Weisen. Ein zweiter Test hält fest, dass :cdp nur den Puffer umschaltet.
 Fallstrick für später: die Weite wird in command() vor dem switch entschieden,
 weil der case "cdp" im switch nicht griff (unerklärt, ein Fall für die nächste
 Sitzung, falls es wieder auftaucht).
+
+## Registratur der Leseweisen (03.12., 13:50)
+
+buffer.way ist ein Name, die Anwendung haelt eine Tabelle Name -> renderer, und
+loadWay fragt die Tabelle. Ein dritter Renderer ist damit ein Eintrag, keine
+weitere Verzweigung: der Test TestRendererIsChosenByName haengt eine Attrappe
+unter dem Namen "dritte" ein und belegt, dass der Ladeweg sie nimmt.
+
+Die Verbindungen liegen in den Eintraegen: engineRenderer haelt unsere
+fetch.Session, cdpRenderer die eine Obscura (beim ersten Gebrauch gestartet, dann
+von allen cdp-Puffern geteilt). Ein Name, den niemand registriert hat, wird
+abgelehnt (:cdp mondlandung sagt es) und im Ladeweg faellt ein unbekannter Name
+auf die Engine zurueck, damit ein Puffer immer lesbar bleibt.
+
+Belegt: Zeile/cmd/st/ways_test.go (drei Tests), tmux R1: :cdp on, :r, obscura
+startet und liest; Word in Puffer 2 neben Webseite in Puffer 1 (Test 13:30).
