@@ -13,7 +13,7 @@ import (
 func TestRunningSessionIsMarked(t *testing.T) {
 	p := &picker{
 		harness: "claude@host",
-		running: "bbb",
+		running: map[string]bool{"bbb": true},
 		entries: []sessions.Entry{
 			{ID: "aaa", Last: time.Date(2026, 12, 2, 21, 0, 0, 0, time.UTC), LastText: "erste"},
 			{ID: "bbb", Last: time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC), LastText: "zweite"},

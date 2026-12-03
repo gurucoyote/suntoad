@@ -2331,3 +2331,28 @@ Nebenbei: die Wartezeit für das zweite Q ist von 1,5 auf 2 Sekunden gewachsen -
 für einen Screenreader-Nutzer ist schnelleres Doppeldrücken nicht verlässlich.
 Belegt: einzelnes Q fragt ("Q noch einmal beendet st"), das zweite innerhalb von
 zwei Sekunden beendet (tmux-Sitzung endet).
+
+## Mehrere Gespräche gleichzeitig (03.12., 12:10)
+
+Der Agentenzustand hing an der Anwendung (a.ai, a.live), deshalb konnte ein st
+nur ein Gespräch führen. Jetzt gehört er zum Puffer: buffers.go hat `conversation`
+(ai + live), und buffer.conv hält sie. a.ai/a.live bleiben die Zeiger auf das,
+was vorne liegt; switchBuffer setzt sie um, und die Verbindung des anderen
+Puffers läuft weiter, ihre Updates warten in live.q, bis er wieder vorne ist.
+
+Wichtig dabei: die Goroutine eines Gesprächs hält jetzt ihren eigenen Zeiger
+(live, ai als lokale Variablen), sonst hätte ein Hintergrund-Agent in den
+vorderen Puffer geschrieben. Ebenso: putPage() ersetzt keine buffer-Struktur
+mehr, sonst wäre das Gespräch beim Neuzeichnen abgefallen.
+
+Neu: :live <harness> öffnet ein zweites Gespräch in einem neuen Puffer,
+:sitzungen <harness> zeigt dessen Sitzungsliste. Belegt in tmux: hermes und lait
+gleichzeitig, beide antworten in ihrem eigenen Puffer ("eins" bzw. "zwei"), und
+beim Zurückschalten steht der alte Verlauf unverändert da.
+
+Falle für den Bediener: in einem laufenden Gespräch gehen Befehle nur mit
+vorangestelltem ! (:!live lait), sonst geht die Zeile als Nachricht an den
+Agenten.
+
+Offen (Ticket suntoad-y29): dasselbe für die Browser-Quelle. Eine Obscura-Sitzung
+neben einer Engine-Sitzung braucht die Quelle am Puffer statt an a.sess.

@@ -23,9 +23,9 @@ type picker struct {
 	// cwd is the directory the list was built for: a rebuild must keep it, or
 	// every redraw would fall back to the local directory and lose the filter.
 	cwd string
-	// running is the id of the session that is live in this st, so the list
-	// can say so instead of offering it as another conversation.
-	running string
+	// running holds the sessions that a buffer of this st is attached to, so
+	// the list can say so instead of offering them as another conversation.
+	running map[string]bool
 	// rows maps a display line to an entry; -1 for the header lines.
 	rows []int
 }
@@ -79,11 +79,11 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
 
-	a.pick = &picker{harness: name, entries: entries, all: all, running: a.liveSessionID(), cwd: cwd}
+	a.pick = &picker{harness: name, entries: entries, all: all, running: a.runningIDs(), cwd: cwd}
 	page := a.pick.build(cols, cwd, all)
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: "Sitzungen " + name}
+		a.putPage(page, "Sitzungen "+name)
 	}
 	if fallback {
 		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - zeige alle Verzeichnisse", name, cwd)
@@ -142,12 +142,12 @@ func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
 		}
 		text = cleanLine(text)
 		line := fmt.Sprintf("%s  %s", label, clipText(text, 110))
-		if e.ID != "" && e.ID == p.running {
+		if e.ID != "" && p.running[e.ID] {
 			line += " - läuft hier"
 		}
 		if all && e.Cwd != "" {
 			line = fmt.Sprintf("%s  [%s]  %s", label, shortCwd(e.Cwd), clipText(text, 90))
-			if e.ID != "" && e.ID == p.running {
+			if e.ID != "" && p.running[e.ID] {
 				line += " - läuft hier"
 			}
 		}
@@ -220,7 +220,7 @@ func (a *app) aiOpenPicked(cols int) bool {
 		}
 		a.setPage(page)
 		if a.bufs != nil {
-			a.bufs[a.cur] = &buffer{page: page, name: bufferName(page)}
+			a.putPage(page, bufferName(page))
 		}
 		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(sess.Blocks))
 		return true
@@ -250,7 +250,7 @@ func (a *app) aiOpenPicked(cols int) bool {
 	if page != nil {
 		a.setPage(page)
 		if a.bufs != nil {
-			a.bufs[a.cur] = &buffer{page: page, name: bufferName(page)}
+			a.putPage(page, bufferName(page))
 		}
 		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
 		return true
@@ -275,6 +275,24 @@ func (a *app) liveSessionID() string {
 	a.live.mu.Lock()
 	defer a.live.mu.Unlock()
 	return a.live.sid
+}
+
+// runningIDs is every session that a buffer of this st is attached to, not just
+// the one in front: with several conversations at once the list must mark them
+// all (suntoad-multi).
+func (a *app) runningIDs() map[string]bool {
+	ids := map[string]bool{}
+	for _, b := range a.bufs {
+		if b == nil || b.conv == nil || b.conv.live == nil {
+			continue
+		}
+		b.conv.live.mu.Lock()
+		if b.conv.live.sid != "" {
+			ids[b.conv.live.sid] = true
+		}
+		b.conv.live.mu.Unlock()
+	}
+	return ids
 }
 
 // sessionsOfLive opens the picker for the harness that is running here, so the

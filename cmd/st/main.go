@@ -417,8 +417,6 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	// -ai opens a stored conversation or the list of them (suntoad-ai-waehler).
 	if aiFlag != "" {
 		if h := liveHarness(aiFlag); h != "" {
-			a.bufs = []*buffer{{page: browser.BuiltPage("hermes, live", nil)}}
-			a.cur = 0
 			a.startLive(h, "", cols)
 			return a.loop(ctx)
 		}

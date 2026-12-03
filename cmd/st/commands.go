@@ -47,7 +47,26 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	name, rest := splitCommand(line)
 	switch name {
 	case "sitzungen", "sessions", "liste":
+		// A harness name picks whose list to show; without one it is the list
+		// of the harness running here.
+		if rest != "" {
+			h, dest := rest, ""
+			if i := strings.IndexByte(rest, '@'); i > 0 {
+				h, dest = rest[:i], rest[i+1:]
+			}
+			a.aiPicker(h, dest, a.pageWidth(), false)
+			return false, nil
+		}
 		a.sessionsOfLive(a.pageWidth())
+		return false, nil
+	case "live", "gespraech", "conversation":
+		// A new conversation in a new buffer: the running one keeps going
+		// behind its own buffer (suntoad-multi).
+		if rest == "" {
+			a.msg = ":live braucht ein Harness, etwa :live hermes oder :live lait"
+			return false, nil
+		}
+		a.startLive(rest, "", a.pageWidth())
 		return false, nil
 	case "fortsetzen", "weiter", "continue":
 		a.continueSession(a.pageWidth())

@@ -28,6 +28,17 @@ type buffer struct {
 	// mod is the file's timestamp when the page was loaded; zero for pages
 	// that did not come from a local file.
 	mod time.Time
+	// conv is the agent conversation this buffer carries, or nil for a plain
+	// document. Two buffers may hold two harnesses at once (suntoad-multi).
+	conv *conversation
+}
+
+// conversation is one agent session living in a buffer: what is on screen and
+// the connection behind it. Whoever leaves the buffer stays connected; the
+// updates wait in live.q until the buffer is in front again.
+type conversation struct {
+	ai   *aiView
+	live *liveState
 }
 
 // localPath is the file system path behind a file:// page, or "" for anything
@@ -90,6 +101,19 @@ func (b *buffer) displayName() string {
 	return bufferName(b.page)
 }
 
+// putPage shows page in the current buffer without throwing away what the
+// buffer carries: its conversation and the file's timestamp. Replacing the
+// struct would silently detach a running agent (suntoad-multi).
+func (a *app) putPage(page *browser.Page, name string) {
+	if len(a.bufs) == 0 || a.cur >= len(a.bufs) || a.bufs[a.cur] == nil {
+		return
+	}
+	a.bufs[a.cur].page = page
+	if name != "" {
+		a.bufs[a.cur].name = name
+	}
+}
+
 // saveBuffer writes the current page, cursor and stacks back into the list.
 func (a *app) saveBuffer() {
 	if len(a.bufs) == 0 || a.cur >= len(a.bufs) {
@@ -117,6 +141,16 @@ func (a *app) switchTo(i int) {
 	a.saveBuffer()
 	a.cur = i
 	b := a.bufs[i]
+	// Point at this buffer's conversation, or at nothing if it has none: the
+	// keys must never reach the agent of the buffer behind.
+	a.ai, a.live = nil, nil
+	if b.conv != nil {
+		a.ai, a.live = b.conv.ai, b.conv.live
+		// It may have answered while it was hidden; lay it out fresh.
+		if b.conv.ai != nil && b.conv.ai.sess != nil {
+			b.page = b.conv.ai.build(a.pageWidth())
+		}
+	}
 	a.page = b.page
 	a.hist, a.fwd = b.hist, b.fwd
 	a.view.Lines = b.page.Runes()
@@ -126,6 +160,9 @@ func (a *app) switchTo(i int) {
 	a.view.CursorRow = min(b.row, len(a.view.Lines)-1)
 	a.view.TopRow = b.top
 	a.view.EnsureBounds()
+	if b.conv != nil {
+		a.liveApply()
+	}
 	a.msg = fmt.Sprintf("Puffer %d: %s", i+1, b.displayName())
 	if changedOnDisk(b) {
 		a.msg += " - Datei auf der Platte geaendert, :reload laedt neu"
@@ -145,6 +182,7 @@ func (a *app) openInNewBuffer(ctx context.Context, target string) error {
 	a.saveBuffer()
 	a.bufs = append(a.bufs, &buffer{page: page, name: bufferName(page), mod: fileMod(page)})
 	a.cur = len(a.bufs) - 1
+	a.ai, a.live = nil, nil
 	a.hist, a.fwd = nil, nil
 	a.setPage(page)
 	a.msg = fmt.Sprintf("Puffer %d: %s - :ls zeigt alle, :b wechselt", a.cur+1, a.bufs[a.cur].name)

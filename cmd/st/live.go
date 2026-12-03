@@ -68,25 +68,24 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 			Time: time.Now(),
 		})
 	}
-	a.live = &liveState{answer: make(chan string, 1), target: harness}
-	a.ai = &aiView{sess: sess, roots: buildTree(sess), id: resumeID, harness: harness}
-	a.pick = nil
-	page := a.ai.build(cols)
-	a.setPage(page)
-	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
-	}
+	// The conversation belongs to the buffer it is opened in: a second buffer
+	// can hold a second harness while this one keeps running (suntoad-multi).
+	// a.ai and a.live stay the pointers to whatever is in front, so the rest of
+	// the program reads them the way it always did.
+	live := &liveState{answer: make(chan string, 1), target: harness}
+	ai := &aiView{sess: sess, roots: buildTree(sess), id: resumeID, harness: harness}
+	a.startConversation(&conversation{ai: ai, live: live}, title, cols)
 	a.msg = "starte " + strings.Join(mustACPCmd(harness), " ") + " ..."
 
 	h := acp.Handler{
 		Update: func(u acp.Update) {
-			a.live.mu.Lock()
-			a.live.q = append(a.live.q, u)
-			a.live.mu.Unlock()
+			live.mu.Lock()
+			live.q = append(live.q, u)
+			live.mu.Unlock()
 			a.postLive()
 		},
 		Permission: func(p acp.Permission) string {
-			key := perm.Key("hermes", p.Tool, p.Target)
+			key := perm.Key(harness, p.Tool, p.Target)
 			if a.perms.Allowed(key) {
 				// st remembered a yes; answer in the agent's own words.
 				for _, o := range p.Options {
@@ -99,43 +98,43 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 				}
 				return "allow_once"
 			}
-			a.live.mu.Lock()
-			a.live.perm = &p
-			a.live.asked = true
-			a.live.mu.Unlock()
+			live.mu.Lock()
+			live.perm = &p
+			live.asked = true
+			live.mu.Unlock()
 			a.postLive()
 			// The dialog waits for the visitor; a timeout and a closed browser
 			// both mean no. Silence must never be taken for permission.
 			select {
-			case ans := <-a.live.answer:
+			case ans := <-live.answer:
 				if ans == "" {
 					return "reject_once"
 				}
 				return ans
 			case <-time.After(10 * time.Minute):
 				return "reject_once"
-			case <-a.live.cl.Closed():
+			case <-live.cl.Closed():
 				return "reject_once"
 			}
 		},
 	}
 	argv, argvErr := acpCommand(harness)
 	if argvErr != nil {
-		a.liveFailed(argvErr.Error())
+		a.failTo(live, argvErr.Error())
 		return
 	}
 	go func() {
 		ctx := context.Background()
 		cl, err := acp.Start(ctx, h, argv[0], argv[1:]...)
 		if err != nil {
-			a.liveFailed(fmt.Sprintf("%s startet nicht: %v", argv[0], err))
+			a.failTo(live, fmt.Sprintf("%s startet nicht: %v", argv[0], err))
 			return
 		}
-		a.live.mu.Lock()
-		a.live.cl = cl
-		a.live.mu.Unlock()
+		live.mu.Lock()
+		live.cl = cl
+		live.mu.Unlock()
 		if err := cl.Initialize(ctx); err != nil {
-			a.liveFailed(fmt.Sprintf("ACP initialize: %v", err))
+			a.failTo(live, fmt.Sprintf("ACP initialize: %v", err))
 			return
 		}
 		sid := resumeID
@@ -143,44 +142,69 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 			// The id is known before the agent has replayed anything, and a big
 			// history can keep session/load busy for minutes. Attach now, let
 			// the replay finish in the background.
-			a.live.mu.Lock()
-			a.live.sid = sid
-			a.live.loading = true
-			a.live.mu.Unlock()
+			live.mu.Lock()
+			live.sid = sid
+			live.loading = true
+			live.mu.Unlock()
 			a.msg = "Sitzung wird fortgesetzt: Verlauf lädt, die nächste Nachricht geht schon"
-			a.liveNote(a.msg)
+			a.noteTo(live, a.msg)
 			go func() {
 				lctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 				defer cancel()
 				err := a.resume(lctx, cl, harness, sid, cwd)
-				a.live.mu.Lock()
-				a.live.loading = false
-				a.live.mu.Unlock()
+				live.mu.Lock()
+				live.loading = false
+				live.mu.Unlock()
 				if err != nil {
-					a.liveNote(fmt.Sprintf("fortsetzen meldet: %v", err))
+					a.noteTo(live, fmt.Sprintf("fortsetzen meldet: %v", err))
 					return
 				}
-				a.liveNote("Sitzung fortgesetzt. : schreibt die nächste Nachricht")
+				a.noteTo(live, "Sitzung fortgesetzt. : schreibt die nächste Nachricht")
 			}()
 		}
 		if sid == "" {
 			var err error
 			sid, err = cl.NewSession(ctx, cwd)
 			if err != nil {
-				a.liveFailed(fmt.Sprintf("ACP session/new: %v", err))
+				a.failTo(live, fmt.Sprintf("ACP session/new: %v", err))
 				return
 			}
 		}
-		a.live.mu.Lock()
-		a.live.sid = sid
-		a.live.loading = false
-		a.live.mu.Unlock()
+		live.mu.Lock()
+		live.sid = sid
+		live.loading = false
+		live.mu.Unlock()
 		if resumeID != "" {
-			a.liveNote("Sitzung fortgesetzt. : schreibt die nächste Nachricht")
+			a.noteTo(live, "Sitzung fortgesetzt. : schreibt die nächste Nachricht")
 		} else {
-			a.liveNote("bereit. : schreibt eine Nachricht, Ctrl+D sendet")
+			a.noteTo(live, "bereit. : schreibt eine Nachricht, Ctrl+D sendet")
 		}
 	}()
+}
+
+// startConversation puts a new agent conversation into a buffer and brings it
+// to the front. The buffer that was in front keeps its own conversation and
+// keeps running behind; :b comes back to it (suntoad-multi).
+func (a *app) startConversation(c *conversation, title string, cols int) {
+	page := c.ai.build(cols)
+	b := &buffer{page: page, name: title, conv: c}
+	a.saveBuffer()
+	// A transcript on screen that is about to become live is replaced, not
+	// duplicated: the same conversation must not sit in two buffers.
+	replace := a.ai != nil && a.bufs != nil && a.cur < len(a.bufs)
+	if replace && a.bufs[a.cur] != nil && a.bufs[a.cur].conv != nil {
+		replace = false
+	}
+	if replace {
+		a.bufs[a.cur] = b
+	} else {
+		a.bufs = append(a.bufs, b)
+		a.cur = len(a.bufs) - 1
+	}
+	a.ai, a.live = c.ai, c.live
+	a.pick = nil
+	a.hist, a.fwd = nil, nil
+	a.setPage(page)
 }
 
 // postLive wakes the key loop.
@@ -191,7 +215,30 @@ func (a *app) postLive() {
 	a.scr.PostEvent(&eventLive{EventTime: tcell.EventTime{}})
 }
 
-// liveNote writes a line into the conversation as a note from the program.
+// noteTo writes a line into that conversation as a note from the program. The
+// conversation may not be the one in front: its buffer still gets the line.
+func (a *app) noteTo(l *liveState, text string) {
+	l.mu.Lock()
+	l.q = append(l.q, acp.Update{Kind: "note", Text: text})
+	l.mu.Unlock()
+	a.postLive()
+}
+
+func (a *app) statusTo(l *liveState, text string) {
+	l.mu.Lock()
+	l.q = append(l.q, acp.Update{Kind: "status", Text: text})
+	l.mu.Unlock()
+	a.postLive()
+}
+
+func (a *app) failTo(l *liveState, text string) {
+	l.mu.Lock()
+	l.q = append(l.q, acp.Update{Kind: "error", Text: text})
+	l.mu.Unlock()
+	a.postLive()
+}
+
+// liveNote writes a line into the conversation in front.
 func (a *app) liveNote(text string) {
 	a.live.mu.Lock()
 	a.live.q = append(a.live.q, acp.Update{Kind: "note", Text: text})
@@ -234,7 +281,7 @@ func (a *app) liveApply() {
 		page := a.permDlg.build(a.pageWidth())
 		a.setPage(page)
 		if a.bufs != nil {
-			a.bufs[a.cur] = &buffer{page: page, name: "Freigabe"}
+			a.putPage(page, "Freigabe")
 		}
 		a.view.CursorRow = firstChoiceRow(a.permDlg)
 		a.msg = "Freigabe: Enter entscheidet, Esc lehnt ab"
@@ -305,7 +352,7 @@ func (a *app) liveApply() {
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
+		a.putPage(page, a.liveName())
 	}
 	if follow {
 		// To the start of the newest block.
@@ -369,7 +416,7 @@ func (a *app) liveRedraw() {
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
+		a.putPage(page, a.liveName())
 	}
 	a.view.EnsureBounds()
 }
@@ -400,7 +447,7 @@ func (a *app) liveSend(text string) {
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
-		a.bufs[a.cur] = &buffer{page: page, name: a.liveName()}
+		a.putPage(page, a.liveName())
 	}
 	a.msg = "gesendet, der Agent arbeitet ..."
 
