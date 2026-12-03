@@ -2647,3 +2647,74 @@ werden geschlossen; offen. pty_windows.go samt Test liegt als Arbeitsstand in
 Pruefwerkzeug: /root/.hermes/cache/scratch/conptyprobe/main.go plus
 scripts/winrun.sh (kopiert .exe in den Windows-Temp-Ordner, startet ueber
 cmd.exe, gibt den Bericht aus). So wird Windows-Code von hier geprueft.
+
+## Handoff 03.12., 17:45 - wo wir stehen
+
+### Fertig und belegt (heute)
+
+- **Shell-Puffer mit Jobkontrolle.** Shell startet mit `set -m`. Strg-Z stoppt
+  den Vordergrund-Job, die Shell meldet `[1]+ Stopped ...` und nimmt die Zeile
+  zurueck (pump erkennt "Stopped"/"Suspended"). `:jobs` listet, `:fg 1` holt
+  zurueck. Eingebaute Befehle (fg, bg, jobs, cd, set, export, unset, alias,
+  wait) laufen NICHT in einer Subshell, sonst kann fg den Job nicht uebernehmen
+  (`builtinLine`, `wrapCommand`). Belegt in tmux: less, Strg-Z, `:jobs`,
+  `:fg 1`, Schirm wieder da, `q` beendet.
+- **Strg-Z allein** (vorher): anhalten mit SIGTSTP an die Prozessgruppe, `:fg`
+  mit SIGCONT.
+- **Rohzeichen, Live-Ansicht, PTY** (frueher heute): Tasten gehen an das
+  laufende Programm, `Ctrl-\` holt st zurueck; Schirm wird alle 200 ms
+  abgefragt; less und vim laufen auf einem eigenen PTY.
+- **Naht fuer mehrere Plattformen.** `shellTerm` (Run, Keys, Screen, Running,
+  Dir, Pid, Resize, Close) ist der Vertrag; `buffer.term` ist diese
+  Schnittstelle. Je Plattform: `startShell`, `wrapCommand`, `setWindow`,
+  `signalGroup` - echt in `pty_linux.go`, Stubs in `pty_other.go` (!linux).
+  `GOOS=windows go build ./...` ist gruen; dort sagt der Shell-Puffer klar, dass
+  das Terminal fehlt.
+- **Pruefweg fuer Windows-Code.** `scripts/winrun.sh <exe> [log] [args]`
+  kopiert ein .exe in den Windows-Temp-Ordner, startet es ueber cmd.exe und gibt
+  den Bericht aus, den das Programm geschrieben hat. Windows-Code schreibt sein
+  Protokoll also immer auf die Platte.
+- **Alle Tests gruen**: `go build ./...`, `go vet ./...`, `go test ./...`.
+  Binaries `st`, `html2pdf`, `stocr` im Wurzelverzeichnis neu gebaut.
+
+### ConPTY: zwei Fehler gefunden, der dritte offen
+
+1. **Behoben (Erkenntnis):** `PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE` nimmt den
+   HANDLE SELBST als Wert, nicht die Adresse. Mit der Adresse stirbt das Kind
+   sofort mit `0xC0000142` (STATUS_DLL_INIT_FAILED) - auch auf dem echten
+   Desktop, also kein Interop-Problem.
+2. **Behoben (Erkenntnis):** `CreateProcessW` direkt ueber LazyDLL rufen, weil
+   Go's `syscall.CreateProcess` `Cb` auf `sizeof(STARTUPINFO)` setzt und die
+   Attributliste dann ignoriert. `Cb` muss `sizeof(STARTUPINFOEX)` sein (112).
+   Dem Kind KEINE Standardhandles geben, sonst schreibt es an der Konsole vorbei.
+3. **Offen:** Danach meldet sich die Konsole (54 Bytes Banner), aber das Lesen
+   bricht mit "Das Handle ist ungueltig" ab, der Puffer bleibt leer. Verdacht:
+   cmd.exe endet gleich wieder, oder die Rohrenden werden zu frueh geschlossen.
+   Naechster Schritt: in `startShell` nach dem Start `GetExitCodeProcess` pollen
+   und den Code ins Protokoll schreiben; dann weiss man, ob das Kind stirbt.
+
+Der Arbeitsstand liegt als `/root/.hermes/cache/scratch/pty_windows_work.go`
+(NICHT im Baum). Das Pruefprogramm: `/root/.hermes/cache/scratch/conptyprobe/`,
+Berichte unter `%TEMP%\st-conpty-probe.log` bzw. `st-conpty-win.log`.
+
+### Was bewusst NICHT im Baum ist
+
+`pty_windows.go` ist entfernt, weil es nicht funktioniert; Windows baut mit dem
+Stub. Wer den Versuch wieder aufnimmt, holt die Datei aus dem Scratch und baut
+den Test `pty_windows_test.go` zurueck (Muster stand schon: `startShell` in
+`C:\Windows\Temp`, `echo hallo`, `cd`, `cd` lesen, Bericht nach
+`%TEMP%\st-win-test.log`).
+
+### Offene Tickets
+
+- `suntoad-59k` (P2) Shell-Puffer unter Windows / ConPTY - Stand im Ticket.
+- `suntoad-6x6` (P2) NVDA-Durchgang des ganzen Bildschirms.
+- `suntoad-pdk` (P3) dritte Renderer-Fassung (echtes Chrome).
+- `GOOS=darwin` bricht unabhaengig in `internal/render/cdp/process_unix.go` an
+  `Pdeathsig` (nicht der Shell-Puffer).
+
+### Naechster Schritt
+
+ConPTY-Punkt 3: Kind-Lebenszeichen und Exit-Code ins Protokoll, dann entscheiden,
+ob das Rohrende zu frueh zu ist oder cmd.exe stirbt. Danach `pty_windows.go`
+zurueckholen, Windows-Test ueber `scripts/winrun.sh` gruen machen, Ticket zu.
