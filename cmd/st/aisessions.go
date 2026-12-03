@@ -5,6 +5,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"suntoad/internal/browser"
 	"suntoad/internal/sessions"
@@ -96,6 +97,7 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 // build draws the list. Each line says when, then the last thing that was said
 // - the end of a session identifies it better than its beginning.
 func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
+	now := time.Now()
 	lines := make([]browser.Line, 0, len(p.entries)+6)
 	rows := make([]int, 0, len(p.entries)+6)
 	add := func(text string, heading, entry int) {
@@ -112,11 +114,19 @@ func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
 		where = "alle Verzeichnisse"
 	}
 	add(fmt.Sprintf("%s | a zeigt alle, / sucht, Enter öffnet", where), 0, -1)
+	add("offen heißt: kein Ende vermerkt; die Zeit daneben sagt, wie lange dort niemand geschrieben hat", 0, -1)
 	add("", 0, -1)
 	for i, e := range p.entries {
 		label := e.Last.Format("02.01. 15:04")
 		if e.Last.IsZero() {
 			label = "unbekannt"
+		} else {
+			label += ", " + idleText(e.Last, now)
+		}
+		// "offen" heisst: das Harness hat kein Ende vermerkt. Zusammen mit der
+		// Idle-Zeit sieht man, ob dort noch jemand arbeiten koennte.
+		if e.Open {
+			label += ", offen"
 		}
 		text := e.LastText
 		if text == "" {
@@ -248,4 +258,27 @@ func (a *app) sessionsOfLive(cols int) {
 		harness, dest = target[:i], target[i+1:]
 	}
 	a.aiPicker(harness, dest, cols, false)
+}
+
+// idleText says how long ago the session last spoke. It is the only hint about
+// whether somebody is working in it: a harness tells nobody (measured
+// 2026-12-03: a second process reports "saved" while the first runs a tool).
+func idleText(last, now time.Time) string {
+	if last.IsZero() {
+		return ""
+	}
+	d := now.Sub(last)
+	switch {
+	case d < 0:
+		return "gerade"
+	case d < time.Minute:
+		return "gerade eben"
+	case d < time.Hour:
+		return fmt.Sprintf("vor %d Min.", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("vor %d Std.", int(d.Hours()))
+	case d < 48*time.Hour:
+		return "gestern"
+	}
+	return fmt.Sprintf("vor %d Tagen", int(d.Hours()/24))
 }

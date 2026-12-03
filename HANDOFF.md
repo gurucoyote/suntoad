@@ -2250,3 +2250,27 @@ terminal-Aufrufe, API-Aufrufe 64-66 in derselben id). Zwei Prozesse auf einer
 Sitzung heisst zwei Agenten. Abgebrochen und die verwaisten ssh-Prozesse
 beendet. Vor dem naechsten Schritt braucht es eine Sperre: eine Sitzung, die
 schon laeuft, darf nicht ein zweites Mal angehaengt werden.
+
+## Sichtbarkeit statt Sperre (03.12.)
+
+Entschieden mit Martin: keine Merkdatei in fremden Konfigurationsbereichen
+(~/.claude, Hermes-Profil) und keine Sperre. Statt dessen Sichtbarkeit:
+
+- Jede Zeile der Sitzungsliste nennt die Idle-Zeit ("vor 12 Min.", "vor 3 Std.",
+  "gestern", "vor 5 Tagen"), also wie lange dort niemand geschrieben hat.
+- "offen" steht bei Sitzungen ohne Endeintrag (hermes: ended_at NULL). Claude
+  Code fuehrt kein Ende, dort steht kein "offen" - gesagt wird nur, was das
+  Harness belegt.
+- Kopfzeile der Liste erklaert das in einem Satz.
+
+Begruendung: es gibt keinen lesbaren Besitz. Gemessen am 03.12.: waehrend
+Prozess 1 in einer Sitzung "sleep 75" per Bash laufen liess, meldete Prozess 2
+fuer dieselbe Sitzung status "saved". Ein zweites st erkennt den fremden
+Schreiber also nicht vorher; es sieht ihn an der Idle-Zeit und am Verlauf und
+kann selbst entscheiden. Der echte Fehlerfall bleibt: ein st, das in einen
+laufenden Agenten hineinschreibt. Das wird nicht verhindert, nur sichtbar
+gemacht.
+
+Offen (bewusst nicht gebaut): Warnung, wenn die Sitzungsdatei ohne eigenes
+Senden waechst, mit anschliessendem vollstaendigem Nachladen des Verlaufs. Das
+ist die naechste Stufe, falls sich der 2x-st-Fall in der Praxis zeigt.

@@ -33,3 +33,47 @@ func TestRunningSessionIsMarked(t *testing.T) {
 		t.Fatalf("falsche Zeile markiert: %q", got[0])
 	}
 }
+
+// TestIdleTextSaysHowLongNobodyWrote: the idle time is the only sign of whether
+// somebody may still be working in an open session.
+func TestIdleTextSaysHowLongNobodyWrote(t *testing.T) {
+	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	cases := []struct {
+		last time.Time
+		want string
+	}{
+		{now.Add(-20 * time.Second), "gerade eben"},
+		{now.Add(-12 * time.Minute), "vor 12 Min."},
+		{now.Add(-3 * time.Hour), "vor 3 Std."},
+		{now.Add(-30 * time.Hour), "gestern"},
+		{now.Add(-5 * 24 * time.Hour), "vor 5 Tagen"},
+		{time.Time{}, ""},
+	}
+	for _, c := range cases {
+		if got := idleText(c.last, now); got != c.want {
+			t.Errorf("idleText(%v) = %q, want %q", c.last, got, c.want)
+		}
+	}
+}
+
+// TestOpenSessionSaysSo: without an end record the row must say "offen", next to
+// the idle time.
+func TestOpenSessionSaysSo(t *testing.T) {
+	p := &picker{
+		harness: "hermes",
+		entries: []sessions.Entry{{
+			ID: "x", Last: time.Now().Add(-2 * time.Hour), LastText: "letzte Aussage",
+			Open: true, OpenKnown: true,
+		}},
+	}
+	page := p.build(80, "/root/suntoad", false)
+	var row string
+	for _, l := range page.Lines {
+		if strings.Contains(l.Text, "letzte Aussage") {
+			row = l.Text
+		}
+	}
+	if !strings.Contains(row, "offen") || !strings.Contains(row, "vor 2 Std.") {
+		t.Fatalf("Zeile ohne offen/Idle: %q", row)
+	}
+}

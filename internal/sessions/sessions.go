@@ -35,6 +35,11 @@ type Entry struct {
 	Last     time.Time
 	Path     string
 	Size     int64
+	// Open says the harness never recorded an end for this session, so somebody
+	// may still be working in it. OpenKnown separates "ended" from "this
+	// harness does not say" - Claude Code keeps no end marker at all.
+	Open      bool
+	OpenKnown bool
 }
 
 // Source is one harness that keeps sessions on disk.
@@ -271,7 +276,8 @@ SELECT s.id, COALESCE(s.title,''), COALESCE(s.cwd,''), COALESCE(s.git_branch,'')
        COALESCE(s.last_activity_at, s.started_at),
        COALESCE((SELECT m.content FROM messages m
                  WHERE m.session_id = s.id AND m.role = 'assistant'
-                 ORDER BY m.id DESC LIMIT 1), '')
+                 ORDER BY m.id DESC LIMIT 1), ''),
+       CASE WHEN s.ended_at IS NULL OR s.ended_at = 0 THEN 1 ELSE 0 END
 FROM sessions s
 ORDER BY COALESCE(s.last_activity_at, s.started_at) DESC
 LIMIT 50;`
@@ -298,7 +304,8 @@ func (h Hermes) List(cwd string, all bool) ([]Entry, error) {
 		if len(f) < 6 {
 			continue
 		}
-		e := Entry{Harness: "hermes", ID: f[0], Title: f[1], Cwd: f[2], Branch: f[3]}
+		e := Entry{Harness: "hermes", ID: f[0], Title: f[1], Cwd: f[2], Branch: f[3], OpenKnown: true}
+		e.Open = len(f) > 6 && strings.TrimSpace(f[6]) == "1"
 		if secs, perr := parseFloat(f[4]); perr == nil {
 			e.Last = time.Unix(int64(secs), 0)
 		}
