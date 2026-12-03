@@ -2611,3 +2611,20 @@ Protokoll ansehen; erst dann pty_windows.go bauen.
 
 Im Baum steht weiter nur die Naht (shellTerm) und der Windows-Stub; pty_windows.go
 ist nicht im Repo.
+
+## Windows-Programme von hier starten: scripts/winrun.sh (03.12., 17:35)
+
+Windows-Code laesst sich hier bauen, aber nicht hier laufen. Deshalb gibt es
+jetzt scripts/winrun.sh: es kopiert ein .exe in den Windows-Temp-Ordner,
+startet es ueber cmd.exe und gibt den Bericht aus, den das Programm geschrieben
+hat. Jedes Windows-Programm, das geprueft werden soll, schreibt also sein
+Protokoll auf die Platte - das ist die einzige Spur, die ein Programm hinterlaesst,
+das ohne Bildschirm stirbt.
+
+Damit ist der Entwicklungsweg fuer Windows-Seite: .exe bauen (GOOS=windows),
+ueber winrun.sh starten, Bericht lesen. SpaeTESTENS bei ConPTY und Jobkontrolle
+braucht es zusaetzlich eine echte Desktop-Sitzung (Doppelklick auf das .exe).
+
+ConPTY-Befund bleibt: Kind stirbt mit 0xC0000142, auch wenn der Start ueber
+cmd.exe geht (dreimal geprueft). Ob das die Interop-Sitzung ist oder ein Fehler
+im Aufruf, entscheidet ein Lauf auf dem Desktop.
