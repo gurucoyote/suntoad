@@ -248,7 +248,7 @@ func TestMessageHeadersOpenTheirDetails(t *testing.T) {
 	s := treeSession()
 	v := &aiView{sess: s, roots: buildTree(s)}
 	closed := pageOf(v.build(80))
-	if !strings.Contains(closed, "[+] Du, ") {
+	if !strings.Contains(closed, "Du +") {
 		t.Errorf("keine Faltzeile am Prompt:\n%s", closed)
 	}
 	if strings.Contains(closed, "Zeit: ") {
@@ -269,7 +269,7 @@ func TestMessageHeadersOpenTheirDetails(t *testing.T) {
 	}
 	prompt.open = true
 	opened := pageOf(v.build(80))
-	if !strings.Contains(opened, "[-] Du, ") || !strings.Contains(opened, "Block ") {
+	if !strings.Contains(opened, "Du") || !strings.Contains(opened, "Block ") {
 		t.Errorf("aufgeklappt fehlen die Details:\n%s", opened)
 	}
 }

@@ -3037,3 +3037,25 @@ Gebaut (cmd/st/aiview.go):
 Belegt: TestTitleFoldsTheSessionFacts, TestMessageHeadersOpenTheirDetails, und im
 tmux: Enter auf dem Titel zeigt die Sitzungsdaten, Enter auf "[+] Assistent,
 04.12. 12:26" zeigt Zeit, Block 1 von 4, 30 Zeichen, 1 Zeile.
+
+## Stand 2026-12-04, 12:45: Die Kopfzeile sagt nur noch, wer spricht
+
+Martins Punkt: Klammern und Uhrzeit in der Kopfzeile werden Zeichen fuer Zeichen
+vorgelesen und nehmen den Fokus weg. Waehrend des Gespraechs will er nur wissen,
+wer spricht; die Details beim Aufklappen.
+
+Gebaut:
+- Kopfzeilen heissen nur "Du" und "Assistent"; ein " +" am Ende zeigt, dass sich
+  etwas aufklappen laesst (foldMark in cmd/st/aiview.go). Aufgeklappt steht "Du"
+  ohne Plus und darunter Zeit, Blocknummer und Umfang.
+- Der Seitentitel traegt das Plus ebenso, weil Enter darauf die Sitzungsdaten
+  zeigt.
+- Uhrzeit ist aus den Kopfzeilen raus (sie steht im aufgeklappten Teil).
+
+Belegt im tmux: Seite zeigt "kopf, live +", "Assistent +", "Du +", "test";
+Enter auf "Assistent +" zeigt "Assistent", Zeit, "Block 1 von 4",
+"30 Zeichen, 1 Zeile".
+
+Noch mit Klammern: die Gruppen "..." ([+] Denken, [+] Werkzeug, [+] Frühere
+Interaktionen, [+] Weitere Ausgaben). Martin hat dazu noch nichts gesagt; wenn
+sie auch stoeren, werden sie genauso zu "Denken +" usw.

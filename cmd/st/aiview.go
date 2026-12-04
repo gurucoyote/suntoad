@@ -118,7 +118,7 @@ func buildTree(sess *transcript.Session) []*node {
 		case transcript.KindUser:
 			cur.children = append(cur.children, &node{
 				kind: nodeUser, block: i,
-				label: "Du, " + b.Time.Format("02.01. 15:04"),
+				label: "Du",
 			})
 		case transcript.KindAssistant:
 			// One header per run of prose, not per block: "Assistent, 12:22"
@@ -126,7 +126,7 @@ func buildTree(sess *transcript.Session) []*node {
 			// fragment would be noise again.
 			label := ""
 			if i == 0 || sess.Blocks[i-1].Kind != transcript.KindAssistant {
-				label = "Assistent, " + b.Time.Format("02.01. 15:04")
+				label = "Assistent"
 			}
 			cur.children = append(cur.children, &node{kind: nodeProse, block: i, label: label})
 		default:
@@ -341,7 +341,11 @@ func (v *aiView) build(cols int) *browser.Page {
 	}
 	// The title is the fold for the facts about the session: Enter on it shows
 	// directory, branch, time span and block count (Martin, 04.12.).
-	add(title, 1, v.info)
+	titleLine := title
+	if !v.info.open {
+		titleLine = title + " +"
+	}
+	add(titleLine, 1, v.info)
 	if v.info.open {
 		for _, p := range v.metaParts() {
 			add("  "+p, 0, v.info)
@@ -362,7 +366,7 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 	case nodeUser:
 		b := v.sess.Blocks[n.block]
 		add("", 0, n)
-		add(indent+foldMark(n)+n.label, 2, n)
+		add(indent+n.label+foldMark(n), 2, n)
 		v.messageDetailsOpen(n, b, indent, add)
 		add("", 0, n)
 		for _, l := range paragraphs(b.Text) {
@@ -373,7 +377,7 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 	case nodeProse:
 		b := v.sess.Blocks[n.block]
 		if n.label != "" {
-			add(indent+foldMark(n)+n.label, 2, n)
+			add(indent+n.label+foldMark(n), 2, n)
 			v.messageDetailsOpen(n, b, indent, add)
 		}
 		paras := paragraphs(b.Text)
@@ -449,13 +453,14 @@ func lineCount(n int) string {
 	return fmt.Sprintf("%d Zeilen", n)
 }
 
-// foldMark is the sign in front of a header that Enter opens: the same "[+]"
-// and "[-]" as every other fold, so a reader hears where a fold is.
+// foldMark is what a closed header ends with. A single " +" instead of the
+// "[+]" used elsewhere: brackets are read out one by one, and in a conversation
+// the reader wants the speaker, not punctuation (Martin, 04.12.).
 func foldMark(n *node) string {
 	if n.open {
-		return "[-] "
+		return ""
 	}
-	return "[+] "
+	return " +"
 }
 
 // messageDetailsOpen writes the facts about one message when its header is
