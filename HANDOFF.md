@@ -3172,3 +3172,13 @@ Cursor- und Farbfolgen.
 Nebenbei: der Freigabedialog wurde in Martins Sitzung erfolgreich bedient (er
 sieht brauchbar aus). Die dort laufende st-Sitzung hat allerdings angefangen,
 Code zu aendern - Martin hat sie beendet; gearbeitet wird in der Hermes-Sitzung.
+
+## Ablage der Screenreader-Regeln
+
+Die vier Regeln (Statuszeile, Eingabezeile ohne Volltext-Echo, zeilenweises
+Streaming, kurze Faltzeilen), die Messungen und das Messrezept stehen jetzt als
+eigene Datei im Skill suntoad-development: references/screenreader-terminal.md.
+Wer hier an der Anzeige arbeitet, liest die zuerst.
+
+Hinweis: SKILL.md ist an der Grenze von 100.000 Zeichen; neue Erklaerung gehoert
+deshalb in references/, nicht in den Rumpf.
