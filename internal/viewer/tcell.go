@@ -53,14 +53,16 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 		}
 	}
 
-	status := v.statusLineText(width)
-	status = uiwidth.PadOrTrim(status, width)
-	statusStyle := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)
-	for col, ch := range []rune(status) {
-		if col >= width {
-			break
+	if !v.OmitStatusRow {
+		status := v.statusLineText(width)
+		status = uiwidth.PadOrTrim(status, width)
+		statusStyle := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)
+		for col, ch := range []rune(status) {
+			if col >= width {
+				break
+			}
+			screen.SetContent(col, contentHeight, ch, nil, statusStyle)
 		}
-		screen.SetContent(col, contentHeight, ch, nil, statusStyle)
 	}
 
 	cursorRow := v.CursorRow - v.TopRow

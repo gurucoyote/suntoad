@@ -3149,3 +3149,26 @@ Zeilen vollstaendig erschienen.
 
 Ausserdem: die 120-ms-Drossel ist aus (liveLayout = 0); sie hat jede fertige
 Zeile noch einmal verzoegert.
+
+## Stand 2026-12-04, 19:30: Die Eingabezeile schreibt nur noch das neue Zeichen
+
+Martins Beobachtung: in st wird beim Tippen der komplette Eingabetext von vorne
+vorgelesen, in der Hermes-CLI bleibt es still. Genau dieses Problem hatten wir
+in lait schon (Skill lait-development, references/quiet-input-echo.md: bei jedem
+Tastendruck die ganze Zeile neu = NVDA liest alles ab dem ersten Zeichen).
+
+Messung wie dort (tmux pipe-pane, Bytes pro Tastendruck): vorher 58, 59, 60, 61,
+62 Byte - wachsend mit der Zeilenlaenge, und im Strom stand jedesmal der ganze
+Text. Ursache gefunden mit einer Zellenabfrage (GetContent) im draw:
+viewer.RenderScreen schrieb die letzte Zeile jeden Bildes mit Leerzeichen voll
+(Statuszeile, leer), der Prompt schrieb danach seinen Text darueber - tcell sah
+jede dieser Zellen als geaendert und schrieb die ganze Zeile neu.
+
+Fix: viewer.Viewer.OmitStatusRow; draw setzt es auf a.ps.Active. Solange die
+Eingabe offen ist, laesst die Seite die letzte Zeile in Ruhe.
+Gemessen danach: 50 Byte je Tastendruck, davon genau EIN Zeichen; der Rest sind
+Cursor- und Farbfolgen.
+
+Nebenbei: der Freigabedialog wurde in Martins Sitzung erfolgreich bedient (er
+sieht brauchbar aus). Die dort laufende st-Sitzung hat allerdings angefangen,
+Code zu aendern - Martin hat sie beendet; gearbeitet wird in der Hermes-Sitzung.

@@ -35,15 +35,20 @@ type Viewer struct {
 	Status          string
 	StatusLine      string
 	StatusLineDirty bool
-	Messages        []string
-	LastSearch      string
-	LastDir         int
-	LastSearchMode  SearchMode
-	BaseURL         string
-	BasePath        string
-	Document        *Document
-	EditingFile     string
-	EditingDirty    bool
+	// OmitStatusRow leaves the last row to the caller. The input line draws
+	// there: writing it from the page as well overwrites the prompt with spaces
+	// every frame, and then the prompt writes the whole line again - a
+	// screenreader reads it from the first character (Martin, 04.12.).
+	OmitStatusRow  bool
+	Messages       []string
+	LastSearch     string
+	LastDir        int
+	LastSearchMode SearchMode
+	BaseURL        string
+	BasePath       string
+	Document       *Document
+	EditingFile    string
+	EditingDirty   bool
 }
 
 const messageHistoryLimit = 50

@@ -815,6 +815,9 @@ func (a *app) draw() {
 		}
 	}
 	a.view.Status = status
+	// The input line owns the last row while it is open; the page must not
+	// write it, or the prompt ends up rewriting the whole line every frame.
+	a.view.OmitStatusRow = a.ps.Active
 	if err := a.view.RenderScreen(a.scr); err != nil {
 		return
 	}
