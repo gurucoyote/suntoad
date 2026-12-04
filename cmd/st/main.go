@@ -339,6 +339,10 @@ type app struct {
 	// pickSel is the entry under the cursor when it has no readable text (a
 	// database session): :fortsetzen can still continue it by its id.
 	pickSel *sessions.Entry
+	// title is the window title of the terminal, and startDir the directory it
+	// shows (the one st was started in).
+	title    *titleWriter
+	startDir string
 	// lastLayout is when the conversation page was laid out last; it spaces
 	// out the redraws of a streaming answer. layoutPending says a deferred
 	// layout is already on its way.
@@ -421,11 +425,17 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	// modifyOtherKeys sends it as a sequence, and ctrlEnterFilter turns that
 	// into one key.
 	defer askModifyOtherKeys()()
+	// The window title says what st is doing, for a reader who is in another
+	// window. It goes to /dev/tty, not through tcell.
+	titleOut := newTitleWriter()
+	defer titleOut.Close()
 
 	if w, _ := scr.Size(); w > 0 {
 		cols = w
 	}
-	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3}
+	startDir, _ := os.Getwd()
+	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3,
+		title: titleOut, startDir: startDir}
 	a.keyFilter = newCtrlEnterFilter(a.events)
 	// Whatever ends the session - Q, Ctrl-C, an error - the agents go with it.
 	defer a.shutdownAgents()
@@ -808,6 +818,7 @@ func (a *app) draw() {
 		w, h := a.scr.Size()
 		a.ps.Render(a.scr, h-1, w)
 	}
+	a.updateTitle()
 	a.scr.Show()
 }
 

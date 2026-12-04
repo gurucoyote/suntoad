@@ -3080,3 +3080,26 @@ Gebaut (cmd/st/aiview.go):
 
 Belegt: TestGroupLabelsStayShort (keine Klammern, hoechstens 22 Zeichen),
 TestEarlierTurnsAreOneShortLine, tmux ("eck, live +", "Assistent +", "Du +").
+
+## Stand 2026-12-04, 16:55: Fenstertitel mit Statusmarke
+
+Martins Auftrag: wie die gepatchte Hermes-CLI und lait soll st den Fenstertitel
+setzen, mit einem Icon, das den Zustand zeigt: "<marke> st <sitzung> <pfad>".
+
+Vorbilder gelesen:
+- hermes_cli/terminal_title.py: OSC 0 auf /dev/tty (nie stdout, weil dort Pipes
+  und Logs landen), Marken ✓ wartet / ⏳ arbeitet / ⚠ Freigabe offen, Marke nur
+  bei Aenderung schreiben, Clear beim Verlassen, Steuerzeichen rausfiltern.
+- lait internal/cli/title.go: dasselbe in Go (TitleWriter mit Set/Clear, ~-
+  Kuerzung, Schwanz eines langen Pfads behalten, isatty-Pruefung).
+
+Gebaut (cmd/st/title.go): titleWriter auf /dev/tty, OSC 0, Dedupe, Clear beim
+Ende; titleText(marke, name, pfad); clipRunes (Schwanz behalten, 40 Zeichen);
+displayPath (~); sanitizeTitle (C0/DEL/C1 raus). updateTitle() laeuft am Ende
+von draw() und waehlt die Marke: permDlg -> ⚠, laufender Zug -> ⏳, sonst ✓.
+Name ist der Seitentitel, Pfad das Startverzeichnis von st.
+
+Belegt im tmux ueber pane_title: "✓ st titel, live ~/suntoad", waehrend des
+Zuges "⏳ st titel, live ~/suntoad", danach wieder ✓. Dazu vier Tests (Form,
+Pfad-Kuerzung, Steuerzeichen, nur einmal schreiben, Marke je Zustand).
+Windows: kein /dev/tty, der Schreiber bleibt leer - dort passiert nichts.
