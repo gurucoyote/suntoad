@@ -3358,3 +3358,20 @@ Beispiel, wie die Seite jetzt aussieht (60 Spalten, ausgerollt):
 Mit ":focus aus" bleibt davon nur Du und Assistent samt Text.
 Waechter: TestTreeGroupsRunsAndTurns (kein Mantel), TestTheChangedPartStandsFirst,
 TestFocusLeavesTheThoughtsOut (Werkzeugzeile verschwindet mit).
+
+## Stand 2026-12-04, 23:35: Plan, den Browser an den Agenten zu geben
+
+Martins Frage: kann der Agent den Browser in st benutzen, ueber ACP?
+Antwort: ja, ueber MCP-Server, die st beim session/new mitgibt - der
+Hermes-ACP-Adapter bindet sie je Unterhaltung (acp_adapter/server.py,
+_register_session_mcp_servers). Der Plan steht in docs/design/mcp-browser.md,
+die Tickets unter dem Epic suntoad-28h:
+
+- suntoad-3md  MCP-Grundgeruest und Anbindung an session/new
+- suntoad-45r  seite_lesen und seite_links ueber die Warteschlange
+- suntoad-w71  oeffne, klick, zurueck im Agenten-Puffer
+- suntoad-k3b  formular und tabs, danach Aufraeumen
+
+Jeweils blockierend nacheinander. Offen und im Dokument als Frage an Martin
+notiert: eigener Agenten-Puffer oder der offene Puffer, und ob Formulare
+erlaubt bleiben. Gebaut ist noch nichts.
