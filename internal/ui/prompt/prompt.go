@@ -287,6 +287,17 @@ func (s *State) renderMulti(screen tcell.Screen, row, width int) {
 	screen.ShowCursor(ccol, r)
 }
 
+// Rows says how many rows the input takes at this width: one for the plain
+// line, more when the multi-line buffer wraps. The caller reserves them so the
+// page does not draw underneath.
+func (s *State) Rows(width int) int {
+	if !s.Multi {
+		return 1
+	}
+	lines, _, _ := s.multiLayout(width)
+	return max(len(lines), 1)
+}
+
 // multiLayout wraps the multi-line buffer and says where the cursor lands.
 func (s *State) multiLayout(width int) (lines []string, crow, ccol int) {
 	prefixW := uiwidth.StringWidth(s.Prefix) + 1

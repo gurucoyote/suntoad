@@ -17,7 +17,7 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("invalid terminal size")
 	}
-	contentHeight := max(height-1, 1)
+	contentHeight := max(height-1-v.ReservedRows, 1)
 
 	v.ensureVisible(width, contentHeight)
 	v.EnsureBounds()
@@ -25,8 +25,7 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	// Only the rows below the drawn content are blanked, not the whole screen.
 	// screen.Clear() marks every cell dirty, which defeats tcell's cell diff and
 	// repaints the whole screen on every frame - measured, that makes the bytes
-	// per keystroke grow with the document content (see the echo guard test
-	// TestEchoGuardInsertTypingStaysConstant). Setting the unused rows to spaces
+	// per keystroke grow with the document content. Setting the unused rows to spaces
 	// keeps the screen correct while letting Show() emit only the delta.
 	endRow := min(v.TopRow+contentHeight, len(v.Lines))
 	for row := endRow; row < v.TopRow+contentHeight; row++ {
@@ -53,7 +52,7 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 		}
 	}
 
-	if !v.OmitStatusRow {
+	if v.ReservedRows == 0 {
 		status := v.statusLineText(width)
 		status = uiwidth.PadOrTrim(status, width)
 		statusStyle := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)

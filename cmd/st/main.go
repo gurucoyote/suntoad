@@ -815,9 +815,14 @@ func (a *app) draw() {
 		}
 	}
 	a.view.Status = status
-	// The input line owns the last row while it is open; the page must not
-	// write it, or the prompt ends up rewriting the whole line every frame.
-	a.view.OmitStatusRow = a.ps.Active
+	// The input line owns the bottom rows while it is open - one row, or more
+	// as soon as it wraps. The page must not write them, or the prompt ends up
+	// rewriting the whole input after every keystroke.
+	a.view.ReservedRows = 0
+	if a.ps.Active {
+		w, h := a.scr.Size()
+		a.view.ReservedRows = min(a.ps.Rows(w)-1, max(h-2, 0))
+	}
 	if err := a.view.RenderScreen(a.scr); err != nil {
 		return
 	}

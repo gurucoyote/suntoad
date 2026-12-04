@@ -35,11 +35,12 @@ type Viewer struct {
 	Status          string
 	StatusLine      string
 	StatusLineDirty bool
-	// OmitStatusRow leaves the last row to the caller. The input line draws
-	// there: writing it from the page as well overwrites the prompt with spaces
-	// every frame, and then the prompt writes the whole line again - a
-	// screenreader reads it from the first character (Martin, 04.12.).
-	OmitStatusRow  bool
+	// ReservedRows are the rows at the bottom that the caller draws itself -
+	// the input line, which grows to several rows. The page must leave them
+	// alone: writing them from both sides makes tcell see every cell as changed
+	// and write the whole input again after each keystroke, so a screenreader
+	// reads it from the first character (Martin, 04.12.; same in lait).
+	ReservedRows   int
 	Messages       []string
 	LastSearch     string
 	LastDir        int

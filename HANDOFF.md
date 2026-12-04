@@ -3208,3 +3208,25 @@ Martins zwei Meldungen:
 
 Neuer Waechter: internal/viewer/statusrow_test.go (TestTheInputLineKeepsItsRow)
 haelt fest, dass die Seite die Eingabezeile nicht ueberschreibt.
+
+## Stand 2026-12-04, 20:12: Die Eingabe haelt ihren ganzen Block frei
+
+Martins Beobachtung: in der ersten Zeile ist beim Tippen Ruhe, ab der zweiten
+Zeile liest NVDA wieder alles von vorne.
+
+Gemessen (tmux pipe-pane, Breite 60): bis zum Umbruch 43 Byte je Taste, ab der
+zweiten Zeile 114 und mehr, und im Strom stand die ERSTE Zeile jedesmal komplett.
+Ursache: Viewer.OmitStatusRow schuetzte nur die letzte Zeile; die Eingabe
+braucht ab dem Umbruch zwei, und die vorletzte gehoert der Seite.
+
+Fix: Viewer.ReservedRows (Anzahl der Zeilen, die der Aufrufer malt) statt eines
+Schalters fuer eine Zeile. contentHeight = height-1-ReservedRows, Statuszeile nur
+bei ReservedRows == 0. draw setzt ReservedRows = a.ps.Rows(width)-1; prompt.Rows
+sagt, wie viele Zeilen die Eingabe bei dieser Breite braucht.
+Gemessen danach: 41 bis 43 Byte je Taste auch in der zweiten und dritten Zeile;
+nur der Umbruch selbst kostet einmalig ein Neuzeichnen (179 Byte).
+
+Waechter: internal/viewer/statusrow_test.go prueft beide Zeilen.
+
+Ein Testlauf ./... schlug einmal an TestSecondReadComesFromTheCache fehl
+(OCR-Modell: stream error, CANCEL vom Peer - Netz); einzeln wiederholt: gruen.
