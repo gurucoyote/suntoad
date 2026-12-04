@@ -158,3 +158,62 @@ func TestEarlierTurnsNameTheirSpan(t *testing.T) {
 		t.Errorf("label = %q", early.label)
 	}
 }
+
+// TestStreamingAnswerHoldsBackTheGrowingLine: while the answer arrives, its
+// last line stays off the screen - NVDA would read it again for every word
+// (lait's rule, Martin 04.12.). The line appears as soon as it is full, and
+// everything is there when the turn ends.
+func TestStreamingAnswerHoldsBackTheGrowingLine(t *testing.T) {
+	long := "Dieser Satz ist absichtlich so lang, dass er ueber mehrere Zeilen laeuft, " +
+		"und er endet dann mitten im Satz ohne Zeilenumbruch, damit die letzte Zeile " +
+		"noch waechst und waechst und noch nicht fertig ist"
+	s := &transcript.Session{Blocks: []transcript.Block{
+		{Kind: transcript.KindUser, Text: "los"},
+		{Kind: transcript.KindAssistant, Text: long},
+	}}
+	v := &aiView{sess: s, roots: buildTree(s)}
+
+	v.streamBlock = 1
+	streaming := v.build(40)
+	v.streamBlock = -1
+	done := v.build(40)
+
+	// With a short answer not even one line may show: the first line is a
+	// growing line too.
+	short := &transcript.Session{Blocks: []transcript.Block{
+		{Kind: transcript.KindUser, Text: "los"},
+		{Kind: transcript.KindAssistant, Text: "Ich sehe"},
+	}}
+	v2 := &aiView{sess: short, roots: buildTree(short), streamBlock: 1}
+	page := v2.build(40)
+	var texts []string
+	for _, l := range page.Lines {
+		texts = append(texts, l.Text)
+	}
+	if strings.Contains(strings.Join(texts, "\n"), "Ich sehe") {
+		t.Errorf("die erste, noch wachsende Zeile steht schon auf der Seite")
+	}
+	if len(streaming.Lines) != len(done.Lines)-1 {
+		t.Fatalf("streamend %d Zeilen, fertig %d: es muss genau die wachsende Zeile fehlen",
+			len(streaming.Lines), len(done.Lines))
+	}
+	// The block ends with an empty line of its own; the text is the one before.
+	lastText := ""
+	for i := len(done.Lines) - 1; i >= 0; i-- {
+		if done.Lines[i].Text != "" {
+			lastText = done.Lines[i].Text
+			break
+		}
+	}
+	if !strings.Contains(lastText, "fertig") {
+		t.Errorf("letzte Zeile fertig = %q", lastText)
+	}
+
+	// A newline at the end means the line is complete: nothing is held back.
+	s.Blocks[1].Text = long + "\n"
+	v.streamBlock = 1
+	withNewline := v.build(40)
+	if len(withNewline.Lines) != len(done.Lines) {
+		t.Errorf("mit Zeilenumbruch %d Zeilen, erwartet %d", len(withNewline.Lines), len(done.Lines))
+	}
+}

@@ -361,6 +361,27 @@ func (a *app) liveApply() {
 	}
 
 	sess.Last = time.Now()
+	// A busy agent sends its answer in many small pieces. Laying the page out
+	// for every piece makes the terminal (and a screenreader) work without
+	// pause, so updates are collected and redrawn at most every liveLayout.
+	a.ai.streamBlock = -1
+	if a.liveTurnRunning() && len(sess.Blocks) > 0 && sess.Blocks[len(sess.Blocks)-1].Kind == transcript.KindAssistant {
+		a.ai.streamBlock = len(sess.Blocks) - 1
+	}
+	// At most one layout per liveLayout: what arrives in between waits for the
+	// next one. The deadline stays where it is, so a stream that never pauses
+	// is still drawn every liveLayout instead of being postponed forever.
+	if wait := liveLayout - time.Since(a.lastLayout); wait > 0 && a.liveTurnRunning() {
+		if !a.layoutPending {
+			a.layoutPending = true
+			time.AfterFunc(wait, func() {
+				a.layoutPending = false
+				a.postLive()
+			})
+		}
+		return
+	}
+	a.lastLayout = time.Now()
 	keep := a.ai.nodeAt(a.view.CursorRow)
 	a.ai.roots = buildTree(sess)
 	page := a.ai.build(a.pageWidth())
@@ -385,6 +406,32 @@ func (a *app) liveApply() {
 		}
 	}
 	a.view.EnsureBounds()
+}
+
+// liveLayout is how often a streaming answer may be laid out again. Shorter
+// than a screenreader needs to read a line, so what arrives between two
+// layouts is one update.
+const liveLayout = 120 * time.Millisecond
+
+// liveTurnRunning reports whether the agent is working on a turn right now.
+func (a *app) liveTurnRunning() bool {
+	if a.live == nil {
+		return false
+	}
+	a.live.mu.Lock()
+	defer a.live.mu.Unlock()
+	return a.live.busy
+}
+
+// liveEnding reports whether the last update of this drain ended the turn: the
+// end must be drawn at once, not throttled.
+func (a *app) liveEnding() bool {
+	if a.live == nil {
+		return true
+	}
+	a.live.mu.Lock()
+	defer a.live.mu.Unlock()
+	return !a.live.busy
 }
 
 // cursorToEnd puts the reading cursor on the last line of the page: where the

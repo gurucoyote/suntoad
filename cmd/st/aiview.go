@@ -51,7 +51,35 @@ type node struct {
 }
 
 // aiView is the state behind one conversation page.
+// pageWriter collects the lines of one layout. It lives on the view while
+// build runs, so draw can hold back a streaming line without threading a
+// second callback through every branch.
+type pageWriter struct {
+	lines []browser.Line
+	rows  []*node
+	cols  int
+}
+
+// add writes text wrapped to the page width. dropLast keeps the final, still
+// growing line off the screen.
+func (w *pageWriter) add(text string, heading int, n *node, dropLast bool) {
+	wl := wrap(text, w.cols)
+	if dropLast && len(wl) > 0 {
+		wl = wl[:len(wl)-1]
+	}
+	for _, line := range wl {
+		w.lines = append(w.lines, browser.Line{Text: line, Heading: heading, Field: -1})
+		w.rows = append(w.rows, n)
+	}
+}
+
 type aiView struct {
+	// w collects the lines while build runs.
+	w *pageWriter
+	// streamBlock is the index of the block whose answer is still arriving;
+	// its last line is held back until it is full (-1 when nothing streams),
+	// because a growing line is read out again and again by a screenreader.
+	streamBlock int
 	// id, harness and dest say which stored session this is, so it can be
 	// continued later ("fortsetzen").
 	id      string
@@ -281,13 +309,13 @@ func foldLabel(n *node) string {
 
 // build lays the tree out for the given width.
 func (v *aiView) build(cols int) *browser.Page {
-	lines := make([]browser.Line, 0, 512)
-	rows := make([]*node, 0, 512)
+	// A line that is still growing is read out again and again by NVDA, so
+	// the last line of a streaming answer stays off the screen until it is
+	// full - the rule lait uses (Martin, 04.12.).
+	a := &pageWriter{cols: cols}
+	v.w = a
 	add := func(text string, heading int, n *node) {
-		for _, w := range wrap(text, cols) {
-			lines = append(lines, browser.Line{Text: w, Heading: heading, Field: -1})
-			rows = append(rows, n)
-		}
+		a.add(text, heading, n, false)
 	}
 
 	title := v.sess.Title
@@ -301,8 +329,8 @@ func (v *aiView) build(cols int) *browser.Page {
 	for _, n := range v.roots {
 		v.draw(n, 0, add)
 	}
-	v.rows = rows
-	return browser.BuiltPage(title, lines)
+	v.rows = a.rows
+	return browser.BuiltPage(title, a.lines)
 }
 
 // draw writes one node and, when it is open, its children.
@@ -321,8 +349,13 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 		return
 	case nodeProse:
 		b := v.sess.Blocks[n.block]
-		for _, l := range paragraphs(b.Text) {
-			add(indent+l, 0, n)
+		paras := paragraphs(b.Text)
+		// The answer still coming in: its last line waits until it is full,
+		// unless the text already ends with a newline there.
+		streaming := v.streamBlock == n.block && !strings.HasSuffix(b.Text, "\n")
+		for i, l := range paras {
+			last := i == len(paras)-1
+			v.w.add(indent+l, 0, n, streaming && last)
 		}
 		add("", 0, n)
 		return

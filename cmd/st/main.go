@@ -339,6 +339,11 @@ type app struct {
 	// pickSel is the entry under the cursor when it has no readable text (a
 	// database session): :fortsetzen can still continue it by its id.
 	pickSel *sessions.Entry
+	// lastLayout is when the conversation page was laid out last; it spaces
+	// out the redraws of a streaming answer. layoutPending says a deferred
+	// layout is already on its way.
+	lastLayout    time.Time
+	layoutPending bool
 	// keyFilter turns the terminal's Ctrl+Enter sequence into one key.
 	keyFilter *ctrlEnterFilter
 	// live is the running agent conversation; nil unless -ai live:<harness>.

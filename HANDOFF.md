@@ -2970,3 +2970,34 @@ follow = false in dispatch, solange kein Prompt offen ist.
 
 Belegt: keys_test.go (cursorToEnd setzt ans Ende; j/k/G beenden das Folgen) und
 im tmux: g g (Cursor 1/8), Nachricht, Strg+D - danach Status "21/21".
+
+## Stand 2026-12-04, 09:20: Ruhiger Stream - die wachsende Zeile bleibt weg
+
+Martins Auftrag: st soll so ruhig wie unsere gepatchte Hermes-CLI werden. Der
+laute Teil war eine Zeile, die mit jedem Wort waechst und von NVDA jedes Mal neu
+vorgelesen wird. Vorbild ist laits WordWrap (internal/cli/wrap.go): eine Zeile
+wird erst ausgegeben, wenn sie voll ist.
+
+Gebaut:
+- aiView.streamBlock (Index des Blocks, der gerade streamt). pageWriter.add
+  haelt bei diesem Block die letzte umbrochene Zeile zurueck; endet der Text mit
+  einem Zeilenumbruch, ist die Zeile fertig und erscheint. Auch die erste Zeile
+  wird zurueckgehalten - sonst waechst genau sie.
+- liveUpdate setzt streamBlock (letzter Block, waehrend der Zug laeuft),
+  liveSend und das Zug-Ende loeschen ihn.
+- liveLayout = 120 ms: hoechstens eine Layoutrunde in dieser Zeit. Wichtig war
+  der Fehler in der ersten Fassung: sie hat die Frist bei jedem Chunk weiter
+  nach hinten geschoben und damit das Zeichnen fast bis zum Zugende verhindert
+  (im tmux gesehen: bei 1,5 s war noch nichts da). Jetzt bleibt die Frist
+  stehen, ein Timer zeichnet nach (layoutPending).
+
+Gemessen im tmux mit einem wortweise streamenden Fake-Agenten (50 ms pro Wort),
+Bildschirmwechsel in 2 s: 11 mit wachsender Zeile, 4 mit der neuen Regel.
+Mit gelten: bei 1,2 s steht die erste volle Zeile, bei 1,5 s noch keine
+halbe - Teilzeilen sind nie zu sehen.
+
+Denk- und Toolausgaben sind schon vorher eingeklappt ("[+] Denken, N Blöcke",
+"[+] Werkzeug, N Blöcke") - das war nicht zu bauen, nur zu pruefen.
+
+Offen und bewusst nicht angefasst: die Kopfzeile der Gespraechsseite
+("<Titel> | <Meta> | N Blöcke, Enter oder za klappt") ist selbst Rauschen.
