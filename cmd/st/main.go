@@ -341,8 +341,11 @@ type app struct {
 	pickSel *sessions.Entry
 	// title is the window title of the terminal, and startDir the directory it
 	// shows (the one st was started in).
-	title    *titleWriter
-	startDir string
+	// hideThinking keeps the agent's thoughts off the conversation page
+	// (":focus"); the blocks stay in the session, only the page leaves them out.
+	hideThinking bool
+	title        *titleWriter
+	startDir     string
 	// lastLayout is when the conversation page was laid out last; it spaces
 	// out the redraws of a streaming answer. layoutPending says a deferred
 	// layout is already on its way.

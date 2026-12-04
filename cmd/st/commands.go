@@ -47,6 +47,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	name, rest := splitCommand(line)
 	// The way a buffer reads is decided before the rest: it is a property of
 	// the buffer, not a jump out of the program (suntoad-y29).
+	if name == "focus" || name == "fokus" {
+		a.setFocus(rest)
+		return false, nil
+	}
 	if name == "cdp" {
 		a.askCDP(rest)
 		return false, nil
@@ -587,6 +591,8 @@ func helpPage() *browser.Page {
 		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
 		":display [read|md|html|artikel]  die Ansicht wechseln; ohne Wort der Reihe nach",
 		":status           die letzten Statusmeldungen als Liste (auch: sl)",
+		":focus [an|aus]   die Denkbloecke des Agenten aus- und einblenden; ohne Wort umschalten",
+		"                  im Gespraech mit '!focus', weil ':' dort eine Nachricht schickt",
 		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
 		":ls               die Puffer als Liste (auch: buffers, puffer)",
 		":b <nr|name>      zu einem Puffer wechseln; :bn und :bp blaettern",

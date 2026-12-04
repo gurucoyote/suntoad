@@ -3125,3 +3125,27 @@ Gebaut:
 Belegt: drei Tastendruecke (j j k) schreiben nur noch 113 Byte - Cursorpositionen
 und einmal das Loeschen der Statuszeile, kein Seiteninhalt. Dazu der Test
 TestStatusRowSaysOnlyWhatChanged (leer ohne Meldung, "fertig" mit Meldung).
+
+## Stand 2026-12-04, 18:20: Fokus-Befehl und warum der Text wortweise kam
+
+Martins Frage: wie laufen st-Befehle im Agentenmodus? Antwort im Code: ':' schickt
+eine Nachricht, ein fuehrendes '!' macht aus derselben Zeile einen st-Befehl
+(cmd/st/commands.go:37). Also ":!sitzungen", ":!focus".
+
+Neu: ":focus [an|aus]" (cmd/st/focus.go). Ohne Wort schaltet es um, "aus"
+blendet die Denkbloecke ganz aus (buildTree(sess, true) laesst sie weg - nicht
+eingeklappt, sondern fort), "an" zeigt sie wieder. Startzustand: sichtbar.
+Belegt: TestFocusLeavesTheThoughtsOut und im tmux (":!focus" -> "Denken aus",
+nochmal -> "Denken an").
+
+Wortweiser Text waehrend des Streamens: Ursache gefunden im ACP-Protokoll
+(SUNTOAD_ACP_LOG, neu in cmd/st/live.go). Die Stuecke sind 2 bis 20 Zeichen, und
+zwischen ihnen kommen Denk- und Werkzeugmeldungen. Die Zurueckhaltung hing aber
+an "der letzte Block ist der Text" - sobald ein Denkblock folgte, war sie aus und
+die Zeile wuchs Wort fuer Wort. Jetzt merkt sich liveApply den Block, in den das
+letzte Textstueck ging (streamBlockAfter). Belegt: TestTheTextBlockStaysTheStreamingOne,
+TestGrowingLineStaysHiddenAfterAThought, und ein echter hermes-Lauf, in dem die
+Zeilen vollstaendig erschienen.
+
+Ausserdem: die 120-ms-Drossel ist aus (liveLayout = 0); sie hat jede fertige
+Zeile noch einmal verzoegert.

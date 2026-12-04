@@ -82,6 +82,8 @@ type aiView struct {
 	info *node
 	// w collects the lines while build runs.
 	w *pageWriter
+	// hideThinking keeps the thoughts off the page while ":focus" is on.
+	hideThinking bool
 	// streamBlock is the index of the block whose answer is still arriving;
 	// its last line is held back until it is full (-1 when nothing streams),
 	// because a growing line is read out again and again by a screenreader.
@@ -98,8 +100,10 @@ type aiView struct {
 	rows []*node
 }
 
-// buildTree turns the flat blocks into the foldable tree.
-func buildTree(sess *transcript.Session) []*node {
+// buildTree turns the flat blocks into the foldable tree. With hideThinking,
+// the blocks the agent thought are left out entirely - not folded, absent, so
+// the page holds nothing but what was said (Martin, 04.12.).
+func buildTree(sess *transcript.Session, hideThinking bool) []*node {
 	var turns []*node
 	var cur *node
 	flush := func() {
@@ -109,6 +113,9 @@ func buildTree(sess *transcript.Session) []*node {
 		}
 	}
 	for i, b := range sess.Blocks {
+		if hideThinking && b.Kind == transcript.KindThinking {
+			continue
+		}
 		if b.Kind == transcript.KindUser || cur == nil {
 			flush()
 			cur = &node{kind: nodeTurn, block: -1, open: true}
@@ -566,7 +573,7 @@ func (a *app) aiPageFromTranscript(raw []byte, cols int) *browser.Page {
 // aiPageFromSession shows a conversation that is already parsed - the hermes
 // reader hands one over instead of a file (suntoad-ai-hermes).
 func (a *app) aiPageFromSession(sess *transcript.Session, cols int) *browser.Page {
-	a.ai = &aiView{sess: sess, roots: buildTree(sess)}
+	a.ai = &aiView{sess: sess, roots: buildTree(sess, a.hideThinking), hideThinking: a.hideThinking}
 	return a.ai.build(cols)
 }
 

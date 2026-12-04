@@ -78,7 +78,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 	// a.ai and a.live stay the pointers to whatever is in front, so the rest of
 	// the program reads them the way it always did.
 	live := &liveState{answer: make(chan string, 1), target: harness}
-	ai := &aiView{sess: sess, roots: buildTree(sess), id: resumeID, harness: harness}
+	ai := &aiView{sess: sess, roots: buildTree(sess, a.hideThinking), hideThinking: a.hideThinking, id: resumeID, harness: harness}
 	a.startConversation(&conversation{ai: ai, live: live}, title, cols)
 	a.msg = "starte " + strings.Join(mustACPCmd(harness), " ") + " ..."
 
@@ -307,7 +307,14 @@ func (a *app) liveApply() {
 		a.live.mu.Unlock()
 	}
 
+	lastProse := -1
 	for _, u := range q {
+		if path := os.Getenv("SUNTOAD_ACP_LOG"); path != "" && u.Kind != "" {
+			if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+				fmt.Fprintf(f, "%s len=%d text=%q\n", u.Kind, len(u.Text), clipText(u.Text, 40))
+				f.Close()
+			}
+		}
 		// While a stored session is being attached, the agent may replay its
 		// history; it is already on screen.
 		if loading {
@@ -320,6 +327,7 @@ func (a *app) liveApply() {
 				break
 			}
 			appendToBlock(sess, transcript.KindAssistant, u.Text)
+			lastProse = len(sess.Blocks) - 1
 		case "agent_thought_chunk":
 			appendToBlock(sess, transcript.KindThinking, u.Text)
 		case "tool_call":
@@ -364,14 +372,15 @@ func (a *app) liveApply() {
 	// A busy agent sends its answer in many small pieces. Laying the page out
 	// for every piece makes the terminal (and a screenreader) work without
 	// pause, so updates are collected and redrawn at most every liveLayout.
-	a.ai.streamBlock = -1
-	if a.liveTurnRunning() && len(sess.Blocks) > 0 && sess.Blocks[len(sess.Blocks)-1].Kind == transcript.KindAssistant {
-		a.ai.streamBlock = len(sess.Blocks) - 1
-	}
+	// The block that grew last is the one whose line is still forming. It is
+	// not always the last block: a thought or a tool call can follow the text,
+	// and then the old rule stopped holding the line back - the answer was
+	// written word by word again (Martin, 04.12.).
+	a.ai.streamBlock = streamBlockAfter(a.liveTurnRunning(), lastProse)
 	// At most one layout per liveLayout: what arrives in between waits for the
 	// next one. The deadline stays where it is, so a stream that never pauses
 	// is still drawn every liveLayout instead of being postponed forever.
-	if wait := liveLayout - time.Since(a.lastLayout); wait > 0 && a.liveTurnRunning() {
+	if wait := liveLayout - time.Since(a.lastLayout); liveLayout > 0 && wait > 0 && a.liveTurnRunning() {
 		if !a.layoutPending {
 			a.layoutPending = true
 			time.AfterFunc(wait, func() {
@@ -383,7 +392,7 @@ func (a *app) liveApply() {
 	}
 	a.lastLayout = time.Now()
 	keep := a.ai.nodeAt(a.view.CursorRow)
-	a.ai.roots = buildTree(sess)
+	a.ai.roots = buildTree(sess, a.ai.hideThinking)
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
@@ -408,10 +417,20 @@ func (a *app) liveApply() {
 	a.view.EnsureBounds()
 }
 
+// streamBlockAfter names the block whose last line is still forming: the one
+// the last piece of text went into. A thought or a tool call may follow it in
+// the session, so "the last block" is not enough (Martin, 04.12.).
+func streamBlockAfter(turnRunning bool, lastProse int) int {
+	if !turnRunning || lastProse < 0 {
+		return -1
+	}
+	return lastProse
+}
+
 // liveLayout is how often a streaming answer may be laid out again. Shorter
 // than a screenreader needs to read a line, so what arrives between two
 // layouts is one update.
-const liveLayout = 120 * time.Millisecond
+const liveLayout = 0 * time.Millisecond
 
 // liveTurnRunning reports whether the agent is working on a turn right now.
 func (a *app) liveTurnRunning() bool {
@@ -569,7 +588,7 @@ func (a *app) liveRedraw() {
 	if a.ai == nil {
 		return
 	}
-	a.ai.roots = buildTree(a.ai.sess)
+	a.ai.roots = buildTree(a.ai.sess, a.ai.hideThinking)
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
@@ -600,7 +619,7 @@ func (a *app) liveSend(text string) {
 	}
 	a.ai.sess.Blocks = append(a.ai.sess.Blocks,
 		transcript.Block{Kind: transcript.KindUser, Text: text, Time: time.Now()})
-	a.ai.roots = buildTree(a.ai.sess)
+	a.ai.roots = buildTree(a.ai.sess, a.ai.hideThinking)
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {

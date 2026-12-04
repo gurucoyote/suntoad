@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func treeSession() *transcript.Session {
 // TestTreeGroupsRunsAndTurns: the shape Martin named - runs of one kind,
 // overgroups over the runs between two paragraphs, earlier turns closed.
 func TestTreeGroupsRunsAndTurns(t *testing.T) {
-	roots := buildTree(treeSession())
+	roots := buildTree(treeSession(), false)
 
 	if len(roots) != 6 {
 		t.Fatalf("roots = %d, want the earlier group plus the five items of the open turn", len(roots))
@@ -100,7 +101,7 @@ func TestTreeWithoutEarlierTurnsStaysOpen(t *testing.T) {
 		{Kind: transcript.KindUser, Text: "nur ein Auftrag"},
 		{Kind: transcript.KindAssistant, Text: "Antwort"},
 	}}
-	roots := buildTree(s)
+	roots := buildTree(s, false)
 	if len(roots) != 2 {
 		t.Fatalf("roots = %d, want prompt and prose", len(roots))
 	}
@@ -114,7 +115,7 @@ func TestTreeWithoutEarlierTurnsStaysOpen(t *testing.T) {
 // TestFoldKeepsChildrenState: closing and opening a group must not forget
 // what was open inside - that is the point of folding on nodes.
 func TestFoldKeepsChildrenState(t *testing.T) {
-	roots := buildTree(treeSession())
+	roots := buildTree(treeSession(), false)
 	g := roots[0]
 	inner := g.children[0].children
 	var run *node
@@ -141,7 +142,7 @@ func TestFoldKeepsChildrenState(t *testing.T) {
 // word, no counts and no brackets - every extra word is read out again on each
 // pass over the page (Martin, 04.12.).
 func TestGroupLabelsStayShort(t *testing.T) {
-	roots := buildTree(treeSession())
+	roots := buildTree(treeSession(), false)
 	var labels []string
 	var walk func([]*node)
 	walk = func(ns []*node) {
@@ -169,7 +170,7 @@ func TestGroupLabelsStayShort(t *testing.T) {
 // TestEarlierTurnsNameTheirSpan: a closed group still says when the work was.
 func TestEarlierTurnsAreOneShortLine(t *testing.T) {
 	s := treeSession()
-	early := buildTree(s)[0]
+	early := buildTree(s, false)[0]
 	if early.label != "Frühere Interaktionen" {
 		t.Errorf("label = %q", early.label)
 	}
@@ -187,7 +188,7 @@ func TestStreamingAnswerHoldsBackTheGrowingLine(t *testing.T) {
 		{Kind: transcript.KindUser, Text: "los"},
 		{Kind: transcript.KindAssistant, Text: long},
 	}}
-	v := &aiView{sess: s, roots: buildTree(s)}
+	v := &aiView{sess: s, roots: buildTree(s, false)}
 
 	v.streamBlock = 1
 	streaming := v.build(40)
@@ -200,7 +201,7 @@ func TestStreamingAnswerHoldsBackTheGrowingLine(t *testing.T) {
 		{Kind: transcript.KindUser, Text: "los"},
 		{Kind: transcript.KindAssistant, Text: "Ich sehe"},
 	}}
-	v2 := &aiView{sess: short, roots: buildTree(short), streamBlock: 1}
+	v2 := &aiView{sess: short, roots: buildTree(short, false), streamBlock: 1}
 	page := v2.build(40)
 	var texts []string
 	for _, l := range page.Lines {
@@ -241,7 +242,7 @@ func TestTitleFoldsTheSessionFacts(t *testing.T) {
 	s := treeSession()
 	s.Cwd = "/root/suntoad"
 	s.Branch = "master"
-	v := &aiView{sess: s, roots: buildTree(s)}
+	v := &aiView{sess: s, roots: buildTree(s, false)}
 
 	closed := pageOf(v.build(80))
 	if strings.Contains(closed, "/root/suntoad") {
@@ -261,7 +262,7 @@ func TestTitleFoldsTheSessionFacts(t *testing.T) {
 // facts, and a run of prose gets one header, not one per fragment.
 func TestMessageHeadersOpenTheirDetails(t *testing.T) {
 	s := treeSession()
-	v := &aiView{sess: s, roots: buildTree(s)}
+	v := &aiView{sess: s, roots: buildTree(s, false)}
 	closed := pageOf(v.build(80))
 	if !strings.Contains(closed, "Du +") {
 		t.Errorf("keine Faltzeile am Prompt:\n%s", closed)
@@ -296,4 +297,80 @@ func pageOf(p *browser.Page) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// TestGrowingLineStaysHiddenAfterAThought: the answer's last line must wait
+// until it is full, even when a thought or a tool call follows it in the
+// session - that is where the old rule lost the hold and the text came in word
+// by word (Martin, 04.12.).
+func TestGrowingLineStaysHiddenAfterAThought(t *testing.T) {
+	var b strings.Builder // distinct words: identical lines would mask the check
+	for i := 1; i <= 60; i++ {
+		fmt.Fprintf(&b, "w%d ", i)
+	}
+	text := b.String()
+	s := &transcript.Session{
+		Title: "t",
+		Blocks: []transcript.Block{
+			{Kind: transcript.KindUser, Text: "frage"},
+			{Kind: transcript.KindAssistant, Text: text},
+			{Kind: transcript.KindThinking, Text: "kurz nachgedacht"},
+		},
+	}
+	v := &aiView{sess: s, roots: buildTree(s, false), streamBlock: 1}
+	page := pageOf(v.build(40))
+
+	wl := wrap(strings.TrimSpace(text), 38) // indent "  " on the answer
+	if len(wl) < 2 {
+		t.Fatalf("Testtext ist nur %d Zeilen lang", len(wl))
+	}
+	if strings.Contains(page, wl[len(wl)-1]) {
+		t.Errorf("die letzte, noch wachsende Zeile steht auf der Seite: %q", wl[len(wl)-1])
+	}
+	if !strings.Contains(page, wl[0]) {
+		t.Errorf("die erste, fertige Zeile fehlt: %q", wl[0])
+	}
+	if !strings.Contains(page, "Denken") {
+		t.Errorf("Denkblock fehlt:\n%s", page)
+	}
+}
+
+// TestTheTextBlockStaysTheStreamingOne: a thought or a tool call after the
+// text does not end the hold; only the end of the turn does.
+func TestTheTextBlockStaysTheStreamingOne(t *testing.T) {
+	if got := streamBlockAfter(true, 7); got != 7 {
+		t.Errorf("laufender Zug, Textblock 7: %d", got)
+	}
+	if got := streamBlockAfter(false, 7); got != -1 {
+		t.Errorf("Zug vorbei: %d, erwartet -1", got)
+	}
+	if got := streamBlockAfter(true, -1); got != -1 {
+		t.Errorf("kein Text im Zug: %d, erwartet -1", got)
+	}
+}
+
+// TestFocusLeavesTheThoughtsOut: with :focus the thoughts are not folded but
+// gone - the page holds only what was said.
+func TestFocusLeavesTheThoughtsOut(t *testing.T) {
+	s := &transcript.Session{
+		Title: "t",
+		Blocks: []transcript.Block{
+			{Kind: transcript.KindUser, Text: "frage"},
+			{Kind: transcript.KindThinking, Text: "ich denke nach"},
+			{Kind: transcript.KindAssistant, Text: "antwort"},
+		},
+	}
+	hidden := &aiView{sess: s, roots: buildTree(s, true), hideThinking: true}
+	page := pageOf(hidden.build(60))
+	if strings.Contains(page, "Denken") {
+		t.Errorf("Denkblock steht trotz Fokus auf der Seite:\n%s", page)
+	}
+	if !strings.Contains(page, "antwort") {
+		t.Errorf("die Antwort fehlt:\n%s", page)
+	}
+
+	shown := &aiView{sess: s, roots: buildTree(s, false)}
+	if !strings.Contains(pageOf(shown.build(60)), "Denken") {
+		t.Errorf("ohne Fokus fehlt der Denkblock")
+	}
 }
