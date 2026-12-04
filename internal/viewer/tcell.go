@@ -17,7 +17,13 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("invalid terminal size")
 	}
-	contentHeight := max(height-1-v.ReservedRows, 1)
+	// With nothing reserved the last row belongs to the status line; with a
+	// block reserved (the input line) that block takes the bottom rows and the
+	// status line steps aside.
+	contentHeight := max(height-1, 1)
+	if v.ReservedRows > 0 {
+		contentHeight = max(height-v.ReservedRows, 1)
+	}
 
 	v.ensureVisible(width, contentHeight)
 	v.EnsureBounds()

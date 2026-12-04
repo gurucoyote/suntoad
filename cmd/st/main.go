@@ -801,6 +801,11 @@ func (a *app) statusText() string {
 	return status
 }
 
+// inputBlockRows is how many rows the input line keeps for itself while it is
+// open - enough for a few wrapped lines, and stable so the block does not move
+// while the text grows.
+const inputBlockRows = 6
+
 func (a *app) draw() {
 	// The status row carries a message and nothing else. No position, no key
 	// help: every change there makes a screenreader move, and a reader who
@@ -821,7 +826,13 @@ func (a *app) draw() {
 	a.view.ReservedRows = 0
 	if a.ps.Active {
 		w, h := a.scr.Size()
-		a.view.ReservedRows = min(a.ps.Rows(w)-1, max(h-2, 0))
+		// A block of fixed height at the bottom: the text grows downwards in
+		// it. Growing upwards would move every row above at each wrap, and the
+		// whole input would be written again - a screenreader reads it from
+		// the first character (Martin, 04.12.).
+		block := min(max(a.ps.Rows(w), inputBlockRows), max(h-2, 1))
+		a.ps.Block = block
+		a.view.ReservedRows = block
 	}
 	if err := a.view.RenderScreen(a.scr); err != nil {
 		return

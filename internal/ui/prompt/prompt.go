@@ -46,6 +46,12 @@ type State struct {
 	completeIndex  int
 	completeList   []string
 	completeMode   int
+	// Block is how many rows the input may use at the bottom of the screen.
+	// The text is drawn from the block's first row downwards, so a line that
+	// grows does not push the rows above it - otherwise the whole input is
+	// written again at every wrap and a screenreader reads it from the start
+	// (Martin, 04.12.).
+	Block int
 	// Multi turns the line into a small editor: Enter starts a new line and
 	// Ctrl+D sends. That is what a prompt for an agent needs, where a message
 	// is prose and not one word (suntoad-ai-multiline).
@@ -234,14 +240,16 @@ func (s *State) Render(screen tcell.Screen, row int, width int) {
 	// the terminal mark the row dirty and a screenreader reads the whole line
 	// again (lait solved the same problem by writing only the delta).
 	style := tcell.StyleDefault
+	top := s.blockTop(row)
 	for col := 0; col < width; col++ {
 		ch := ' '
 		if col < len(line) {
 			ch = line[col]
 		}
-		screen.SetContent(col, row, ch, nil, style)
+		screen.SetContent(col, top, ch, nil, style)
 	}
 
+	s.blockClear(screen, top+1, row, width)
 	cursorCol := uiwidth.StringWidth(s.Prefix) + 1 + s.cursorCellOffset()
 	if cursorCol < 0 {
 		cursorCol = 0
@@ -249,7 +257,7 @@ func (s *State) Render(screen tcell.Screen, row int, width int) {
 	if cursorCol >= width {
 		cursorCol = width - 1
 	}
-	screen.ShowCursor(cursorCol, row)
+	screen.ShowCursor(cursorCol, top)
 }
 
 // renderMulti draws the line as what it now is: a small editor. The text wraps
@@ -260,13 +268,13 @@ func (s *State) renderMulti(screen tcell.Screen, row, width int) {
 	// the terminal mark the row dirty and a screenreader reads the whole line
 	// again (lait solved the same problem by writing only the delta).
 	style := tcell.StyleDefault
-	top := row - (len(lines) - 1)
+	top := s.blockTop(row)
 	if top < 0 {
 		top = 0
 	}
 	for i, line := range lines {
 		r := top + i
-		if r > row {
+		if r >= row+1 {
 			break
 		}
 		for col := 0; col < width; col++ {
@@ -277,6 +285,7 @@ func (s *State) renderMulti(screen tcell.Screen, row, width int) {
 			screen.SetContent(col, r, ch, nil, style)
 		}
 	}
+	s.blockClear(screen, top+len(lines), row, width)
 	r := top + crow
 	if r > row {
 		r = row
@@ -285,6 +294,26 @@ func (s *State) renderMulti(screen tcell.Screen, row, width int) {
 		ccol = width - 1
 	}
 	screen.ShowCursor(ccol, r)
+}
+
+// blockClear blanks the rows of the block the text does not use. tcell writes
+// nothing for a cell that already holds a space, so this costs bytes once - but
+// without it the block keeps the page content it covered (Martin, 04.12.).
+func (s *State) blockClear(screen tcell.Screen, from, row, width int) {
+	for r := from; r <= row; r++ {
+		for col := 0; col < width; col++ {
+			screen.SetContent(col, r, ' ', nil, tcell.StyleDefault)
+		}
+	}
+}
+
+// blockTop is the first row of the input block: the block stands at the bottom
+// of the screen and the text grows downwards in it.
+func (s *State) blockTop(row int) int {
+	if s.Block <= 0 {
+		return row
+	}
+	return row - s.Block + 1
 }
 
 // Rows says how many rows the input takes at this width: one for the plain

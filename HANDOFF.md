@@ -3230,3 +3230,32 @@ Waechter: internal/viewer/statusrow_test.go prueft beide Zeilen.
 
 Ein Testlauf ./... schlug einmal an TestSecondReadComesFromTheCache fehl
 (OCR-Modell: stream error, CANCEL vom Peer - Netz); einzeln wiederholt: gruen.
+
+## Stand 2026-12-04, 20:30: Die Eingabe steht in einem festen Block unten
+
+Martins Beobachtungen aus dem Eingabefeld (er tippte sie hinein statt sie zu
+senden): in der ersten Zeile wieder das Echo der ganzen Zeile, ab der zweiten
+still - aber beim Umbruch selbst liest NVDA wieder von ganz vorne.
+
+Zwei Ursachen, beide behoben:
+
+1. Das Echo in der ersten Zeile war mein Fehler: draw setzte ReservedRows auf
+   "Zeilen - 1", bei einer Zeile also 0, und 0 hiess fuer den Viewer "keine
+   Reservierung" - die Seite malte die Statuszeile wieder voll. Jetzt zaehlt
+   ReservedRows ALLE Zeilen der Eingabe; der Viewer rechnet
+   contentHeight = height - ReservedRows und malt die Statuszeile nur bei 0.
+2. Der Umbruch: die Eingabe war unten verankert und wuchs nach OBEN, also
+   verschob jede neue Zeile alle Zeilen darueber - ein einziges grosses
+   Neuzeichnen (179 Byte), und NVDA las alles. Jetzt steht die Eingabe in einem
+   festen Block von inputBlockRows = 6 Zeilen am unteren Rand und waechst in
+   ihm nach unten (prompt.State.Block, blockTop, blockClear raeumt die
+   unbenutzten Zeilen des Blocks).
+
+Gemessen (Breite 60 und 70, ueber den Umbruch hinweg): 41 bis 43 Byte je
+Tastendruck, kein Ausreisser mehr (vorher 179 am Umbruch).
+
+Nebenwirkung, bewusst: die Eingabe sitzt sechs Zeilen ueber dem unteren Rand,
+darunter bleibt der Block leer, und die Seite hat so lange sechs Zeilen weniger.
+
+Dazu in der Wartung: die Eingabezeile nutzt tcell.StyleDefault (keine eigenen
+Farben), weil ein Stilwechsel je Taste eine SGR-Folge schickt.
