@@ -35,6 +35,13 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	// In a live conversation ':' is the message to the agent; a leading '!'
 	// keeps the browser's own commands reachable (suntoad-ai-live).
 	if a.live != nil && !strings.HasPrefix(line, "!") {
+		// ":focus" is the one command that works without the '!': Martin asks
+		// for it by that name, and a message that is exactly this word is far
+		// less likely than the wish for a quiet page (Martin, 04.12.).
+		if name, rest := splitCommand(line); name == "focus" || name == "fokus" {
+			a.setFocus(rest)
+			return false, nil
+		}
 		a.liveSend(line)
 		return false, nil
 	}
@@ -591,8 +598,8 @@ func helpPage() *browser.Page {
 		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
 		":display [read|md|html|artikel]  die Ansicht wechseln; ohne Wort der Reihe nach",
 		":status           die letzten Statusmeldungen als Liste (auch: sl)",
-		":focus [an|aus]   die Denkbloecke des Agenten aus- und einblenden; ohne Wort umschalten",
-		"                  im Gespraech mit '!focus', weil ':' dort eine Nachricht schickt",
+		":focus [an|aus]   im Gespraech: nur die Unterhaltung zeigen oder alle Bloecke;",
+		"                  ohne Wort umschalten. Andere Befehle im Gespraech mit '!' davor",
 		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
 		":ls               die Puffer als Liste (auch: buffers, puffer)",
 		":b <nr|name>      zu einem Puffer wechseln; :bn und :bp blaettern",

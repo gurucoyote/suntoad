@@ -3329,3 +3329,32 @@ ist jetzt auch weg (der Leser hoert, er sieht nicht).
 Damit ist die Ausgabe zeilenweise, nicht wortweise. Wer sie ganz still haben
 will, muss die Zeilen selbst zurueckhalten, bis der Zug vorbei ist - dann gibt
 es waehrend des Zuges gar keine Aenderung, aber auch keinen Fortschritt.
+
+## Stand 2026-12-04, 23:20: Zeilen mit der veraenderlichen Info zuerst, :focus ohne !
+
+Martins drei Wuensche zur Ausgabe. Was davon jetzt gilt:
+
+1. :focus blendet alles aus, was nicht Unterhaltung ist - Denken, Werkzeuge,
+   deren Ausgaben. Vorher verschwanden nur die Denkbloecke. Der Befehl geht im
+   Gespraech jetzt auch ohne '!' (":focus", ":focus aus", ":focus an"); andere
+   Befehle brauchen weiter das '!'. Meldung: "nur Gespraech" / "alles an".
+2. Gruppierung: Der "Ausgaben"-Mantel um die Laeufe ist weg. Je Art bleibt ein
+   Lauf eine Zeile: "Denken +", "2 Werkzeuge +"; ein einzelner Werkzeugaufruf
+   steht fuer sich, weil ein Lauf aus einem Block keinen Mantel braucht.
+3. Die veraenderliche Info steht vorn: aus "Werkzeug: search_files: *.go" wurde
+   "search_files *.go", aus dem Lauf "Werkzeug" wurde "2 Werkzeuge" (die Zahl
+   ist das Veraenderliche), Denkbloecke zaehlen als "2 Denkbloecke".
+
+Beispiel, wie die Seite jetzt aussieht (60 Spalten, ausgerollt):
+    Du +
+    pruef mal die dateien
+    Denken +
+    2 Werkzeuge +
+    Assistent +
+    Ich habe zwei Dateien angesehen.
+    bash go build ./... +
+    Assistent +
+    Der Build ist gruen.
+Mit ":focus aus" bleibt davon nur Du und Assistent samt Text.
+Waechter: TestTreeGroupsRunsAndTurns (kein Mantel), TestTheChangedPartStandsFirst,
+TestFocusLeavesTheThoughtsOut (Werkzeugzeile verschwindet mit).

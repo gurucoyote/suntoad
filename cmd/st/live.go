@@ -79,7 +79,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 	// a.ai and a.live stay the pointers to whatever is in front, so the rest of
 	// the program reads them the way it always did.
 	live := &liveState{answer: make(chan string, 1), target: harness}
-	ai := &aiView{sess: sess, roots: buildTree(sess, a.hideThinking), hideThinking: a.hideThinking, id: resumeID, harness: harness}
+	ai := &aiView{sess: sess, roots: buildTree(sess, a.hideMeta), hideMeta: a.hideMeta, id: resumeID, harness: harness}
 	a.startConversation(&conversation{ai: ai, live: live}, title, cols)
 	a.msg = "starte " + strings.Join(mustACPCmd(harness), " ") + " ..."
 
@@ -401,7 +401,7 @@ func (a *app) liveApply() {
 	}
 	a.lastLayout = time.Now()
 	keep := a.ai.nodeAt(a.view.CursorRow)
-	a.ai.roots = buildTree(sess, a.ai.hideThinking)
+	a.ai.roots = buildTree(sess, a.ai.hideMeta)
 	page := a.ai.build(a.pageWidth())
 	// Nothing new on the page: the text only grew inside the line that is held
 	// back. Drawing it again would cost bytes and a screenreader would read
@@ -689,7 +689,7 @@ func (a *app) liveRedraw() {
 	if a.ai == nil {
 		return
 	}
-	a.ai.roots = buildTree(a.ai.sess, a.ai.hideThinking)
+	a.ai.roots = buildTree(a.ai.sess, a.ai.hideMeta)
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {
@@ -720,7 +720,7 @@ func (a *app) liveSend(text string) {
 	}
 	a.ai.sess.Blocks = append(a.ai.sess.Blocks,
 		transcript.Block{Kind: transcript.KindUser, Text: text, Time: time.Now()})
-	a.ai.roots = buildTree(a.ai.sess, a.ai.hideThinking)
+	a.ai.roots = buildTree(a.ai.sess, a.ai.hideMeta)
 	page := a.ai.build(a.pageWidth())
 	a.setPage(page)
 	if a.bufs != nil {

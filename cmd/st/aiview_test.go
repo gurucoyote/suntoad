@@ -30,12 +30,13 @@ func treeSession() *transcript.Session {
 }
 
 // TestTreeGroupsRunsAndTurns: the shape Martin named - runs of one kind,
-// overgroups over the runs between two paragraphs, earlier turns closed.
+// earlier turns closed, and no wrapper around the runs: they stand side by
+// side on their own lines.
 func TestTreeGroupsRunsAndTurns(t *testing.T) {
 	roots := buildTree(treeSession(), false)
 
-	if len(roots) != 6 {
-		t.Fatalf("roots = %d, want the earlier group plus the five items of the open turn", len(roots))
+	if len(roots) != 7 {
+		t.Fatalf("roots = %d, want the earlier group plus the six lines of the open turn", len(roots))
 	}
 	earlier := roots[0]
 	if earlier.kind != nodeGroup || earlier.open {
@@ -48,49 +49,45 @@ func TestTreeGroupsRunsAndTurns(t *testing.T) {
 		t.Errorf("label = %q", earlier.label)
 	}
 
-	// The open turn: prompt, prose, an overgroup with two runs, prose, a
-	// second stretch with a single run folded straight in.
+	// The open turn: prompt, prose, a run of two tool calls, prose, thinking,
+	// one more tool call - no group around them.
 	turn := roots[1:]
 	if turn[0].kind != nodeUser {
 		t.Fatalf("open turn does not start with the prompt")
 	}
-	var groups int
-	var runSeen bool
+	if turn[2].kind != nodeRun {
+		t.Fatalf("two neighbouring tool calls are not one run: kind %v", turn[2].kind)
+	}
+	if got, want := turn[2].label, "2 Werkzeuge"; got != want {
+		t.Errorf("run label = %q, want %q", got, want)
+	}
+	if n := len(turn[2].children); n != 2 {
+		t.Errorf("run holds %d blocks, want 2", n)
+	}
 	for _, n := range turn {
-		switch n.kind {
-		case nodeGroup:
-			groups++
-			if !n.open {
-				t.Error("an overgroup in the open turn starts closed")
-			}
-			// Denken und Werkzeug abwechselnd: zwei Laeufe zu je einem Block,
-			// also zwei Kinder, keines davon ein Sammellauf.
-			if len(n.children) != 2 {
-				t.Errorf("overgroup holds %d groups, want 2", len(n.children))
-			}
-			for _, c := range n.children {
-				if c.kind != nodeThinking && c.kind != nodeTool {
-					t.Errorf("overgroup child is kind %v, want a block", c.kind)
-				}
-				if c.open {
-					t.Error("a block inside an overgroup starts open")
-				}
-			}
-		case nodeRun:
-			runSeen = true
-			if n.open {
-				t.Error("a run starts open")
-			}
-			if got := len(n.children); got != 2 {
-				t.Errorf("run holds %d blocks, want 2", got)
-			}
+		if n.kind == nodeGroup {
+			t.Error("a wrapper around the runs is back")
+		}
+		if (n.kind == nodeRun || n.kind == nodeTool || n.kind == nodeThinking) && n.open {
+			t.Errorf("kind %v starts open", n.kind)
 		}
 	}
-	if groups != 1 {
-		t.Errorf("%d overgroups in the open turn, want 1", groups)
+}
+
+// TestTheChangedPartStandsFirst: a tool line names the tool and what it did,
+// not the word "Werkzeug" (Martin, 04.12.).
+func TestTheChangedPartStandsFirst(t *testing.T) {
+	s := &transcript.Session{Blocks: []transcript.Block{
+		{Kind: transcript.KindUser, Text: "frage"},
+		{Kind: transcript.KindToolCall, Tool: "search_files", Text: "*.go", Result: "39 Treffer"},
+	}}
+	v := &aiView{sess: s, roots: buildTree(s, false)}
+	page := pageOf(v.build(80))
+	if !strings.Contains(page, "search_files *.go") {
+		t.Errorf("Werkzeugzeile nennt nicht Werkzeug und Argument:\n%s", page)
 	}
-	if !runSeen {
-		t.Error("two neighbouring tool calls did not become one run")
+	if strings.Contains(page, "Werkzeug:") {
+		t.Errorf("die Zeile traegt noch das Label vorn:\n%s", page)
 	}
 }
 
@@ -358,21 +355,25 @@ func TestTheTextBlockStaysTheStreamingOne(t *testing.T) {
 	}
 }
 
-// TestFocusLeavesTheThoughtsOut: with :focus the thoughts are not folded but
-// gone - the page holds only what was said.
+// TestFocusLeavesTheThoughtsOut: with :focus nothing but the conversation is
+// on the page - thoughts and tool calls are not folded but gone.
 func TestFocusLeavesTheThoughtsOut(t *testing.T) {
 	s := &transcript.Session{
 		Title: "t",
 		Blocks: []transcript.Block{
 			{Kind: transcript.KindUser, Text: "frage"},
 			{Kind: transcript.KindThinking, Text: "ich denke nach"},
+			{Kind: transcript.KindToolCall, Tool: "search_files", Text: "*.go"},
 			{Kind: transcript.KindAssistant, Text: "antwort"},
 		},
 	}
-	hidden := &aiView{sess: s, roots: buildTree(s, true), hideThinking: true}
+	hidden := &aiView{sess: s, roots: buildTree(s, true), hideMeta: true}
 	page := pageOf(hidden.build(60))
 	if strings.Contains(page, "Denken") {
 		t.Errorf("Denkblock steht trotz Fokus auf der Seite:\n%s", page)
+	}
+	if strings.Contains(page, "search_files") {
+		t.Errorf("Werkzeugzeile steht trotz Fokus auf der Seite:\n%s", page)
 	}
 	if !strings.Contains(page, "antwort") {
 		t.Errorf("die Antwort fehlt:\n%s", page)

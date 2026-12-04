@@ -82,8 +82,9 @@ type aiView struct {
 	info *node
 	// w collects the lines while build runs.
 	w *pageWriter
-	// hideThinking keeps the thoughts off the page while ":focus" is on.
-	hideThinking bool
+	// hideMeta keeps everything off the page that is not the conversation:
+	// thoughts, tool calls and their outputs. ":focus" toggles it.
+	hideMeta bool
 	// streamBlock is the index of the block whose answer is still arriving;
 	// its last line is held back until it is full (-1 when nothing streams),
 	// because a growing line is read out again and again by a screenreader.
@@ -100,10 +101,11 @@ type aiView struct {
 	rows []*node
 }
 
-// buildTree turns the flat blocks into the foldable tree. With hideThinking,
+// buildTree turns the flat blocks into the foldable tree. With hideMeta every
+// block that is not what was said is left out:
 // the blocks the agent thought are left out entirely - not folded, absent, so
 // the page holds nothing but what was said (Martin, 04.12.).
-func buildTree(sess *transcript.Session, hideThinking bool) []*node {
+func buildTree(sess *transcript.Session, hideMeta bool) []*node {
 	var turns []*node
 	var cur *node
 	flush := func() {
@@ -113,7 +115,7 @@ func buildTree(sess *transcript.Session, hideThinking bool) []*node {
 		}
 	}
 	for i, b := range sess.Blocks {
-		if hideThinking && b.Kind == transcript.KindThinking {
+		if hideMeta && (b.Kind == transcript.KindThinking || b.Kind == transcript.KindToolCall) {
 			continue
 		}
 		if b.Kind == transcript.KindUser || cur == nil {
@@ -226,18 +228,17 @@ func groupStretch(stretch []*node) []*node {
 			out = append(out, r.children[0])
 			continue
 		}
-		name := "Werkzeug"
+		// The count is the part that changes, so it goes first.
+		name := fmt.Sprintf("%d Werkzeuge", len(r.children))
 		if r.children[0].kind == nodeThinking {
-			name = "Denken"
+			name = fmt.Sprintf("%d Denkblöcke", len(r.children))
 		}
 		r.label = name
 		out = append(out, r)
 	}
-	if len(out) < 2 {
-		return out
-	}
-	return []*node{{kind: nodeGroup, block: -1, open: true, children: out,
-		label: "Ausgaben"}}
+	// The runs stand side by side on their own lines: an "Ausgaben" wrapper
+	// around them would be one more fold to open for nothing (Martin, 04.12.).
+	return out
 }
 
 func nodeKindOf(k transcript.Kind) nodeKind {
@@ -337,7 +338,10 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 			add(indent+closedBlockLabel(b)+foldMark(n), 3, n)
 			return
 		}
-		head := "Werkzeug: " + b.Tool
+		head := b.Tool
+		if b.Text != "" && b.Kind == transcript.KindToolCall {
+			head += " " + clipText(b.Text, 40)
+		}
 		if b.Kind == transcript.KindThinking {
 			head = "Denken"
 		}
@@ -423,12 +427,15 @@ func closedBlockLabel(b transcript.Block) string {
 	if b.Kind == transcript.KindThinking {
 		return "Denken"
 	}
-	label := "Werkzeug: " + b.Tool
+	// The changing part first, the label as short as it can be: what the tool
+	// did is what the reader needs, "Werkzeug" is known from the plus at the
+	// end (Martin, 04.12.).
+	label := b.Tool
+	if b.Text != "" {
+		label += " " + clipText(b.Text, 40)
+	}
 	if b.Failed {
 		label += ", Fehler"
-	}
-	if b.Text != "" {
-		label += ": " + clipText(b.Text, 40)
 	}
 	return label
 }
@@ -573,7 +580,7 @@ func (a *app) aiPageFromTranscript(raw []byte, cols int) *browser.Page {
 // aiPageFromSession shows a conversation that is already parsed - the hermes
 // reader hands one over instead of a file (suntoad-ai-hermes).
 func (a *app) aiPageFromSession(sess *transcript.Session, cols int) *browser.Page {
-	a.ai = &aiView{sess: sess, roots: buildTree(sess, a.hideThinking), hideThinking: a.hideThinking}
+	a.ai = &aiView{sess: sess, roots: buildTree(sess, a.hideMeta), hideMeta: a.hideMeta}
 	return a.ai.build(cols)
 }
 
