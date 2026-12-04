@@ -164,7 +164,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 					a.noteTo(live, fmt.Sprintf("fortsetzen meldet: %v", err))
 					return
 				}
-				a.noteTo(live, "Sitzung fortgesetzt. : schreibt die nächste Nachricht")
+				a.noteTo(live, "Sitzung fortgesetzt")
 			}()
 		}
 		if sid == "" {
@@ -180,9 +180,9 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 		live.loading = false
 		live.mu.Unlock()
 		if resumeID != "" {
-			a.noteTo(live, "Sitzung fortgesetzt. : schreibt die nächste Nachricht")
+			a.noteTo(live, "Sitzung fortgesetzt")
 		} else {
-			a.noteTo(live, "bereit. : schreibt eine Nachricht, Strg+D oder Strg+Enter sendet")
+			a.noteTo(live, "bereit")
 		}
 	}()
 }
@@ -626,12 +626,12 @@ func (a *app) liveSend(text string) {
 			// The agent stops where it stands; what streamed so far stays on
 			// the page, because it is still what the agent said.
 			a.liveNote("Zug abgebrochen (Strg-C). Was bis dahin kam, steht oben.")
-			a.liveStatus("abgebrochen, : schreibt die nächste Nachricht")
+			a.liveStatus("Zug abgebrochen")
 		case stop != "end_turn":
 			a.liveNote("Zug beendet: " + stop)
-			a.liveStatus("bereit, : schreibt die nächste Nachricht")
+			a.liveStatus("fertig")
 		default:
-			a.liveStatus("bereit, : schreibt die nächste Nachricht")
+			a.liveStatus("fertig")
 		}
 	}()
 }

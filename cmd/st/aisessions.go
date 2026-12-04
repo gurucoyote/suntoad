@@ -95,7 +95,7 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 			break
 		}
 	}
-	a.msg = fmt.Sprintf("%d Sitzungen von %s, Enter öffnet die Zeile", len(entries), src.Name())
+	a.msg = fmt.Sprintf("%d Sitzungen von %s", len(entries), src.Name())
 }
 
 // build draws the list. Each line says when, then the last thing that was said
@@ -252,7 +252,7 @@ func (a *app) aiOpenPicked(cols int) bool {
 		if a.bufs != nil {
 			a.putPage(page, bufferName(page))
 		}
-		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
+		a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(a.ai.sess.Blocks))
 		return true
 	}
 	a.msg = "diese Sitzung ließ sich nicht lesen"

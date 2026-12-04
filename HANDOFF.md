@@ -3103,3 +3103,25 @@ Belegt im tmux ueber pane_title: "✓ st titel, live ~/suntoad", waehrend des
 Zuges "⏳ st titel, live ~/suntoad", danach wieder ✓. Dazu vier Tests (Form,
 Pfad-Kuerzung, Steuerzeichen, nur einmal schreiben, Marke je Zustand).
 Windows: kein /dev/tty, der Schreiber bleibt leer - dort passiert nichts.
+
+## Stand 2026-12-04, 16:55 (Nachtrag): Die Statuszeile schweigt, wenn sie nichts zu sagen hat
+
+Martins Beobachtung: NVDA springt bei jedem Tastendruck, weil die Statuszeile
+neu gezeichnet wird, obwohl sie fast gleich bleibt. Auch gemessen: ein "j"
+schrieb 210 Byte, davon fast alles die Statuszeile mit Position und Tastenliste
+("ss, live - | 16/16 | q:End Enter:offen Tab:Link ...").
+
+Gebaut:
+- cmd/st/main.go: statusText() ist die einzige Quelle der letzten Zeile: die
+  Meldung (a.msg) und, waehrend einer Auswahl, deren Angabe. Keine Position, kein
+  "16/16", keine Tastenliste, kein Link-/Feldhinweis mehr.
+- Meldungen sind jetzt kurz und ohne Tastenberatung: "fertig", "Zug
+  abgebrochen", "Zug beendet: <grund>", "Sitzung fortgesetzt",
+  "Sitzung: N Blöcke", "N Sitzungen von hermes". Das alte
+  "bereit, : schreibt die nächste Nachricht" ist weg.
+- Der Hinweis "N Blöcke, Enter oder za klappt" im aufgeklappten Info-Block ist
+  zu "N Blöcke" geworden.
+
+Belegt: drei Tastendruecke (j j k) schreiben nur noch 113 Byte - Cursorpositionen
+und einmal das Loeschen der Statuszeile, kein Seiteninhalt. Dazu der Test
+TestStatusRowSaysOnlyWhatChanged (leer ohne Meldung, "fertig" mit Meldung).

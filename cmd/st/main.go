@@ -462,7 +462,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 				a.setPage(page)
 				a.bufs = []*buffer{{page: page, name: bufferName(page)}}
 				a.cur = 0
-				a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
+				a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(a.ai.sess.Blocks))
 				return a.loop(ctx)
 			}
 			return nil
@@ -482,7 +482,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		a.setPage(page)
 		a.bufs = []*buffer{{page: page, name: bufferName(page), mod: fileMod(page)}}
 		a.cur = 0
-		a.msg = fmt.Sprintf("Sitzung: %d Blöcke, Enter oder za klappt", len(a.ai.sess.Blocks))
+		a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(a.ai.sess.Blocks))
 		return a.loop(ctx)
 	}
 	loadCtx, cancelLoad := a.opContext(ctx)
@@ -783,30 +783,33 @@ func (a *app) height() int {
 	return h - 1
 }
 
+// statusText is what the last row says: a message when there is one, and the
+// selection while one is being made. Nothing else - no position counter and no
+// key help, because a row that changes on every key makes a screenreader jump
+// (Martin, 04.12.).
+func (a *app) statusText() string {
+	status := a.msg
+	if sel := a.view.SelectionStatus(); sel != "" {
+		if status != "" {
+			return sel + " | " + status
+		}
+		return sel
+	}
+	return status
+}
+
 func (a *app) draw() {
-	url := a.page.URL
-	if a.page.Title != "" {
-		url = a.page.Title + " - " + url
-	}
-	status := fmt.Sprintf("%s | %d/%d | q:Ende Enter:offen Tab:Link h:Überschrift e:Feld /:Suche v:Verlauf ::Befehl",
-		shorten(url, 50), a.view.CursorRow+1, len(a.view.Lines))
-	if f := a.fieldHere(); f != nil {
-		status = fmt.Sprintf("[%s] %s | %d/%d | Enter:aendern S:absenden",
-			shorten(f.Label, 24), shorten(f.Value, 24), a.view.CursorRow+1, len(a.view.Lines))
-	} else if l := a.currentLink(); l != nil {
-		status = fmt.Sprintf("[%s] %s | %d/%d", shorten(l.Text, 20), shorten(l.Href, 50),
-			a.view.CursorRow+1, len(a.view.Lines))
-	}
+	// The status row carries a message and nothing else. No position, no key
+	// help: every change there makes a screenreader move, and a reader who
+	// steps through a page would hear the same row after every key (Martin,
+	// 04.12.). An unchanged row is not written again - tcell compares cells.
+	status := a.statusText()
 	if a.msg != "" {
-		status = a.msg
 		// Keep a history of what was said (:sl). appendMessage dedupes
 		// nothing, so compare with the last entry: draw runs on every key.
 		if msgs := a.view.Messages; len(msgs) == 0 || msgs[len(msgs)-1] != a.msg {
 			a.view.SetStatus(a.msg)
 		}
-	}
-	if sel := a.view.SelectionStatus(); sel != "" {
-		status = sel + " | " + status
 	}
 	a.view.Status = status
 	if err := a.view.RenderScreen(a.scr); err != nil {

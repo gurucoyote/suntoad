@@ -367,7 +367,7 @@ func (v *aiView) metaParts() []string {
 	if !v.sess.Start.IsZero() {
 		meta = append(meta, v.sess.Start.Format("02.01. 15:04")+" bis "+v.sess.Last.Format("02.01. 15:04"))
 	}
-	meta = append(meta, fmt.Sprintf("%d Blöcke, Enter oder za klappt", len(v.sess.Blocks)))
+	meta = append(meta, fmt.Sprintf("%d Blöcke", len(v.sess.Blocks)))
 	return meta
 }
 
