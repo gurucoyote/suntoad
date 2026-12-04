@@ -230,7 +230,10 @@ func (s *State) Render(screen tcell.Screen, row int, width int) {
 	visible := s.visibleSlice(maxWidth)
 	line := append([]rune(s.Prefix+" "), visible...)
 
-	style := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)
+	// The input line keeps the terminal's own colours: every style change makes
+	// the terminal mark the row dirty and a screenreader reads the whole line
+	// again (lait solved the same problem by writing only the delta).
+	style := tcell.StyleDefault
 	for col := 0; col < width; col++ {
 		ch := ' '
 		if col < len(line) {
@@ -253,7 +256,10 @@ func (s *State) Render(screen tcell.Screen, row int, width int) {
 // at the width, the newest line sits on row, older lines stand above it.
 func (s *State) renderMulti(screen tcell.Screen, row, width int) {
 	lines, crow, ccol := s.multiLayout(width)
-	style := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)
+	// The input line keeps the terminal's own colours: every style change makes
+	// the terminal mark the row dirty and a screenreader reads the whole line
+	// again (lait solved the same problem by writing only the delta).
+	style := tcell.StyleDefault
 	top := row - (len(lines) - 1)
 	if top < 0 {
 		top = 0

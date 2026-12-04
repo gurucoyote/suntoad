@@ -399,13 +399,10 @@ func (a *app) liveApply() {
 		a.putPage(page, a.liveName())
 	}
 	if follow {
-		// To the start of the newest block.
-		for i := len(a.ai.rows) - 1; i >= 0; i-- {
-			if a.ai.rows[i] != nil {
-				a.view.CursorRow = i
-				break
-			}
-		}
+		// To the end of the page, where the next words land - not to the start
+		// of the newest block: with a long answer that start lies far above the
+		// new text, and the reader was thrown back (Martin, 04.12.).
+		a.cursorToEnd()
 	} else if keep != nil {
 		for i, n := range a.ai.rows {
 			if n == keep {

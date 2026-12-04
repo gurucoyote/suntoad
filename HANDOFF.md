@@ -3182,3 +3182,29 @@ Wer hier an der Anzeige arbeitet, liest die zuerst.
 
 Hinweis: SKILL.md ist an der Grenze von 100.000 Zeichen; neue Erklaerung gehoert
 deshalb in references/, nicht in den Rumpf.
+
+## Stand 2026-12-04, 19:45: Cursor ans Seitenende, Eingabezeile ohne Farbwechsel
+
+Martins zwei Meldungen:
+
+1. Nach dem Absenden stand der Lesecursor nicht dort, wo der neue Text kommt.
+   Ursache in liveApply: bei follow ging er an den ANFANG des neuesten Blocks.
+   Bei einer langen Antwort liegt der weit oben. Jetzt a.cursorToEnd(): ans Ende
+   der Seite, wo die naechsten Woerter landen. Belegt im tmux mit dem
+   streamenden Fake-Agenten: Cursor lief 14, 15, 16 mit und blieb am Ende.
+
+2. Die ganze Eingabezeile wurde weiter vorgelesen, obwohl pro Taste nur ein
+   Zeichen geschrieben wird. Naechster Verdacht: die Stilwechsel. Die
+   Eingabezeile hatte schwarze Schrift auf weissem Grund; tcell schickte je
+   Taste eine SGR-Folge, und das Terminal meldet die Zeile dann als geaendert.
+   Jetzt tcell.StyleDefault in prompt.Render und renderMulti - die Zeile nutzt
+   die Farben des Terminals. Gemessen: 50 auf 41 Byte je Taste, davon genau ein
+   Zeichen; der Rest sind Cursorfolgen von tcell.
+
+   Bleibt es trotzdem laut, ist der naechste Schritt, die getippten Zeichen
+   direkt ins Terminal zu schreiben statt durch den Zellpuffer - so wie lait es
+   macht (delta, ein Byte). tcell zeigt den Cursor in jedem Bild neu an
+   (/x1b[?25h, /x1b[0 q), und das ist der verbleibende Unterschied zu lait.
+
+Neuer Waechter: internal/viewer/statusrow_test.go (TestTheInputLineKeepsItsRow)
+haelt fest, dass die Seite die Eingabezeile nicht ueberschreibt.
