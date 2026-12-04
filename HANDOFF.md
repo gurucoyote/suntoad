@@ -3272,3 +3272,26 @@ hinaus, muss der Block hoeher werden, und dabei verschiebt sich alles darueber -
 einmal, dann wieder still bis zur naechsten Stufe. Wer das seltener will, setzt
 inputBlockRows in cmd/st/main.go groesser (kostet der Seite entsprechend viele
 Zeilen, solange die Eingabe offen ist).
+
+## Stand 2026-12-04, 21:40: Die Spur des streamenden Blocks kommt aus appendToBlock
+
+Martins Meldung: Eingabe still, Gruppen still, aber die Zwischentexte des
+Agenten kamen wieder wortweise.
+
+Beim Nachmessen mit echtem hermes (SUNTOAD_ACP_LOG, Bildschirmabgriffe alle
+80 ms) kamen die Zeilen vollstaendig. Im Protokoll war aber zu sehen, dass die
+Spur des streamenden Blocks nur zufaellig stimmte: lastProse wurde als
+"len(Blocks)-1" geraten, und appendToBlock haengt Text auch an einen BESTEHENDEN
+Block an. Stimmt das nicht, zeigt die Spur auf einen Denk- oder Werkzeugblock,
+kein Prosablock wird zurueckgehalten - und der Text waechst wortweise.
+
+Jetzt gibt appendToBlock den Index zurueck, in den es geschrieben hat, und
+streamBlockAfter prueft ihn: zeigt er nicht auf einen Assistentenblock, nimmt es
+den letzten Assistentenblock ohne abschliessenden Zeilenumbruch.
+
+Dazu eine Spurdatei: mit SUNTOAD_ACP_LOG=/pfad schreibt liveApply jede Runde
+"apply blocks=N lastProse=X stream=Y kinds=..." nach /pfad.blocks. Damit ist
+beim naechsten Mal sofort sichtbar, ob die Spur stimmt.
+
+Gemessen: 13 Bildschirmwechsel fuer eine Antwort von zehn Zeilen, jede Zeile
+vollstaendig.

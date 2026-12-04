@@ -338,13 +338,22 @@ func TestGrowingLineStaysHiddenAfterAThought(t *testing.T) {
 // TestTheTextBlockStaysTheStreamingOne: a thought or a tool call after the
 // text does not end the hold; only the end of the turn does.
 func TestTheTextBlockStaysTheStreamingOne(t *testing.T) {
-	if got := streamBlockAfter(true, 7); got != 7 {
+	sess := &transcript.Session{Blocks: []transcript.Block{
+		{Kind: transcript.KindAssistant, Text: "antwort"},
+		{Kind: transcript.KindThinking, Text: "danach ein Gedanke"},
+	}}
+	if got := streamBlockAfter(true, sess, 0); got != 0 {
 		t.Errorf("laufender Zug, Textblock 7: %d", got)
 	}
-	if got := streamBlockAfter(false, 7); got != -1 {
+	if got := streamBlockAfter(false, sess, 0); got != -1 {
 		t.Errorf("Zug vorbei: %d, erwartet -1", got)
 	}
-	if got := streamBlockAfter(true, -1); got != -1 {
+	// The trace points at a thought block: the last answer block is meant.
+	if got := streamBlockAfter(true, sess, 1); got != 0 {
+		t.Errorf("Spur zeigt auf Denken: %d, erwartet 0", got)
+	}
+	empty := &transcript.Session{Blocks: []transcript.Block{{Kind: transcript.KindUser, Text: "frage"}}}
+	if got := streamBlockAfter(true, empty, -1); got != -1 {
 		t.Errorf("kein Text im Zug: %d, erwartet -1", got)
 	}
 }

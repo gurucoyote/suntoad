@@ -326,8 +326,9 @@ func (a *app) liveApply() {
 				a.showAgentImage(sess, u.Image)
 				break
 			}
-			appendToBlock(sess, transcript.KindAssistant, u.Text)
-			lastProse = len(sess.Blocks) - 1
+			if i, ok := appendToBlock(sess, transcript.KindAssistant, u.Text); ok {
+				lastProse = i
+			}
 		case "agent_thought_chunk":
 			appendToBlock(sess, transcript.KindThinking, u.Text)
 		case "tool_call":
@@ -376,7 +377,14 @@ func (a *app) liveApply() {
 	// not always the last block: a thought or a tool call can follow the text,
 	// and then the old rule stopped holding the line back - the answer was
 	// written word by word again (Martin, 04.12.).
-	a.ai.streamBlock = streamBlockAfter(a.liveTurnRunning(), lastProse)
+	a.ai.streamBlock = streamBlockAfter(a.liveTurnRunning(), sess, lastProse)
+	if path := os.Getenv("SUNTOAD_ACP_LOG"); path != "" {
+		if f, err := os.OpenFile(path+".blocks", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			fmt.Fprintf(f, "apply blocks=%d lastProse=%d stream=%d kinds=%s\n",
+				len(sess.Blocks), lastProse, a.ai.streamBlock, kindsOf(sess))
+			f.Close()
+		}
+	}
 	// At most one layout per liveLayout: what arrives in between waits for the
 	// next one. The deadline stays where it is, so a stream that never pauses
 	// is still drawn every liveLayout instead of being postponed forever.
@@ -414,14 +422,33 @@ func (a *app) liveApply() {
 	a.view.EnsureBounds()
 }
 
+// kindsOf names the kinds of the blocks, short, for the trace file.
+func kindsOf(sess *transcript.Session) string {
+	out := make([]string, 0, len(sess.Blocks))
+	for _, b := range sess.Blocks {
+		out = append(out, fmt.Sprintf("%d", int(b.Kind)))
+	}
+	return strings.Join(out, ",")
+}
+
 // streamBlockAfter names the block whose last line is still forming: the one
 // the last piece of text went into. A thought or a tool call may follow it in
 // the session, so "the last block" is not enough (Martin, 04.12.).
-func streamBlockAfter(turnRunning bool, lastProse int) int {
-	if !turnRunning || lastProse < 0 {
+func streamBlockAfter(turnRunning bool, sess *transcript.Session, lastProse int) int {
+	if !turnRunning {
 		return -1
 	}
-	return lastProse
+	if lastProse >= 0 && lastProse < len(sess.Blocks) && sess.Blocks[lastProse].Kind == transcript.KindAssistant {
+		return lastProse
+	}
+	// Safety net: should the trace of the last text piece point somewhere else,
+	// the last answer block is still the one that grows.
+	for i := len(sess.Blocks) - 1; i >= 0; i-- {
+		if sess.Blocks[i].Kind == transcript.KindAssistant && !strings.HasSuffix(sess.Blocks[i].Text, "\n") {
+			return i
+		}
+	}
+	return -1
 }
 
 // liveLayout is how often a streaming answer may be laid out again. Shorter
@@ -538,15 +565,20 @@ func (a *app) liveCancel() {
 
 // appendToBlock adds streamed text to the last block of that kind, or starts a
 // new one when the kind changes.
-func appendToBlock(sess *transcript.Session, kind transcript.Kind, text string) {
+// appendToBlock appends text to the last block when it is of the same kind, and
+// otherwise starts a new one. It returns the index the text went into: the
+// caller needs it, because "the last block" is wrong as soon as a thought or a
+// tool call follows (Martin, 04.12.).
+func appendToBlock(sess *transcript.Session, kind transcript.Kind, text string) (int, bool) {
 	if text == "" {
-		return
+		return -1, false
 	}
 	if n := len(sess.Blocks); n > 0 && sess.Blocks[n-1].Kind == kind && !isImageLine(sess.Blocks[n-1].Text) {
 		sess.Blocks[n-1].Text += text
-		return
+		return n - 1, true
 	}
 	sess.Blocks = append(sess.Blocks, transcript.Block{Kind: kind, Text: text, Time: time.Now()})
+	return len(sess.Blocks) - 1, true
 }
 
 // showAgentImage turns a picture the agent sent into one line of the
