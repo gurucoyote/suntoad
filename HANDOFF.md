@@ -3059,3 +3059,24 @@ Enter auf "Assistent +" zeigt "Assistent", Zeit, "Block 1 von 4",
 Noch mit Klammern: die Gruppen "..." ([+] Denken, [+] Werkzeug, [+] Frühere
 Interaktionen, [+] Weitere Ausgaben). Martin hat dazu noch nichts gesagt; wenn
 sie auch stoeren, werden sie genauso zu "Denken +" usw.
+
+## Stand 2026-12-04, 12:50: Keine Klammern mehr, kurze Gruppenlabels
+
+Martins Regel: kein "[+]" und kein "[-]" mehr, das "+" immer ans Ende der Zeile,
+und die eingeklappte Zeile so knapp wie moeglich - sie wird bei jedem Durchlauf
+der Seite mit vorgelesen.
+
+Gebaut (cmd/st/aiview.go):
+- foldMark liefert " +" im zugeklappten Zustand, nichts im offenen. Alle
+  Kopfzeilen benutzen ihn: Titel, "Du", "Assistent", "Denken", "Werkzeug: Bash",
+  "Denken", "Werkzeug" (Gruppen), "Frühere Interaktionen", "Ausgaben".
+- closedBlockLabel: kein Zeilenzaehler mehr, Werkzeugbefehl auf 40 Zeichen
+  gekuerzt, Fehler als ", Fehler".
+- Gruppenlabels ohne Anzahl ("Denken", "Werkzeug"); die fruehere
+  Zusammenfassung "Weitere Ausgaben (2 Werkzeuge, 1 Denken)" heisst jetzt nur
+  "Ausgaben"; "Frühere Interaktionen (3 Züge, 02.12.)" nur noch
+  "Frühere Interaktionen".
+- turnSpan und overgroupName sind damit unbenutzt und entfernt.
+
+Belegt: TestGroupLabelsStayShort (keine Klammern, hoechstens 22 Zeichen),
+TestEarlierTurnsAreOneShortLine, tmux ("eck, live +", "Assistent +", "Du +").

@@ -137,25 +137,40 @@ func TestFoldKeepsChildrenState(t *testing.T) {
 
 // TestOvergroupNamesWhatItHolds: "2 Werkzeuge, 1 Denken" says more than
 // "(3 Gruppen)".
-func TestOvergroupNamesWhatItHolds(t *testing.T) {
+// TestGroupLabelsStayShort: a closed group says what it holds in one short
+// word, no counts and no brackets - every extra word is read out again on each
+// pass over the page (Martin, 04.12.).
+func TestGroupLabelsStayShort(t *testing.T) {
 	roots := buildTree(treeSession())
-	var got string
-	for _, n := range roots {
-		if n.kind == nodeGroup && strings.Contains(n.label, "Weitere Ausgaben") {
-			got = n.label
+	var labels []string
+	var walk func([]*node)
+	walk = func(ns []*node) {
+		for _, n := range ns {
+			if n.kind == nodeGroup || n.kind == nodeRun {
+				labels = append(labels, n.label)
+			}
+			walk(n.children)
 		}
 	}
-	if got != "[+] Weitere Ausgaben (1 Werkzeug, 1 Denken)" {
-		t.Fatalf("label = %q", got)
+	walk(roots)
+	if len(labels) == 0 {
+		t.Fatal("keine Gruppen gefunden")
+	}
+	for _, l := range labels {
+		if strings.ContainsAny(l, "[]()") {
+			t.Errorf("Klammern im Label: %q", l)
+		}
+		if len([]rune(l)) > 22 {
+			t.Errorf("Label zu lang: %q", l)
+		}
 	}
 }
 
 // TestEarlierTurnsNameTheirSpan: a closed group still says when the work was.
-func TestEarlierTurnsNameTheirSpan(t *testing.T) {
+func TestEarlierTurnsAreOneShortLine(t *testing.T) {
 	s := treeSession()
-	s.Blocks[0].Time = s.Blocks[0].Time.Add(0)
 	early := buildTree(s)[0]
-	if !strings.Contains(early.label, "Frühere Interaktionen (1 Züge") {
+	if early.label != "Frühere Interaktionen" {
 		t.Errorf("label = %q", early.label)
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"suntoad/internal/browser"
 	"suntoad/internal/docread"
@@ -196,12 +195,8 @@ func buildTree(sess *transcript.Session) []*node {
 		return flat
 	}
 	last := turns[lastUser]
-	label := fmt.Sprintf("[+] Frühere Interaktionen (%d Züge", len(earlier))
-	if t := turnSpan(sess, earlier); t != "" {
-		label += ", " + t
-	}
-	label += ")"
-	g := &node{kind: nodeGroup, block: -1, open: false, children: earlier, label: label}
+	g := &node{kind: nodeGroup, block: -1, open: false, children: earlier,
+		label: "Frühere Interaktionen"}
 	return append([]*node{g}, last.children...)
 }
 
@@ -228,79 +223,14 @@ func groupStretch(stretch []*node) []*node {
 		if r.children[0].kind == nodeThinking {
 			name = "Denken"
 		}
-		r.label = fmt.Sprintf("[+] %s, %d Blöcke", name, len(r.children))
+		r.label = name
 		out = append(out, r)
 	}
 	if len(out) < 2 {
 		return out
 	}
 	return []*node{{kind: nodeGroup, block: -1, open: true, children: out,
-		label: "[+] " + overgroupName(out)}}
-}
-
-// turnSpan names the time range of earlier turns, so a closed group still says
-// when the work happened.
-func turnSpan(sess *transcript.Session, turns []*node) string {
-	var from, to time.Time
-	for _, t := range turns {
-		for _, c := range t.children {
-			if c.kind != nodeUser {
-				continue
-			}
-			when := time.Time{}
-			if c.block >= 0 && c.block < len(sess.Blocks) {
-				when = sess.Blocks[c.block].Time
-			}
-			if when.IsZero() {
-				continue
-			}
-			if from.IsZero() || when.Before(from) {
-				from = when
-			}
-			if when.After(to) {
-				to = when
-			}
-		}
-	}
-	if from.IsZero() {
-		return ""
-	}
-	if from.YearDay() == to.YearDay() && from.Year() == to.Year() {
-		return from.Format("02.01.")
-	}
-	return from.Format("02.01.") + "-" + to.Format("02.01.")
-}
-
-// overgroupName says what an overgroup holds, not only how many parts:
-// "Weitere Ausgaben (2 Werkzeuge, 1 Denken)" tells more than "(3 Gruppen)".
-func overgroupName(nodes []*node) string {
-	tools, thoughts := 0, 0
-	for _, n := range nodes {
-		kind := n.kind
-		if kind == nodeRun && len(n.children) > 0 {
-			kind = n.children[0].kind
-		}
-		if kind == nodeThinking {
-			thoughts++
-			continue
-		}
-		tools++
-	}
-	var parts []string
-	if tools == 1 {
-		parts = append(parts, "1 Werkzeug")
-	} else if tools > 1 {
-		parts = append(parts, fmt.Sprintf("%d Werkzeuge", tools))
-	}
-	if thoughts == 1 {
-		parts = append(parts, "1 Denken")
-	} else if thoughts > 1 {
-		parts = append(parts, fmt.Sprintf("%d Denken", thoughts))
-	}
-	if len(parts) == 0 {
-		return "Weitere Ausgaben"
-	}
-	return "Weitere Ausgaben (" + strings.Join(parts, ", ") + ")"
+		label: "Ausgaben"}}
 }
 
 func nodeKindOf(k transcript.Kind) nodeKind {
@@ -315,10 +245,7 @@ func foldLabel(n *node) string {
 	if n.label == "" {
 		return ""
 	}
-	if n.open {
-		return "[-]" + strings.TrimPrefix(n.label, "[+]")
-	}
-	return n.label
+	return n.label + foldMark(n)
 }
 
 // build lays the tree out for the given width.
@@ -400,14 +327,14 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 			body = b.Text
 		}
 		if !n.open {
-			add(indent+closedBlockLabel(b), 3, n)
+			add(indent+closedBlockLabel(b)+foldMark(n), 3, n)
 			return
 		}
-		head := "[-] Werkzeug: " + b.Tool
+		head := "Werkzeug: " + b.Tool
 		if b.Kind == transcript.KindThinking {
-			head = "[-] Denken"
+			head = "Denken"
 		}
-		add(indent+head, 3, n)
+		add(indent+head+foldMark(n), 3, n)
 		if b.Kind == transcript.KindToolCall && b.Text != "" {
 			add(indent+"  "+b.Text, 0, n)
 		}
@@ -482,19 +409,21 @@ func (v *aiView) messageDetailsOpen(n *node, b transcript.Block, indent string, 
 	}
 }
 
-// closedBlockLabel is the one line a closed tool or thinking block leaves.
+// closedBlockLabel is the one line a closed tool or thinking block leaves. It
+// stays as short as the meaning allows: a screenreader reads every word of it
+// again each time the page is spoken (Martin, 04.12.).
 func closedBlockLabel(b transcript.Block) string {
 	if b.Kind == transcript.KindThinking {
-		return fmt.Sprintf("[+] Denken (%d Zeilen)", len(splitLines(b.Text)))
+		return "Denken"
 	}
 	label := "Werkzeug: " + b.Tool
 	if b.Failed {
-		label += " (Fehler)"
+		label += ", Fehler"
 	}
 	if b.Text != "" {
-		label += ": " + clipText(b.Text, 48)
+		label += ": " + clipText(b.Text, 40)
 	}
-	return fmt.Sprintf("[+] %s (%d Zeilen)", label, len(splitLines(b.Result)))
+	return label
 }
 
 // nodeAt is the node under a display line, or nil.
