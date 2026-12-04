@@ -3259,3 +3259,16 @@ darunter bleibt der Block leer, und die Seite hat so lange sechs Zeilen weniger.
 
 Dazu in der Wartung: die Eingabezeile nutzt tcell.StyleDefault (keine eigenen
 Farben), weil ein Stilwechsel je Taste eine SGR-Folge schickt.
+
+## Nachtrag 20:40: Martins Abnahme und die Grenze des Blocks
+
+Martin: "sieht eigentlich gut aus, bis zur 7 zeile, dann jeweils beim betreten 1x
+ansage gesamter text, aber nicht mehr beim tippen. wuerde sagen das hat es soweit
+geloest."
+
+Damit ist das Tippen ruhig. Die eine Ansage beim Betreten der siebten Zeile ist
+die Grenze des festen Blocks (inputBlockRows = 6): waechst der Text darueber
+hinaus, muss der Block hoeher werden, und dabei verschiebt sich alles darueber -
+einmal, dann wieder still bis zur naechsten Stufe. Wer das seltener will, setzt
+inputBlockRows in cmd/st/main.go groesser (kostet der Seite entsprechend viele
+Zeilen, solange die Eingabe offen ist).
