@@ -3372,6 +3372,10 @@ die Tickets unter dem Epic suntoad-28h:
 - suntoad-w71  oeffne, klick, zurueck im Agenten-Puffer
 - suntoad-k3b  formular und tabs, danach Aufraeumen
 
-Jeweils blockierend nacheinander. Offen und im Dokument als Frage an Martin
-notiert: eigener Agenten-Puffer oder der offene Puffer, und ob Formulare
-erlaubt bleiben. Gebaut ist noch nichts.
+Jeweils blockierend nacheinander, dazu suntoad-7vo (Freigabe pro Puffer).
+Martins Entscheidungen vom 04.12. sind eingearbeitet: kein eigener
+Agenten-Puffer, sondern ein geteiltes Fenster - ":teilen" gibt den aktuellen
+Puffer frei, ":teilen aus" nimmt sie zurueck, Vorgabe nichts geteilt, "geteilt"
+steht in der Kopfzeile. Erste Stufe: lesen und klicken; Passwortfelder nie mit
+Wert in der Antwort; Formulare fuellt und sendet Martin selbst. Gebaut ist noch
+nichts.
