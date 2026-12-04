@@ -13,6 +13,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"suntoad/internal/acp"
+	"suntoad/internal/browser"
 	"suntoad/internal/perm"
 	"suntoad/internal/transcript"
 )
@@ -402,6 +403,15 @@ func (a *app) liveApply() {
 	keep := a.ai.nodeAt(a.view.CursorRow)
 	a.ai.roots = buildTree(sess, a.ai.hideThinking)
 	page := a.ai.build(a.pageWidth())
+	// Nothing new on the page: the text only grew inside the line that is held
+	// back. Drawing it again would cost bytes and a screenreader would read
+	// the line under the cursor once more (Martin, 04.12.).
+	if a.liveTurnRunning() && sameLines(a.page, page) {
+		if a.bufs != nil {
+			a.putPage(page, a.liveName())
+		}
+		return
+	}
 	a.setPage(page)
 	if a.bufs != nil {
 		a.putPage(page, a.liveName())
@@ -420,6 +430,19 @@ func (a *app) liveApply() {
 		}
 	}
 	a.view.EnsureBounds()
+}
+
+// sameLines says whether two pages show the same text, row by row.
+func sameLines(a, b *browser.Page) bool {
+	if a == nil || b == nil || len(a.Lines) != len(b.Lines) {
+		return false
+	}
+	for i := range a.Lines {
+		if a.Lines[i].Text != b.Lines[i].Text || a.Lines[i].Heading != b.Lines[i].Heading {
+			return false
+		}
+	}
+	return true
 }
 
 // kindsOf names the kinds of the blocks, short, for the trace file.
