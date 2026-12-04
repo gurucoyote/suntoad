@@ -407,20 +407,26 @@ func (a *app) liveApply() {
 	// back. Drawing it again would cost bytes and a screenreader would read
 	// the line under the cursor once more (Martin, 04.12.).
 	if a.liveTurnRunning() && sameLines(a.page, page) {
+		a.traceLive("skip " + lastText(page))
 		if a.bufs != nil {
 			a.putPage(page, a.liveName())
 		}
 		return
 	}
+	a.traceLive(fmt.Sprintf("draw %d %q", len(page.Lines), lastText(page)))
 	a.setPage(page)
 	if a.bufs != nil {
 		a.putPage(page, a.liveName())
 	}
 	if follow {
-		// To the end of the page, where the next words land - not to the start
-		// of the newest block: with a long answer that start lies far above the
-		// new text, and the reader was thrown back (Martin, 04.12.).
-		a.cursorToEnd()
+		// To the start of the newest answer, where the answer begins: there the
+		// reader picks it up and reads on. Only when that start is not on the
+		// page does the cursor go to its end (Martin, 04.12.).
+		if row := a.answerStartRow(); row >= 0 {
+			a.view.CursorRow = row
+		} else {
+			a.cursorToEnd()
+		}
 	} else if keep != nil {
 		for i, n := range a.ai.rows {
 			if n == keep {
@@ -430,6 +436,32 @@ func (a *app) liveApply() {
 		}
 	}
 	a.view.EnsureBounds()
+}
+
+// traceLive notes a draw or a skipped draw when SUNTOAD_ACP_LOG is set. It is
+// how the difference between "the page changed" and "only the held-back line
+// grew" became visible (Martin, 04.12.).
+func (a *app) traceLive(msg string) {
+	path := os.Getenv("SUNTOAD_ACP_LOG")
+	if path == "" {
+		return
+	}
+	if f, err := os.OpenFile(path+".draw", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		fmt.Fprintln(f, msg)
+		f.Close()
+	}
+}
+
+// lastText is the last line of a page, for the trace.
+func lastText(p *browser.Page) string {
+	if p == nil || len(p.Lines) == 0 {
+		return ""
+	}
+	t := p.Lines[len(p.Lines)-1].Text
+	if len(t) > 60 {
+		t = t[:60]
+	}
+	return t
 }
 
 // sameLines says whether two pages show the same text, row by row.
@@ -498,6 +530,23 @@ func (a *app) liveEnding() bool {
 	a.live.mu.Lock()
 	defer a.live.mu.Unlock()
 	return !a.live.busy
+}
+
+// answerStartRow is the line where the newest answer begins - the last answer
+// block of the page, not the whole conversation.
+func (a *app) answerStartRow() int {
+	for i := len(a.ai.roots) - 1; i >= 0; i-- {
+		n := a.ai.roots[i]
+		if n.kind != nodeProse {
+			continue
+		}
+		for j, r := range a.ai.rows {
+			if r == n {
+				return j
+			}
+		}
+	}
+	return -1
 }
 
 // cursorToEnd puts the reading cursor on the last line of the page: where the
