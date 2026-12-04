@@ -61,7 +61,9 @@ func (v *Viewer) RenderScreen(screen tcell.Screen) error {
 	if v.ReservedRows == 0 {
 		status := v.statusLineText(width)
 		status = uiwidth.PadOrTrim(status, width)
-		statusStyle := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorWhite)
+		// No colour anywhere: the reader hears, he does not see, and a style
+		// change makes the terminal report the row as changed (Martin, 04.12.).
+		statusStyle := tcell.StyleDefault
 		for col, ch := range []rune(status) {
 			if col >= width {
 				break

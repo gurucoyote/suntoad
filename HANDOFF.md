@@ -3295,3 +3295,37 @@ beim naechsten Mal sofort sichtbar, ob die Spur stimmt.
 
 Gemessen: 13 Bildschirmwechsel fuer eine Antwort von zehn Zeilen, jede Zeile
 vollstaendig.
+
+## Stand 2026-12-04, 21:50: Eine unveraenderte Seite wird nicht neu gezeichnet
+
+Martins Meldung nach der Block-Spur-Korrektur: Text kommt weiter wortweise.
+Die Spur stand diesmal richtig (stream=4 auf den Assistentenblock), also lag es
+nicht mehr am Zurueckhalten, sondern am Zeichnen: jede Textstuecke-Runde baute
+die Seite neu und rief setPage - tcell zeigte den Cursor neu an, und der
+Screenreader liest dann die Zeile am Cursor noch einmal.
+
+Jetzt vergleicht liveApply die neu gebaute Seite mit der angezeigten (sameLines)
+und kehrt zurueck, solange sich nichts sichtbar geaendert hat. Damit aendert
+sich der Bildschirm nur noch, wenn eine volle Zeile dazukommt.
+Gemessen mit dem streamenden Fake-Agenten: vier Zeilen Antwort, vier
+Bildwechsel, jeder mit einer vollen Zeile.
+Waechter: cmd/st/samelines_test.go.
+
+Sitzung neu gestartet mit SUNTOAD_ACP_LOG=/root/.hermes/cache/scratch/live.log.
+
+## Stand 2026-12-04, 22:55: Was die Spur ueber die stueckweise Ausgabe sagt
+
+Martins Turn mit SUNTOAD_ACP_LOG ergab in live.log.draw 194 Eintraege: 166
+"skip" (nichts gezeichnet, nur die zurueckgehaltene Zeile wuchs) und 28 "draw".
+Die Zeichnungen kamen in der Antwortphase genau dann, wenn die Seitenzeilen
+22, 24, 25, 26, 27, 28, 30, ... 44 dazukamen - also eine Zeichnung pro fertiger
+Zeile, nie ein halbes Wort. Die frueheren Zeichnungen (7 bis 19) sind
+Verbindungsmeldungen und die Gruppenkoepfe Denken und Werkzeug.
+
+Farben sind nicht die Ursache: die Seite wurde schon immer mit dem
+Standardstil gezeichnet. Nur die Statuszeile hatte schwarz auf weiss, und das
+ist jetzt auch weg (der Leser hoert, er sieht nicht).
+
+Damit ist die Ausgabe zeilenweise, nicht wortweise. Wer sie ganz still haben
+will, muss die Zeilen selbst zurueckhalten, bis der Zug vorbei ist - dann gibt
+es waehrend des Zuges gar keine Aenderung, aber auch keinen Fortschritt.
