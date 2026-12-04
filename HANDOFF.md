@@ -3016,3 +3016,24 @@ schliesst wieder. foldable() kennt nodeInfo.
 Belegt: TestInfoIsClosedUntilAsked (zugeklappt keine Metadaten, aufgeklappt
 alles, aufgeklappt mehr Zeilen) und im tmux: g g j j Enter -> "[-] Info" mit
 "/root/suntoad", "04.12. 12:22 bis 04.12. 12:22", "2 Blöcke"; Enter schliesst.
+
+## Stand 2026-12-04, 12:40: Jede Kopfzeile ist die Ausklappzeile
+
+Martins bessere Idee: statt eines eigenen Info-Blocks soll die Kopfzeile der
+Nachricht selbst die Ausklappzeile sein. Der eigene "[+] Info" ist damit weg.
+
+Gebaut (cmd/st/aiview.go):
+- Der Seitentitel ist der Faltknoten fuer die Sitzungsdaten (Pfad, Zweig,
+  Zeitraum, Blockzahl). Enter auf dem Titel klappt sie auf.
+- Prompts heissen "[+] Du, 02.01. 15:04", Antworten "[+] Assistent, 02.01. 15:04".
+  Enter darauf zeigt Zeit (vollstaendig), "Block N von M" und Umfang
+  ("N Zeichen, N Zeilen"), Enter schliesst wieder.
+- Antworten bekommen EINE Kopfzeile pro Prosa-Strecke, nicht pro Block: sonst
+  waere jede Textfortsetzung wieder Rauschen.
+- Die Marke "[+]"/"[-]" steht wie bei jedem anderen Faltknoten davor, damit ein
+  Screenreader hoert, wo etwas zu oeffnen ist.
+- lineCount sagt "1 Zeile" statt "1 Zeilen" (kleine Sprachkorrektur am Rande).
+
+Belegt: TestTitleFoldsTheSessionFacts, TestMessageHeadersOpenTheirDetails, und im
+tmux: Enter auf dem Titel zeigt die Sitzungsdaten, Enter auf "[+] Assistent,
+04.12. 12:26" zeigt Zeit, Block 1 von 4, 30 Zeichen, 1 Zeile.

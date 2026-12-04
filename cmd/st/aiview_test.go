@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"suntoad/internal/browser"
 	"suntoad/internal/transcript"
 )
 
@@ -218,36 +219,66 @@ func TestStreamingAnswerHoldsBackTheGrowingLine(t *testing.T) {
 	}
 }
 
-// TestInfoIsClosedUntilAsked: the facts about the session are one closed line
-// by default, and the whole list only when it is opened (Martin, 04.12.).
-func TestInfoIsClosedUntilAsked(t *testing.T) {
+// TestTitleFoldsTheSessionFacts: the title line is the fold for the facts
+// about the session, and the message headers are the folds for their own
+// details (Martin, 04.12.).
+func TestTitleFoldsTheSessionFacts(t *testing.T) {
 	s := treeSession()
 	s.Cwd = "/root/suntoad"
 	s.Branch = "master"
 	v := &aiView{sess: s, roots: buildTree(s)}
 
-	closed := v.build(80)
-	text := ""
-	for _, l := range closed.Lines {
-		text += l.Text + "\n"
+	closed := pageOf(v.build(80))
+	if strings.Contains(closed, "/root/suntoad") {
+		t.Errorf("die Metadaten stehen schon in der zugeklappten Fassung:\n%s", closed)
 	}
-	if !strings.Contains(text, "[+] Info") {
-		t.Fatalf("keine eingeklappte Info-Zeile:\n%s", text)
+	v.info.open = true
+	opened := pageOf(v.build(80))
+	if !strings.Contains(opened, "/root/suntoad") || !strings.Contains(opened, "Zweig master") {
+		t.Errorf("aufgeklappt fehlen die Metadaten:\n%s", opened)
 	}
-	if strings.Contains(text, "/root/suntoad") {
-		t.Errorf("die Metadaten stehen schon in der zugeklappten Fassung:\n%s", text)
+	if len(strings.Split(opened, "\n")) <= len(strings.Split(closed, "\n")) {
+		t.Errorf("aufgeklappt nicht laenger als zugeklappt")
+	}
+}
+
+// TestMessageHeadersOpenTheirDetails: "Du" and "Assistent" carry their own
+// facts, and a run of prose gets one header, not one per fragment.
+func TestMessageHeadersOpenTheirDetails(t *testing.T) {
+	s := treeSession()
+	v := &aiView{sess: s, roots: buildTree(s)}
+	closed := pageOf(v.build(80))
+	if !strings.Contains(closed, "[+] Du, ") {
+		t.Errorf("keine Faltzeile am Prompt:\n%s", closed)
+	}
+	if strings.Contains(closed, "Zeit: ") {
+		t.Errorf("Details stehen schon zugeklappt da:\n%s", closed)
 	}
 
-	v.info.open = true
-	opened := v.build(80)
-	text = ""
-	for _, l := range opened.Lines {
-		text += l.Text + "\n"
+	// The prompt that is actually visible: the older turn sits inside a closed
+	// group and is not drawn.
+	var prompt *node
+	for _, n := range v.rows {
+		if n != nil && n.kind == nodeUser {
+			prompt = n
+			break
+		}
 	}
-	if !strings.Contains(text, "[-] Info") || !strings.Contains(text, "/root/suntoad") {
-		t.Errorf("nach dem Aufklappen fehlt die Info:\n%s", text)
+	if prompt == nil {
+		t.Fatal("kein sichtbarer Prompt-Knoten")
 	}
-	if len(opened.Lines) <= len(closed.Lines) {
-		t.Errorf("aufgeklappt %d Zeilen, zugeklappt %d", len(opened.Lines), len(closed.Lines))
+	prompt.open = true
+	opened := pageOf(v.build(80))
+	if !strings.Contains(opened, "[-] Du, ") || !strings.Contains(opened, "Block ") {
+		t.Errorf("aufgeklappt fehlen die Details:\n%s", opened)
 	}
+}
+
+func pageOf(p *browser.Page) string {
+	var b strings.Builder
+	for _, l := range p.Lines {
+		b.WriteString(l.Text)
+		b.WriteString("\n")
+	}
+	return b.String()
 }

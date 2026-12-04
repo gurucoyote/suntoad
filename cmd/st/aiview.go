@@ -117,11 +117,18 @@ func buildTree(sess *transcript.Session) []*node {
 		switch b.Kind {
 		case transcript.KindUser:
 			cur.children = append(cur.children, &node{
-				kind: nodeUser, block: i, open: true,
+				kind: nodeUser, block: i,
 				label: "Du, " + b.Time.Format("02.01. 15:04"),
 			})
 		case transcript.KindAssistant:
-			cur.children = append(cur.children, &node{kind: nodeProse, block: i, open: true})
+			// One header per run of prose, not per block: "Assistent, 12:22"
+			// is the anchor a reader jumps to, and repeating it for every
+			// fragment would be noise again.
+			label := ""
+			if i == 0 || sess.Blocks[i-1].Kind != transcript.KindAssistant {
+				label = "Assistent, " + b.Time.Format("02.01. 15:04")
+			}
+			cur.children = append(cur.children, &node{kind: nodeProse, block: i, label: label})
 		default:
 			cur.children = append(cur.children, &node{kind: nodeKindOf(b.Kind), block: i})
 		}
@@ -329,12 +336,17 @@ func (v *aiView) build(cols int) *browser.Page {
 	if title == "" {
 		title = "Sitzung " + shortID(v.sess.ID)
 	}
-	add(title, 1, nil)
-	add("", 0, nil)
 	if v.info == nil {
 		v.info = &node{kind: nodeInfo, block: -1}
 	}
-	v.draw(v.info, 0, add)
+	// The title is the fold for the facts about the session: Enter on it shows
+	// directory, branch, time span and block count (Martin, 04.12.).
+	add(title, 1, v.info)
+	if v.info.open {
+		for _, p := range v.metaParts() {
+			add("  "+p, 0, v.info)
+		}
+	}
 	add("", 0, nil)
 	for _, n := range v.roots {
 		v.draw(n, 0, add)
@@ -350,7 +362,8 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 	case nodeUser:
 		b := v.sess.Blocks[n.block]
 		add("", 0, n)
-		add(indent+n.label, 2, n)
+		add(indent+foldMark(n)+n.label, 2, n)
+		v.messageDetailsOpen(n, b, indent, add)
 		add("", 0, n)
 		for _, l := range paragraphs(b.Text) {
 			add(indent+l, 0, n)
@@ -359,6 +372,10 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 		return
 	case nodeProse:
 		b := v.sess.Blocks[n.block]
+		if n.label != "" {
+			add(indent+foldMark(n)+n.label, 2, n)
+			v.messageDetailsOpen(n, b, indent, add)
+		}
 		paras := paragraphs(b.Text)
 		// The answer still coming in: its last line waits until it is full,
 		// unless the text already ends with a newline there.
@@ -370,14 +387,7 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 		add("", 0, n)
 		return
 	case nodeInfo:
-		if !n.open {
-			add("[+] Info", 3, n)
-			return
-		}
-		add("[-] Info", 3, n)
-		for _, p := range v.metaParts() {
-			add(p, 0, n)
-		}
+		// Drawn as the title line itself (see build).
 		return
 	case nodeThinking, nodeTool:
 		b := v.sess.Blocks[n.block]
@@ -430,6 +440,43 @@ func (v *aiView) metaParts() []string {
 	return meta
 }
 
+// lineCount says "1 Zeile" for one line: a screenreader reads the plural as a
+// plural, and "1 Zeilen" sounds wrong.
+func lineCount(n int) string {
+	if n == 1 {
+		return "1 Zeile"
+	}
+	return fmt.Sprintf("%d Zeilen", n)
+}
+
+// foldMark is the sign in front of a header that Enter opens: the same "[+]"
+// and "[-]" as every other fold, so a reader hears where a fold is.
+func foldMark(n *node) string {
+	if n.open {
+		return "[-] "
+	}
+	return "[+] "
+}
+
+// messageDetailsOpen writes the facts about one message when its header is
+// open: the full time, the block number and the size. Closed, the header line
+// is all there is.
+func (v *aiView) messageDetailsOpen(n *node, b transcript.Block, indent string, add func(string, int, *node)) {
+	if !n.open {
+		return
+	}
+	detail := []string{}
+	if !b.Time.IsZero() {
+		detail = append(detail, "Zeit: "+b.Time.Format("02.01.2006, 15:04:05"))
+	}
+	detail = append(detail, fmt.Sprintf("Block %d von %d", n.block+1, len(v.sess.Blocks)))
+	chars, lines := len([]rune(b.Text)), len(splitLines(b.Text))
+	detail = append(detail, fmt.Sprintf("%d Zeichen, %s", chars, lineCount(lines)))
+	for _, l := range detail {
+		add(indent+"  "+l, 0, n)
+	}
+}
+
 // closedBlockLabel is the one line a closed tool or thinking block leaves.
 func closedBlockLabel(b transcript.Block) string {
 	if b.Kind == transcript.KindThinking {
@@ -459,7 +506,8 @@ func foldable(n *node) bool {
 		return false
 	}
 	switch n.kind {
-	case nodeThinking, nodeTool, nodeRun, nodeGroup, nodeTurn, nodeInfo:
+	// Every header is a fold: the session title, the prompts and the answers.
+	case nodeThinking, nodeTool, nodeRun, nodeGroup, nodeTurn, nodeInfo, nodeUser, nodeProse:
 		return true
 	}
 	return false
