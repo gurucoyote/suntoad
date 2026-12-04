@@ -3001,3 +3001,18 @@ Denk- und Toolausgaben sind schon vorher eingeklappt ("[+] Denken, N Blöcke",
 
 Offen und bewusst nicht angefasst: die Kopfzeile der Gespraechsseite
 ("<Titel> | <Meta> | N Blöcke, Enter oder za klappt") ist selbst Rauschen.
+
+## Stand 2026-12-04, 12:35: Die Metazeile ist ein eingeklappter "Info"-Block
+
+Martins Wunsch: das volle Datum, die Uhrzeit, der Pfad und die Blockzahl nicht
+als Zeile unter dem Titel, sondern eingeklappt und nur auf Wunsch sichtbar.
+
+Gebaut: neuer Knoten nodeInfo (cmd/st/aiview.go), angelegt in build (v.info,
+bleibt ueber Neuaufbauten erhalten, damit ein aufgeklappter Info-Block offen
+bleibt). Zugeklappt steht dort "[+] Info"; Enter auf der Zeile klappt auf
+("[-] Info" plus je eine Zeile fuer Pfad, Zweig, Zeitraum, Blockzahl), Enter
+schliesst wieder. foldable() kennt nodeInfo.
+
+Belegt: TestInfoIsClosedUntilAsked (zugeklappt keine Metadaten, aufgeklappt
+alles, aufgeklappt mehr Zeilen) und im tmux: g g j j Enter -> "[-] Info" mit
+"/root/suntoad", "04.12. 12:22 bis 04.12. 12:22", "2 Blöcke"; Enter schliesst.

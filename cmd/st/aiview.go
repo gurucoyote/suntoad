@@ -37,6 +37,10 @@ const (
 	nodeTool
 	nodeRun
 	nodeGroup
+	// nodeInfo holds the facts about the session (directory, branch, time,
+	// block count). It is closed by default: a reader wants the conversation,
+	// not the metadata (Martin, 04.12.).
+	nodeInfo
 )
 
 // node is one foldable piece of the page.
@@ -74,6 +78,9 @@ func (w *pageWriter) add(text string, heading int, n *node, dropLast bool) {
 }
 
 type aiView struct {
+	// info is the foldable header of facts about the session; it keeps its
+	// state across rebuilds, so opening it stays open.
+	info *node
 	// w collects the lines while build runs.
 	w *pageWriter
 	// streamBlock is the index of the block whose answer is still arriving;
@@ -324,7 +331,10 @@ func (v *aiView) build(cols int) *browser.Page {
 	}
 	add(title, 1, nil)
 	add("", 0, nil)
-	add(strings.Join(v.metaParts(), " | "), 0, nil)
+	if v.info == nil {
+		v.info = &node{kind: nodeInfo, block: -1}
+	}
+	v.draw(v.info, 0, add)
 	add("", 0, nil)
 	for _, n := range v.roots {
 		v.draw(n, 0, add)
@@ -358,6 +368,16 @@ func (v *aiView) draw(n *node, depth int, add func(string, int, *node)) {
 			v.w.add(indent+l, 0, n, streaming && last)
 		}
 		add("", 0, n)
+		return
+	case nodeInfo:
+		if !n.open {
+			add("[+] Info", 3, n)
+			return
+		}
+		add("[-] Info", 3, n)
+		for _, p := range v.metaParts() {
+			add(p, 0, n)
+		}
 		return
 	case nodeThinking, nodeTool:
 		b := v.sess.Blocks[n.block]
@@ -439,7 +459,7 @@ func foldable(n *node) bool {
 		return false
 	}
 	switch n.kind {
-	case nodeThinking, nodeTool, nodeRun, nodeGroup, nodeTurn:
+	case nodeThinking, nodeTool, nodeRun, nodeGroup, nodeTurn, nodeInfo:
 		return true
 	}
 	return false

@@ -217,3 +217,37 @@ func TestStreamingAnswerHoldsBackTheGrowingLine(t *testing.T) {
 		t.Errorf("mit Zeilenumbruch %d Zeilen, erwartet %d", len(withNewline.Lines), len(done.Lines))
 	}
 }
+
+// TestInfoIsClosedUntilAsked: the facts about the session are one closed line
+// by default, and the whole list only when it is opened (Martin, 04.12.).
+func TestInfoIsClosedUntilAsked(t *testing.T) {
+	s := treeSession()
+	s.Cwd = "/root/suntoad"
+	s.Branch = "master"
+	v := &aiView{sess: s, roots: buildTree(s)}
+
+	closed := v.build(80)
+	text := ""
+	for _, l := range closed.Lines {
+		text += l.Text + "\n"
+	}
+	if !strings.Contains(text, "[+] Info") {
+		t.Fatalf("keine eingeklappte Info-Zeile:\n%s", text)
+	}
+	if strings.Contains(text, "/root/suntoad") {
+		t.Errorf("die Metadaten stehen schon in der zugeklappten Fassung:\n%s", text)
+	}
+
+	v.info.open = true
+	opened := v.build(80)
+	text = ""
+	for _, l := range opened.Lines {
+		text += l.Text + "\n"
+	}
+	if !strings.Contains(text, "[-] Info") || !strings.Contains(text, "/root/suntoad") {
+		t.Errorf("nach dem Aufklappen fehlt die Info:\n%s", text)
+	}
+	if len(opened.Lines) <= len(closed.Lines) {
+		t.Errorf("aufgeklappt %d Zeilen, zugeklappt %d", len(opened.Lines), len(closed.Lines))
+	}
+}
