@@ -58,10 +58,10 @@ func TestImageLineIsShortAndHearable(t *testing.T) {
 		size int
 		want string
 	}{
-		{"/tmp/a.png", 0, "Bild: /tmp/a.png"},
-		{"/tmp/a.png", 512, "Bild: /tmp/a.png, 512 B"},
-		{"/tmp/a.png", 43 * 1024, "Bild: /tmp/a.png, 43 KB"},
-		{"/tmp/a.png", 3 * 1024 * 1024, "Bild: /tmp/a.png, 3.0 MB"},
+		{"/tmp/a.png", 0, "Image: /tmp/a.png"},
+		{"/tmp/a.png", 512, "Image: /tmp/a.png, 512 B"},
+		{"/tmp/a.png", 43 * 1024, "Image: /tmp/a.png, 43 KB"},
+		{"/tmp/a.png", 3 * 1024 * 1024, "Image: /tmp/a.png, 3.0 MB"},
 	}
 	for _, c := range cases {
 		if got := imageLine(c.path, c.size); got != c.want {
@@ -89,7 +89,7 @@ func TestShowAgentImageFromBytes(t *testing.T) {
 		t.Fatalf("%d Bloecke, erwartet 1", len(sess.Blocks))
 	}
 	text := sess.Blocks[0].Text
-	if !strings.HasPrefix(text, "Bild: "+filepath.Join(dir, "images")+string(os.PathSeparator)) {
+	if !strings.HasPrefix(text, "Image: "+filepath.Join(dir, "images")+string(os.PathSeparator)) {
 		t.Errorf("Zeile: %q", text)
 	}
 	if !strings.HasSuffix(text, ", 5 B") {
@@ -116,7 +116,7 @@ func TestShowAgentImageFromFile(t *testing.T) {
 	if len(sess.Blocks) != 1 {
 		t.Fatalf("%d Bloecke", len(sess.Blocks))
 	}
-	if got, want := sess.Blocks[0].Text, "Bild: "+file+", 2 KB"; got != want {
+	if got, want := sess.Blocks[0].Text, "Image: "+file+", 2 KB"; got != want {
 		t.Errorf("Zeile %q, erwartet %q", got, want)
 	}
 }

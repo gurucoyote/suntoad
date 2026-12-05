@@ -58,7 +58,7 @@ func TestKeysGGJumpsToTop(t *testing.T) {
 	if a.view.CursorRow != 7 {
 		t.Fatalf("after the first g the cursor moved to %d", a.view.CursorRow)
 	}
-	if !strings.Contains(a.msg, "noch einmal g") {
+	if !strings.Contains(a.msg, "g again") {
 		t.Fatalf("first g said %q", a.msg)
 	}
 	press(a, 'g')
@@ -87,14 +87,14 @@ func TestKeysEscDropsTheFirstG(t *testing.T) {
 func TestKeysDDOnlyInTheHistory(t *testing.T) {
 	a := newTestApp(t, textLines(3))
 	press(a, 'd')
-	if !strings.Contains(a.msg, "Verlauf") {
+	if !strings.Contains(a.msg, "history") {
 		t.Fatalf("d on a fetched page said %q", a.msg)
 	}
 	press(a, 'd')
 	if a.prof != nil {
 		t.Fatal("dd ran without a profile")
 	}
-	if !strings.Contains(a.msg, "Verlauf") {
+	if !strings.Contains(a.msg, "history") {
 		t.Fatalf("dd on a fetched page said %q", a.msg)
 	}
 }
@@ -185,7 +185,7 @@ func TestQAsksTwiceBeforeQuitting(t *testing.T) {
 	if a.quit {
 		t.Fatal("one Q quit - it must ask first")
 	}
-	if !strings.Contains(a.msg, "Q noch einmal") {
+	if !strings.Contains(a.msg, "Q again") {
 		t.Fatalf("kein Hinweis auf den zweiten Q: %q", a.msg)
 	}
 	a.dispatch(q)
@@ -210,7 +210,7 @@ func TestEscDoesNotStopTheAgent(t *testing.T) {
 	a := newTestApp(t, textLines(2))
 	a.live = &liveState{busy: true, sid: "abc"}
 	a.dispatch(tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone))
-	if a.msg == "hier läuft kein Zug" || strings.Contains(a.msg, "Abbruch") {
+	if a.msg == "no turn is running here" || strings.Contains(a.msg, "Abbruch") {
 		t.Fatalf("Esc still stops the agent: %q", a.msg)
 	}
 	if a.quit {

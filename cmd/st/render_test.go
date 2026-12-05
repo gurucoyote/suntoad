@@ -58,7 +58,7 @@ func TestEngineAsksForCDP(t *testing.T) {
 		t.Fatalf("buffer reads with %q, want engine", got)
 	}
 	a.askCDP("vielleicht")
-	if !strings.Contains(a.msg, "cdp on oder cdp off") {
+	if !strings.Contains(a.msg, "cdp on or cdp off") {
 		t.Fatalf("the message is %q", a.msg)
 	}
 }
@@ -83,7 +83,7 @@ func TestReaderAsksForTheOwnBrowser(t *testing.T) {
 	r2 := newCDPReader(ctx, scr, &fakeSource{url: "https://y.test/"}, 80)
 	r2.fill()
 	r2.command("cdp on")
-	if r2.switchTo != "" || !strings.Contains(r2.msg, "liest schon") {
+	if r2.switchTo != "" || !strings.Contains(r2.msg, "is already reading") {
 		t.Fatalf("cdp on: switch %q msg %q", r2.switchTo, r2.msg)
 	}
 }

@@ -55,8 +55,8 @@ func TestUnknownWayIsRefusedAndKnownOnesAccepted(t *testing.T) {
 	if a.bufs[0].way != "cdp" {
 		t.Fatalf("der Puffer wechselte auf %q", a.bufs[0].way)
 	}
-	if !strings.Contains(a.msg, "gibt es nicht") {
-		t.Fatalf("Meldung %q", a.msg)
+	if !strings.Contains(a.msg, "does not exist") {
+		t.Fatalf("message %q", a.msg)
 	}
 }
 

@@ -47,7 +47,7 @@ func (a *app) pandocStatus(full bool) {
 		return
 	}
 	if !p.Available() {
-		a.msg = "pandoc: nicht installiert - st -pandoc sagt, was damit ginge"
+		a.msg = "pandoc: not installed - st -pandoc says what it could do"
 		return
 	}
 	a.msg = fmt.Sprintf("pandoc %s: %d Dateitypen (st -pandoc zeigt alle)", p.Path, len(docread.PandocExtensions(p)))

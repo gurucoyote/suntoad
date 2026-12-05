@@ -52,7 +52,7 @@ func TestImageShowsItsAltText(t *testing.T) {
 
 	at := -1
 	for i, l := range lines {
-		if strings.Contains(l, "[Bild:") {
+		if strings.Contains(l, "[Image:") {
 			if at >= 0 {
 				t.Fatalf("two image lines, one image has no alt:\n%s", strings.Join(lines, "\n"))
 			}
@@ -62,7 +62,7 @@ func TestImageShowsItsAltText(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("no image line:\n%s", strings.Join(lines, "\n"))
 	}
-	if got := lines[at]; got != "[Bild: Ein rotes Rechteck]" {
+	if got := lines[at]; got != "[Image: Ein rotes Rechteck]" {
 		t.Errorf("image line = %q", got)
 	}
 	// It has to stand where the image stands, not at the top or the bottom.
@@ -112,7 +112,7 @@ func TestLocalPageLoadsItsOwnImage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if !strings.Contains(strings.Join(texts(p), "\n"), "[Bild: Blaues Feld]") {
+	if !strings.Contains(strings.Join(texts(p), "\n"), "[Image: Blaues Feld]") {
 		t.Errorf("the local image did not arrive:\n%s", strings.Join(texts(p), "\n"))
 	}
 }

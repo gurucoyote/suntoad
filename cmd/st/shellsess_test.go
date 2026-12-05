@@ -23,15 +23,15 @@ func TestShellSessionKeepsState(t *testing.T) {
 	defer s.Close()
 	ctx := context.Background()
 
-	if _, err := s.Run(ctx, "MERKE=neu"); err != nil {
+	if _, err := s.Run(ctx, "MERKE=new"); err != nil {
 		t.Fatal(err)
 	}
 	res, err := s.Run(ctx, "echo $MERKE")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Output != "neu" {
-		t.Fatalf("Ausgabe %q, want neu", res.Output)
+	if res.Output != "new" {
+		t.Fatalf("Ausgabe %q, want new", res.Output)
 	}
 
 	if _, err := s.Run(ctx, "cd unter"); err != nil {

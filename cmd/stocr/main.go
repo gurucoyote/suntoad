@@ -57,7 +57,7 @@ func run(input, output string, dpi float64, visible bool, pageRange string) erro
 	if err != nil {
 		return err
 	}
-	say("%d Seite(n) zu lesen", len(imgs))
+	say("%d page(s) to read", len(imgs))
 
 	// The models first: without them the recognition fails after the pages are
 	// already rastered, and the rastering is the slow part.
@@ -88,7 +88,7 @@ func run(input, output string, dpi float64, visible bool, pageRange string) erro
 		for _, bl := range b {
 			lines += len(bl.Lines)
 		}
-		say("Seite %d von %d: %d Block(e), %d Zeile(n)", i+1, len(imgs), len(b), lines)
+		say("page %d of %d: %d block(s), %d line(s)", i+1, len(imgs), len(b), lines)
 		out[i] = textpdf.Page{Image: img, Blocks: b}
 	}
 

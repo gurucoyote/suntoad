@@ -40,7 +40,7 @@ func (r *cdpReader) saveCur() {
 // loadBuf makes a buffer the one on screen, with its place and its way back.
 func (r *cdpReader) loadBuf(i int) {
 	if i < 0 || i >= len(r.bufs) {
-		r.msg = "so viele Puffer gibt es nicht - :ls zeigt sie"
+		r.msg = "there are not that many buffers - :ls shows them"
 		return
 	}
 	r.idx = i
@@ -63,11 +63,11 @@ func (r *cdpReader) loadBuf(i int) {
 // leaves keeps its place.
 func (r *cdpReader) openBuffer(url string) {
 	if r.newPage == nil {
-		r.msg = "dieser Lesebildschirm kann keine Puffer oeffnen"
+		r.msg = "this reading screen cannot open buffers"
 		return
 	}
 	r.saveCur()
-	r.busy("lade " + url + " in einen neuen Puffer")
+	r.busy("loading " + url + " in einen neuen Puffer")
 	page, err := r.newPage(r.ctx, url, r.cols)
 	if err != nil {
 		r.msg = err.Error()
@@ -84,7 +84,7 @@ func (r *cdpReader) openBuffer(url string) {
 	r.prefix = r.prefix[:0]
 	r.view.CursorRow, r.view.TopRow = 0, 0
 	r.fill()
-	r.msg = fmt.Sprintf("Puffer %d von %d", r.idx+1, len(r.bufs))
+	r.msg = fmt.Sprintf("buffer %d of %d", r.idx+1, len(r.bufs))
 }
 
 // listBuffers shows the open pages with numbers, the current one marked.
@@ -103,13 +103,13 @@ func (r *cdpReader) listBuffers() {
 		texts = append(texts, fmt.Sprintf("%s %d. %s - %s", mark, i+1, name, b.url))
 	}
 	r.setLines(texts)
-	r.msg = fmt.Sprintf("%d Puffer - :b 2 wechselt, :onew URL oeffnet einen neuen", len(r.bufs))
+	r.msg = fmt.Sprintf("%d buffers - :b 2 switches, :onew URL opens a new one", len(r.bufs))
 }
 
 // closeBuffer ends the buffer on screen; its page is closed with it.
 func (r *cdpReader) closeBuffer() {
 	if len(r.bufs) <= 1 {
-		r.msg = "der letzte Puffer bleibt - q beendet den Bildschirm"
+		r.msg = "the last buffer stays - q ends the screen"
 		return
 	}
 	b := r.bufs[r.idx]
@@ -127,12 +127,12 @@ func (r *cdpReader) closeBuffer() {
 // buffersIn runs "ls"/"b"/"onew"/"bd" and says whether it took the command.
 func (r *cdpReader) buffersIn(name, arg string) bool {
 	switch name {
-	case "ls", "buffers", "puffer":
+	case "ls", "buffers":
 		r.listBuffers()
 	case "b":
 		var n int
 		if _, err := fmt.Sscanf(strings.TrimSpace(arg), "%d", &n); err != nil || n < 1 {
-			r.msg = "welche Nummer? :ls zeigt die Puffer mit Nummern"
+			r.msg = "which number? :ls shows the buffers with numbers"
 			return true
 		}
 		r.saveCur()
@@ -145,7 +145,7 @@ func (r *cdpReader) buffersIn(name, arg string) bool {
 		r.loadBuf((r.idx - 1 + len(r.bufs)) % len(r.bufs))
 	case "onew":
 		if strings.TrimSpace(arg) == "" {
-			r.msg = "Adresse fehlt: :onew https://…"
+			r.msg = "address missing: :onew https://…"
 			return true
 		}
 		r.openBuffer(strings.TrimSpace(arg))
@@ -161,7 +161,7 @@ func (r *cdpReader) buffersIn(name, arg string) bool {
 // the session, across buffers. Enter opens the line under the cursor.
 func (r *cdpReader) listAll() {
 	if len(r.all) == 0 {
-		r.msg = "der Verlauf ist leer"
+		r.msg = "the history is empty"
 		return
 	}
 	r.pick = append([]trailEntry(nil), r.all...)
@@ -174,7 +174,7 @@ func (r *cdpReader) listAll() {
 		texts = append(texts, fmt.Sprintf("%d. %s - %s", i+1, name, e.url))
 	}
 	r.setLines(texts)
-	r.msg = fmt.Sprintf("%d Seiten im Verlauf - Enter oeffnet die Zeile, q beendet", len(texts))
+	r.msg = fmt.Sprintf("%d pages in the history - Enter opens the line, q quits", len(texts))
 }
 
 // pickHere opens the history line under the cursor in this buffer.
@@ -184,7 +184,7 @@ func (r *cdpReader) pickHere() {
 	}
 	row := r.view.CursorRow
 	if row < 0 || row >= len(r.pick) {
-		r.msg = "keine Zeile unter dem Cursor"
+		r.msg = "no line under the cursor"
 		return
 	}
 	url := r.pick[row].url
@@ -192,7 +192,7 @@ func (r *cdpReader) pickHere() {
 	if r.url != "" && r.url != url {
 		r.trail = append(r.trail, trailEntry{url: r.url, title: r.title})
 	}
-	r.busy("lade " + url)
+	r.busy("loading " + url)
 	if err := r.source.Navigate(r.ctx, url); err != nil {
 		r.msg = err.Error()
 		return

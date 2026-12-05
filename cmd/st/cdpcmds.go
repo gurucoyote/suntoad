@@ -21,7 +21,7 @@ type trailEntry struct {
 // needs the browser around it - buffers, tabs, history of several pages,
 // converting documents. The engine screen has those (suntoad-6ao.5 is the rest
 // of this list).
-var cdpCommands = []string{"b", "bd", "bn", "bp", "buffers", "cdp", "e", "help", "hist", "ls", "onew", "open", "puffer", "q", "quit", "r", "reload", "saveDocx", "saveHtml", "savePdf", "tb", "trail", "w", "y"}
+var cdpCommands = []string{"b", "bd", "bn", "bp", "buffers", "cdp", "e", "help", "hist", "ls", "onew", "open", "q", "quit", "r", "reload", "saveDocx", "saveHtml", "savePdf", "tb", "trail", "w", "y"}
 
 // command runs one line typed after the colon.
 func (r *cdpReader) command(line string) {
@@ -43,7 +43,7 @@ func (r *cdpReader) command(line string) {
 		r.quitNow = true
 	case "e", "open":
 		if arg == "" {
-			r.msg = "Adresse fehlt: :e https://…"
+			r.msg = "address missing: :e https://…"
 			return
 		}
 		r.openURL(arg)
@@ -54,13 +54,13 @@ func (r *cdpReader) command(line string) {
 	case "tb":
 		n, err := strconv.Atoi(arg)
 		if err != nil || n < 1 {
-			r.msg = "welche Nummer? :hist zeigt den Verlauf mit Nummern"
+			r.msg = "which number? :hist shows the history with numbers"
 			return
 		}
 		r.goTo(n - 1)
 	case "w", "y":
 		if arg == "" {
-			r.msg = "Dateiname fehlt: :w seite.txt"
+			r.msg = "file name missing: :w page.txt"
 			return
 		}
 		r.saveText(arg)
@@ -75,7 +75,7 @@ func (r *cdpReader) command(line string) {
 	case "help":
 		r.showHelp()
 	default:
-		r.msg = fmt.Sprintf("unbekannter Befehl %q - :help zeigt die Liste", name)
+		r.msg = fmt.Sprintf("unknown command %q - :help shows the list", name)
 	}
 }
 
@@ -86,15 +86,15 @@ func (r *cdpReader) askCDP(arg string) {
 	switch strings.TrimSpace(arg) {
 	case "", "off":
 		if r.url == "" {
-			r.msg = "keine Adresse zum Weitergeben"
+			r.msg = "no address to hand over"
 			return
 		}
 		r.switchTo = "engine"
 		r.quitNow = true
 	case "on":
-		r.msg = "der Kopflose Browser liest schon"
+		r.msg = "the headless browser is already reading"
 	default:
-		r.msg = "cdp, cdp on oder cdp off"
+		r.msg = "cdp, cdp on or cdp off"
 	}
 }
 
@@ -103,7 +103,7 @@ func (r *cdpReader) openURL(url string) {
 	if r.url != "" && r.url != url {
 		r.trail = append(r.trail, trailEntry{url: r.url, title: r.title})
 	}
-	r.busy("lade " + url)
+	r.busy("loading " + url)
 	if err := r.source.Navigate(r.ctx, url); err != nil {
 		r.msg = err.Error()
 		return
@@ -115,10 +115,10 @@ func (r *cdpReader) openURL(url string) {
 // sent and came back empty.
 func (r *cdpReader) reload() {
 	if r.url == "" {
-		r.msg = "nichts zu laden - :e URL"
+		r.msg = "nothing to load - :e URL"
 		return
 	}
-	r.busy("lade neu: " + r.url)
+	r.busy("loading again: " + r.url)
 	if err := r.source.Navigate(r.ctx, r.url); err != nil {
 		r.msg = err.Error()
 		return
@@ -141,10 +141,10 @@ func (r *cdpReader) listTrail() {
 		if name == "" {
 			name = r.url
 		}
-		lines = append(lines, cdp.Line{Text: fmt.Sprintf("%d. %s - %s (hier)", len(r.trail)+1, name, r.url)})
+		lines = append(lines, cdp.Line{Text: fmt.Sprintf("%d. %s - %s (here)", len(r.trail)+1, name, r.url)})
 	}
 	if len(lines) == 0 {
-		r.msg = "der Verlauf ist leer"
+		r.msg = "the history is empty"
 		return
 	}
 	texts := make([]string, 0, len(lines))
@@ -152,7 +152,7 @@ func (r *cdpReader) listTrail() {
 		texts = append(texts, l.Text)
 	}
 	r.setLines(texts)
-	r.msg = "Verlauf - :tb 2 geht dorthin, u einen Schritt zurück"
+	r.msg = "history - :tb 2 goes there, u one step back"
 }
 
 // saveText writes what is on screen to a file, as plain text: the reading
@@ -173,44 +173,44 @@ func (r *cdpReader) saveText(name string) {
 		r.msg = err.Error()
 		return
 	}
-	r.msg = fmt.Sprintf("%d Zeilen nach %s geschrieben", len(r.view.Lines), path)
+	r.msg = fmt.Sprintf("%d lines written to %s", len(r.view.Lines), path)
 }
 
 // showHelp puts the keys and commands on screen.
 func (r *cdpReader) showHelp() {
 	help := []string{
-		"CDP-Lesebildschirm - Tasten",
+		"CDP reading screen - keys",
 		"",
-		"j k Pfeile: zeilenweise, Space b: seitenweise",
-		"g G: Anfang Ende, 0 $: Zeilenanfang -ende",
-		"/: Suche, n N: nächster vorheriger Treffer",
-		"Enter: Link folgen, Knopf drücken, Feld ändern",
-		"S: das Formular des Feldes absenden",
-		"u: einen Schritt zurück, v: alle gelesenen Seiten (Enter öffnet)",
-		":cdp: zurück in den eigenen Browser",
-		"q: Ende",
+		"j k arrows: line by line, Space b: page by page",
+		"g G: start end, 0 $: line start -end",
+		"/: search, n N: next previous match",
+		"Enter: follow link, press button, change field",
+		"S: submit the form of the field",
+		"u: one step back, v: all pages read (Enter opens)",
+		":cdp: back to your own browser",
+		"q: quit",
 		"",
-		"Befehle (Doppelpunkt)",
+		"Commands (colon)",
 		"",
-		":e URL      eine Adresse lesen",
-		":r          dieselbe Seite neu laden",
-		":ls         die offenen Puffer",
-		":b 2        zu Puffer 2",
-		":w DATEI    den Text auf dem Schirm speichern",
-		":onew URL   eine Seite in einem neuen Puffer",
-		":bn :bp     einen Puffer weiter oder zurück",
-		":bd         den Puffer schließen",
-		":hist       der Verlauf dieses Puffers, :tb 2 dorthin",
-		":savePdf F  ein getaggtes PDF der Seite sichern",
-		":saveHtml F den Quelltext der Seite nach dem Skript sichern",
-		":saveDocx F ein Word-Dokument der Seite sichern",
-		":cdp        der eigene Browser übernimmt die Seite",
-		":help       diese Seite",
+		":e URL      read an address",
+		":r          load the same page again",
+		":ls         the open buffers",
+		":b 2        to buffer 2",
+		":w FILE    save the text on screen",
+		":onew URL   a page in a new buffer",
+		":bn :bp     one buffer on or back",
+		":bd         close the buffer",
+		":hist       the history of this buffer, :tb 2 there",
+		":savePdf F  save a tagged PDF of the page",
+		":saveHtml F save the source of the page after the script",
+		":saveDocx F save a Word document of the page",
+		":cdp        your own browser takes over the page",
+		":help       this page",
 		"",
-		"Was hier fehlt: Puffer, mehrere Seiten, :save als PDF/HTML.",
-		"Dafür `st -renderer=engine` - der Browser mit allen Befehlen.",
+		"What is missing here: buffers, several pages, :save as PDF/HTML.",
+		"For that use `st -renderer=engine` - the browser with all commands.",
 	}
 	r.setLines(help)
 	r.helpOnly = true
-	r.msg = "Hilfe"
+	r.msg = "Help"
 }

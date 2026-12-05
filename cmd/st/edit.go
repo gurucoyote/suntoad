@@ -59,7 +59,7 @@ func (a *app) startEdit() {
 	}
 	doc := a.sourceDoc()
 	if doc.Src == nil {
-		a.msg = "read only: nur Text- und Markdown-Dateien lassen sich bearbeiten"
+		a.msg = "read only: only text and Markdown files can be edited"
 		return
 	}
 	eol, final := "\n", true
@@ -86,7 +86,7 @@ func (a *app) startEdit() {
 	}
 	a.drawEditView()
 	a.setInsert(true)
-	a.msg = "Bearbeiten: i oder tippen schreibt, Esc beendet das Einfügen, :w schreibt die Datei"
+	a.msg = "Editing: i or typing writes, Esc ends the insert, :w writes the file"
 }
 
 // leaveEdit is Esc in edit mode without insert: back to reading. A changed
@@ -97,13 +97,13 @@ func (a *app) leaveEdit() {
 	}
 	if a.edit.dirty && a.edit.escCount < 1 {
 		a.edit.escCount++
-		a.msg = "ungeschriebene Änderungen - :w schreibt, Esc noch einmal verwirft sie"
+		a.msg = "unsaved changes - :w writes, Esc again discards them"
 		return
 	}
 	a.edit = nil
 	a.enableCounts(false)
 	a.disp.SetMode(keymap.ModeNormal)
-	a.msg = "Bearbeiten beendet"
+	a.msg = "editing finished"
 }
 
 // setInsert switches typing on or off.
@@ -388,7 +388,7 @@ func (a *app) blockedByDirtyEdit() bool {
 		a.endEditSilently()
 		return false
 	}
-	a.msg = "ungeschriebene Änderungen - :w schreibt, :q beendet das Bearbeiten"
+	a.msg = "unsaved changes - :w writes, :q ends editing"
 	return true
 }
 
@@ -410,16 +410,16 @@ func (a *app) newFile(name string) {
 		src.Lines = []string{""}
 		src.Ends = []string{"\n"}
 	}
-	page := &browser.Page{Title: "neu", Lines: []browser.Line{{Text: "", Field: -1}}, Src: src}
+	page := &browser.Page{Title: "new", Lines: []browser.Line{{Text: "", Field: -1}}, Src: src}
 	if name != "" {
 		page.URL = "file://" + filepath.Clean(name)
 	}
 	a.saveBuffer()
-	a.bufs = append(a.bufs, &buffer{page: page, name: "neu"})
+	a.bufs = append(a.bufs, &buffer{page: page, name: "new"})
 	a.cur = len(a.bufs) - 1
 	a.hist, a.fwd = nil, nil
 	a.setPage(page)
-	a.msg = "neuer Puffer - i schreibt, :w <datei> speichert"
+	a.msg = "new buffer - i writes, :w <file> saves"
 }
 
 // editDeleteLine asks before dd removes a line, the way the history asks before

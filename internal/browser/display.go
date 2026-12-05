@@ -47,7 +47,7 @@ func (d Display) String() string {
 	case DisplayHTML:
 		return "html"
 	case DisplayArticle:
-		return "artikel"
+		return "article"
 	}
 	return "read"
 }
@@ -62,7 +62,7 @@ func ParseDisplay(word string) (Display, bool) {
 		return DisplayMD, true
 	case "html", "source", "src":
 		return DisplayHTML, true
-	case "artikel", "article", "readable", "lesen":
+	case "article", "readable":
 		return DisplayArticle, true
 	}
 	return DisplayRead, false

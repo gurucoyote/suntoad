@@ -74,7 +74,7 @@ func (a *app) shellRawKey(ev *tcell.EventKey) bool {
 		return true
 	}
 	if ev.Key() == tcell.KeyCtrlBackslash {
-		a.msg = "Strg-\\ gehoert st: eine Zeile mit :... gilt st, :!q dem Programm"
+		a.msg = "Ctrl-\\ belongs to st: a line with :... counts for st, :!q for the program"
 		a.commandPrompt()
 		return true
 	}
@@ -128,7 +128,7 @@ func (a *app) suspendShell(b *buffer) {
 func (a *app) shellJobs(ctx context.Context) {
 	b := a.bufs[a.cur]
 	if b.term == nil {
-		a.msg = "keine Shell in diesem Puffer"
+		a.msg = "no shell in this buffer"
 		return
 	}
 	if !b.term.JobControl() {
@@ -178,7 +178,7 @@ func lineOf(s string) string {
 // resumeShell brings a stopped program forward again.
 func (a *app) resumeShell(ctx context.Context, b *buffer, job int) {
 	if b.term == nil || b.liveCmd == "" {
-		a.msg = "kein Programm zum Fortsetzen"
+		a.msg = "no program to resume"
 		return
 	}
 	if !b.term.JobControl() {
@@ -297,7 +297,7 @@ func (a *app) shellRefresh() {
 	b.liveCmd, b.liveText = "", ""
 	a.appendShell(browser.Line{Text: "$ " + cmd, Heading: 1},
 		append(shellLines(snap), browser.Line{Text: "(beendet)"})...)
-	a.msg = "das Programm ist beendet"
+	a.msg = "the program has ended"
 }
 
 // showShellLive shows the transcript and, below it, the screen of the program
@@ -417,7 +417,7 @@ func shellWelcome(dir string) *browser.Page {
 		":!ls  ein Befehl an die Shell, wie in vim; :r wiederholt ihn",
 		":r    denselben Befehl noch einmal",
 		"cd X  den Ordner wechseln (auch: cd .., cd ~)",
-		"Strg-Z  das Programm anhalten und den Verlauf zurueckholen, :fg holt es wieder",
+		"Strg-Z  das Programm anhalten und den history zurueckholen, :fg holt es wieder",
 		":sh   einen weiteren Shell-Puffer öffnen",
 		"",
 		"Alles läuft als externes Programm; st zeigt nur die Ausgabe.",
@@ -444,7 +444,7 @@ func (a *app) shellBuffer(ctx context.Context, cmd, dir string) error {
 	if strings.TrimSpace(cmd) != "" {
 		a.shellRun(ctx, cmd)
 	}
-	a.msg = "Shell-Puffer - i tippt einen Befehl"
+	a.msg = "shell buffer - i types a command"
 	return nil
 }
 
@@ -509,7 +509,7 @@ func (a *app) shellRun(ctx context.Context, line string) {
 		b.liveText = res.Output
 		a.showShellLive(b, b.liveCmd, res.Output)
 		a.startShellWatch()
-		a.msg = "das Programm läuft - Eingaben gehen hinein, :!q beendet es"
+		a.msg = "the program is running - input goes in, :!q ends it"
 		return
 	}
 	if b.liveCmd != "" {
@@ -541,7 +541,7 @@ func (a *app) shellChangeDir(dir string) {
 	dir = filepath.Clean(dir)
 	st, err := os.Stat(dir)
 	if err != nil || !st.IsDir() {
-		a.msg = "kein Ordner: " + dir
+		a.msg = "no folder: " + dir
 		return
 	}
 	a.bufs[a.cur].dir = dir

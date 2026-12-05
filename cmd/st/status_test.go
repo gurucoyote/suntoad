@@ -12,12 +12,12 @@ import (
 func TestStatusRowSaysOnlyWhatChanged(t *testing.T) {
 	a := &app{view: &viewer.Viewer{}}
 	if got := a.statusText(); got != "" {
-		t.Errorf("ohne Meldung = %q, erwartet leer", got)
+		t.Errorf("ohne message = %q, erwartet leer", got)
 	}
 
 	a.msg = "fertig"
 	if got := a.statusText(); got != "fertig" {
-		t.Errorf("mit Meldung = %q", got)
+		t.Errorf("mit message = %q", got)
 	}
 
 	a.msg = ""

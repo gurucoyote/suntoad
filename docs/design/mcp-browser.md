@@ -48,18 +48,18 @@ der HTTP-Server selbst.
 
 Stufe 1 - nur lesen (der erste Beweis):
 
-- `seite_lesen(puffer?)` - Titel, Adresse, Text der Seite als Klartext,
+- `page_read(buffer?)` - Titel, Adresse, Text der Seite als Klartext,
   zeilenweise; ohne Pufferangabe der Puffer, der beim Start sichtbar war.
-- `seite_links(puffer?)` - die Links in der Reihenfolge der Seite, mit Nummer,
-  Text und Ziel, damit der Agent "klick 3" sagen kann.
-- `puffer_liste()` - Name, Adresse, Titel jedes Puffers.
+- `page_links(buffer?)` - die Links in der Reihenfolge der Seite, mit Nummer,
+  Text und Ziel, damit der Agent "click 3" sagen kann.
+- `buffer_list()` - Name, Adresse, Titel jedes Puffers.
 
 Stufe 2 - handeln:
 
-- `oeffne(adresse, puffer?)` - laedt eine Adresse im genannten Puffer.
-- `klick(nummer, puffer?)` - folgt dem Link mit dieser Nummer.
-- `zurueck(puffer?)`, `vor(puffer?)`.
-- `formular(aktion, feld, wert)` - Felder setzen und absenden. Zuletzt, weil
+- `open(address, buffer?)` - laedt eine Adresse im genannten Puffer.
+- `click(number, buffer?)` - folgt dem Link mit dieser Nummer.
+- `back(buffer?)`, `forward(buffer?)`.
+- `form(action, field, value)` - Felder setzen und absenden. Zuletzt, weil
   es die einzige Stufe ist, die Daten nach aussen schickt.
 
 Stufe 3 - Sitzungen:
@@ -91,13 +91,13 @@ Passwort, klickt selbst, und bittet dann um Hilfe auf der Folgeseite.
 
 Deshalb gibt es keinen Agenten-Puffer, sondern eine Freigabe:
 
-- `:teilen` gibt den aktuellen Puffer fuer den Agenten frei, `:teilen aus`
+- `:share` gibt den aktuellen Puffer fuer den Agenten frei, `:share off`
   nimmt die Freigabe zurueck. Vorgabe: nichts ist geteilt, der Agent kann ohne
   Freigabe gar nichts.
 - Die Freigabe haengt am Puffer, nicht am Agenten. Zwei Puffer, zwei
   Entscheidungen; ein Wechsel des Puffers aendert die Freigabe des anderen
   nicht.
-- Die Kopfzeile des geteilten Puffers traegt das Wort "geteilt", damit beim
+- Die Kopfzeile des geteilten Puffers traegt das Wort "shared", damit beim
   Vorlesen sofort klar ist, dass der Agent hier mitliest und mitklickt.
 - Wie beim Screen-Sharing darf der Agent nur lesen und klicken, solange die
   Freigabe steht. Felder ausfuellen und absenden bleibt bei Martin; das ist der
@@ -105,10 +105,10 @@ Deshalb gibt es keinen Agenten-Puffer, sondern eine Freigabe:
 
 Der Ablauf, den Martin beschreibt:
 
-1. Er gibt `:teilen` im Puffer der Anmeldeseite.
+1. Er gibt `:share` im Puffer der Anmeldeseite.
 2. Er tippt Benutzername und Passwort und schickt das Formular selbst ab.
 3. Auf der Folgeseite fragt er den Agenten: "lies die Seite und sag mir, was zu
-   tun ist". Das Werkzeug `seite_lesen` holt den Text genau des geteilten
+   tun ist". Das Werkzeug `page_read` holt den Text genau des geteilten
    Puffers, also der Seite, die Martin gerade hoert.
 
 ## Der Weg einer Anfrage
@@ -130,7 +130,7 @@ gibt keine zwei Schreiber auf denselben Puffern.
 - Keine Datei-, Terminal- oder Netzfaehigkeit ueber den Server; nur das, was
   die Werkzeugliste hergibt.
 - Ohne Freigabe kein Werkzeug: der Server antwortet "nicht geteilt".
-- `seite_lesen` gibt niemals Passwortfelder heraus: Felder vom Typ password
+- `page_read` gibt niemals Passwortfelder heraus: Felder vom Typ password
   stehen als "Passwort, gesetzt" in der Antwort, nie als Wert. Das Werkzeug
   sieht nur die Seite, nie den Verlauf und nie Cookies.
 - `:focus` blendet die Werkzeugbloecke aus, die Aufrufe laufen weiter.
@@ -183,11 +183,11 @@ Was bewusst nicht uebernommen wird:
 
 Was fehlt und sich lohnt - fuer Martin und fuer den Agenten:
 
-- Eine Linkliste mit Nummern (`:links`): alle Links der Seite untereinander,
+- Eine Linkliste mit Nummern (`:linklist`): alle Links der Seite untereinander,
   mit Nummer, Text und Ziel, Enter springt hin. w3m und lynx haben das, st
-  nicht. Der Agent braucht dieselbe Nummerierung fuer `klick <nummer>`, also
+  nicht. Der Agent braucht dieselbe Nummerierung fuer `click <number>`, also
   wird sie einmal gebaut und von beiden benutzt.
-- Eine Feldliste (`:felder`): alle Eingabefelder mit Nummer, Beschriftung und
+- Eine Feldliste (`:fields`): alle Eingabefelder mit Nummer, Beschriftung und
   aktuellem Wert (Passwortfelder ohne Wert).
 - Beides sind Seiten wie `:ls` und `:help`, also nichts Neues im Bau, nur eine
   weitere Liste aus dem, was `nav.Index` und `browser.Page` schon wissen.
@@ -210,17 +210,17 @@ Ein Test, der die ganze Kette ohne Modell prueft:
 ## Etappen
 
 1. MCP-Grundgeruest: HTTP-Server, Token, initialize, tools/list, ein Werkzeug
-   `puffer_liste`. Anbindung an `session/new`. Beweis: Hermes bindet den Server,
+   `buffer_list`. Anbindung an `session/new`. Beweis: Hermes bindet den Server,
    das Werkzeug ist sichtbar.
-2. Freigabe: `:teilen` / `:teilen aus`, "geteilt" in der Kopfzeile, und die
+2. Freigabe: `:share` / `:share off`, "shared" in der Kopfzeile, und die
    Pruefung im Server. Beweis: ohne Freigabe "nicht geteilt", mit Freigabe die
    Pufferliste.
-3. `seite_lesen` und `seite_links` mit der Warteschlange in der Anzeige, ohne
+3. `page_read` und `page_links` mit der Warteschlange in der Anzeige, ohne
    Passwortwerte. Beweis: Martin fragt "was steht auf der Seite".
-4. `klick` und `zurueck` im geteilten Puffer. Beweis: der Agent folgt einem
+4. `click` und `back` im geteilten Puffer. Beweis: der Agent folgt einem
    Link, Martin hoert die neue Seite.
 5. Aufraeumen: Zeitlimits, Fehlertexte, Hilfe, und die Frage, ob spaeter
-   `oeffne` und `tabs` dazukommen.
+   `open` und `tabs` dazukommen.
 
 ## Entschieden und offen
 
@@ -232,7 +232,7 @@ Entschieden (Martin, 04.12.):
 
 Offen:
 
-- Ob `oeffne` (eine Adresse im geteilten Puffer laden) dazugehoert oder ob der
+- Ob `open` (eine Adresse im geteilten Puffer laden) dazugehoert oder ob der
   Agent nur dem folgt, was auf der Seite steht.
 - Ob die Freigabe nach einem Pufferwechsel bestehen bleibt oder erlischt.
 - Ob der Agent auch die Zwischenablage oder markierten Text bekommen soll.

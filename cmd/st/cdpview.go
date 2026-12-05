@@ -353,11 +353,11 @@ func (r *cdpReader) follow() {
 		if r.actHere() {
 			return
 		}
-		r.msg = "hier ist kein Link"
+		r.msg = "no link here"
 		return
 	}
 	r.trail = append(r.trail, trailEntry{url: r.source.URL(), title: r.title})
-	r.busy("lade " + sp.Href)
+	r.busy("loading " + sp.Href)
 	if err := r.source.Navigate(r.ctx, sp.Href); err != nil {
 		r.msg = err.Error()
 		return
@@ -376,7 +376,7 @@ func (r *cdpReader) fieldHere() bool {
 		return false
 	}
 	if r.gen != r.source.RefGen() {
-		r.msg = "die Seite hat sich geändert - neu lesen"
+		r.msg = "the page has changed - read it again"
 		return true
 	}
 	switch line.Field.Kind {
@@ -423,7 +423,7 @@ func (r *cdpReader) fieldHere() bool {
 // the engine path: numbered choices, the answer a list of numbers.
 func (r *cdpReader) chooseMultiple(line cdp.Line) bool {
 	var b strings.Builder
-	b.WriteString(line.Field.Label + " (mehrere, Zahlen mit Komma): ")
+	b.WriteString(line.Field.Label + " (several, numbers with commas): ")
 	for i, o := range line.Field.Options {
 		b.WriteString(itoa(i+1) + " " + strings.TrimSpace(o) + "; ")
 	}
@@ -463,7 +463,7 @@ func (r *cdpReader) chooseFile(line cdp.Line) bool {
 		r.msg = path + ": " + err.Error()
 		return true
 	}
-	r.busy("hänge die Datei an")
+	r.busy("append the file")
 	if err := r.source.SetFiles(r.ctx, line.Ref, []string{path}); err != nil {
 		r.msg = err.Error()
 		return true
@@ -480,11 +480,11 @@ func (r *cdpReader) submitField() {
 	}
 	line := r.lines[r.view.CursorRow]
 	if line.Field == nil {
-		r.msg = "hier ist kein Feld"
+		r.msg = "no field here"
 		return
 	}
 	if r.gen != r.source.RefGen() {
-		r.msg = "die Seite hat sich geändert - neu lesen"
+		r.msg = "the page has changed - read it again"
 		return
 	}
 	r.busy("sende " + line.Field.Label + " ab")
@@ -537,7 +537,7 @@ func (r *cdpReader) actHere() bool {
 		return false
 	}
 	if r.gen != r.source.RefGen() {
-		r.msg = "die Seite hat sich geändert - neu lesen"
+		r.msg = "the page has changed - read it again"
 		return true
 	}
 	r.busy("drücke " + shorten(line.Text, 30))
@@ -552,7 +552,7 @@ func (r *cdpReader) actHere() bool {
 // goBack returns to the address before the last step.
 func (r *cdpReader) goBack() {
 	if len(r.trail) == 0 {
-		r.msg = "kein Verlauf"
+		r.msg = "no history"
 		return
 	}
 	r.goTo(len(r.trail) - 1)
@@ -562,11 +562,11 @@ func (r *cdpReader) goBack() {
 // it - the same way a back key works.
 func (r *cdpReader) goTo(i int) {
 	if i < 0 || i >= len(r.trail) {
-		r.msg = "so weit reicht der Verlauf nicht"
+		r.msg = "the history does not reach that far"
 		return
 	}
 	e := r.trail[i]
-	r.busy("zurück nach " + e.url)
+	r.busy("back to " + e.url)
 	if err := r.source.Navigate(r.ctx, e.url); err != nil {
 		r.msg = err.Error()
 		return
@@ -601,7 +601,7 @@ func (r *cdpReader) search(term string) {
 	}
 	r.hist = append(r.hist, term)
 	if !r.view.SearchLiteral(term, 1) {
-		r.msg = fmt.Sprintf("%q nicht gefunden", term)
+		r.msg = fmt.Sprintf("%q not found", term)
 	}
 }
 
@@ -622,7 +622,7 @@ func (r *cdpReader) draw() {
 		status = fmt.Sprintf("[%s] %s | %s | Enter:folgen", shorten(linkText(r.lines[r.view.CursorRow], sp), 24), shorten(sp.Href, 40), strings.TrimPrefix(progress, " | "))
 	} else if row := r.view.CursorRow; row >= 0 && row < len(r.lines) && r.lines[row].Field != nil {
 		f := r.lines[row].Field
-		verb := "ändern S:absenden"
+		verb := "change S:submit"
 		if f.Kind == cdp.FieldCheck || f.Kind == cdp.FieldRadio {
 			verb = "schalten"
 		}

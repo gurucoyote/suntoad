@@ -93,7 +93,7 @@ func TestFieldsOnTheFormProbe(t *testing.T) {
 	if got := fields[3].Value; got != "" {
 		t.Errorf("password shows %q, want nothing", got)
 	}
-	if !fields[4].Checked || fields[4].Value != "an" {
+	if !fields[4].Checked || fields[4].Value != "on" {
 		t.Errorf("checkbox = %+v, want checked", fields[4])
 	}
 	if got := fields[5].Value; got != "Deutsch" {

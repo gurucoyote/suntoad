@@ -3427,3 +3427,22 @@ zuruecknehmen), alle sechs plus die Eigenschaft:
 - setPage-Aufraeumen entfernt: "Zuordnung blieb nach dem Seitenwechsel stehen".
 
 go test ./... rc=0, 45 Pakete ok; go vet gruen; Binary neu gebaut.
+
+## Stand 2026-12-05, 11:40: suntoad-bw9 umgesetzt
+
+Englische Projektsprache durchgesetzt. Deutsche Befehlswörter entfernt:
+fokus, auftraege, sitzungen, liste, gespraech, fortsetzen, weiter, ansicht,
+links/linkliste, felder/formulare, puffer, neu, quelle, meldungen. Neu wirken
+:linklist und :fields. :focus nimmt nur on/off, :pandoc nur full, :display nur
+read/md/html/article. Die CDP-Tabelle kennt kein puffer mehr.
+
+Ausgaben und Hilfe sind englisch: helpPage in cmd/st/commands.go und CDP-Hilfe
+in cmd/st/cdpcmds.go, Statusmeldungen in cmd/st, Berechtigungsdialog in
+cmd/st/perm.go, Sitzungsliste in cmd/st/aisessions.go, Bildzeilen mit Image
+statt Bild, Checkboxwerte mit on/off. Der MCP-Plan nennt die Werkzeuge jetzt
+buffer_list, page_read, page_links, open, click, back, share und form.
+
+Waechter: cmd/st/lang_test.go (TestGermanCommandWordsAreGone). Endlauf
+proc_a555: go test ./... rc=0, 45 Pakete ok, go vet ok, Build und Install ok.
+In tmux geprueft: :help englisch, :linklist zeigt "1 Verweis", :buffers zeigt
+die Pufferliste, -display article laeuft.

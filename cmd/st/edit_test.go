@@ -211,7 +211,7 @@ func TestEditLeavesWithEscTwice(t *testing.T) {
 	if a.edit == nil {
 		t.Fatal("the first Esc on a changed buffer left the editor")
 	}
-	if !strings.Contains(a.msg, "ungeschriebene") {
+	if !strings.Contains(a.msg, "unsaved") {
 		t.Fatalf("the warning is %q", a.msg)
 	}
 	key(a, tcell.KeyEscape)
@@ -259,7 +259,7 @@ func TestDirtyBufferBlocksNavigation(t *testing.T) {
 	if a.page != page {
 		t.Fatal("a buffer switch left the page although the buffer had changes")
 	}
-	if !strings.Contains(a.msg, "ungeschriebene") {
+	if !strings.Contains(a.msg, "unsaved") {
 		t.Fatalf("the message is %q", a.msg)
 	}
 	a.edit.dirty = false

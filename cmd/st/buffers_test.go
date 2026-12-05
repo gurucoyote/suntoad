@@ -34,7 +34,7 @@ func TestSwitchKeepsCursorPerBuffer(t *testing.T) {
 	if a.view.CursorRow != 3 {
 		t.Fatalf("back in buffer 1 the cursor sits on %d, want 3", a.view.CursorRow)
 	}
-	if !strings.Contains(a.msg, "Puffer 1") {
+	if !strings.Contains(a.msg, "buffer 1") {
 		t.Fatalf("switch said %q", a.msg)
 	}
 }
@@ -44,7 +44,7 @@ func TestSwitchOutOfRange(t *testing.T) {
 	a := newTestApp(t, textLines(3))
 	a.bufs = []*buffer{{page: a.page}}
 	a.switchTo(4)
-	if !strings.Contains(a.msg, "kein solcher Puffer") {
+	if !strings.Contains(a.msg, "no such buffer") {
 		t.Fatalf("said %q", a.msg)
 	}
 	if a.cur != 0 {

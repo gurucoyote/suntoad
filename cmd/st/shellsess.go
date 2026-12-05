@@ -40,9 +40,9 @@ const shellSettle = 900 * time.Millisecond
 var shellSeq atomic.Int64
 
 // errNoPTY says this platform has no terminal for the shell buffer.
-var errNoPTY = errors.New("der Shell-Puffer braucht ein Terminal (PTY); auf dieser Plattform ist es noch nicht gebaut (suntoad-z3s)")
+var errNoPTY = errors.New("the shell buffer needs a terminal (PTY); on this platform it is not built yet (suntoad-z3s)")
 
-var errNoShell = errors.New("die Shell ist beendet worden")
+var errNoShell = errors.New("the shell has been ended")
 
 // shellMarkerPrefix marks the line the shell sends when a command is done.
 const shellMarkerPrefix = "__ST_ENDE_"
@@ -171,7 +171,7 @@ func (s *shellSession) Run(ctx context.Context, line string) (shellResult, error
 	busy, dead := s.busy, s.dead
 	s.mu.Unlock()
 	if dead {
-		return shellResult{}, errors.New("die Shell ist beendet worden")
+		return shellResult{}, errors.New("the shell has been ended")
 	}
 	if busy && strings.TrimSpace(line) != "" {
 		// A program owns the line: this goes to the program, as typed. A single
@@ -217,7 +217,7 @@ func (s *shellSession) Run(ctx context.Context, line string) (shellResult, error
 		}
 		if time.Now().After(deadline) {
 			s.kill()
-			return shellResult{}, fmt.Errorf("der Befehl lief länger als %s, die Shell wurde beendet", shellTimeout)
+			return shellResult{}, fmt.Errorf("the command ran longer than %s, the shell was ended", shellTimeout)
 		}
 		if time.Now().After(settle) {
 			s.mu.Lock()

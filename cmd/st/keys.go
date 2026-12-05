@@ -59,7 +59,7 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	// g waits for a second g. Any other key drops the state and is looked up
 	// again at the root, so "g" then "j" still moves one line.
 	km.Bind(keymap.ModeNormal, keymap.Rune('g'), func(int) (bool, error) {
-		a.msg = "g: noch einmal g springt an den Anfang"
+		a.msg = "g: g again jumps to the start"
 		return true, nil
 	})
 	bindSequence := func(keys []keymap.Key, f func()) {
@@ -124,7 +124,7 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		if f := a.fieldHere(); f != nil {
 			return a.submit(a.curCtx, f)
 		}
-		a.msg = "hier ist kein Feld"
+		a.msg = "no field here"
 		return nil
 	})
 
@@ -155,10 +155,10 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	// works instead of doing nothing.
 	km.Bind(keymap.ModeNormal, keymap.Rune('d'), func(int) (bool, error) {
 		if !a.page.Built {
-			a.msg = "dd löscht nur im Verlauf (v)"
+			a.msg = "dd deletes only in the history (v)"
 			return false, nil
 		}
-		a.msg = "d noch einmal drücken löscht diese Zeile"
+		a.msg = "press d again to delete this line"
 		return true, nil
 	})
 	km.Add(keymap.ModeNormal, []keymap.Key{keymap.Rune('d'), keymap.Rune('d')}, func(int) (bool, error) {
@@ -197,10 +197,10 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	// on the blocks of a stored conversation; anywhere else it says so.
 	km.Bind(keymap.ModeNormal, keymap.Rune('z'), func(int) (bool, error) {
 		if a.ai == nil {
-			a.msg = "Falten gibt es in Sitzungen (st <datei>.jsonl)"
+			a.msg = "folding exists in sessions (st <file>.jsonl)"
 			return false, nil
 		}
-		a.msg = "za schaltet, zo auf, zc zu, zR alles auf, zM alles zu"
+		a.msg = "za toggles, zo opens, zc closes, zR opens all, zM closes all"
 		return true, nil
 	})
 	for key, mode := range map[rune]string{
@@ -406,7 +406,7 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 	ebind([]keymap.Key{keymap.Rune('u')}, func(n int) {
 		for i := 0; i < max(n, 1); i++ {
 			if !a.edit.ed.Undo() {
-				a.msg = "nichts mehr rueckgaengig zu machen"
+				a.msg = "nothing left to undo"
 				break
 			}
 		}
@@ -415,7 +415,7 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 	ebind([]keymap.Key{keymap.Key{Code: keymap.KeyRune, Rune: 'r', Mod: keymap.ModCtrl}}, func(n int) {
 		for i := 0; i < max(n, 1); i++ {
 			if !a.edit.ed.Redo() {
-				a.msg = "nichts mehr zu wiederholen"
+				a.msg = "nothing left to repeat"
 				break
 			}
 		}
@@ -435,7 +435,7 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 	// Leaving and the rest of the browser keys.
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyEsc)}, func(int) { a.leaveEdit() })
 	ebind([]keymap.Key{keymap.Rune(':')}, func(int) { a.commandPrompt() })
-	ebind([]keymap.Key{keymap.Rune('R')}, func(int) { a.msg = "in der Bearbeitung zeigt R nichts Neues" })
+	ebind([]keymap.Key{keymap.Rune('R')}, func(int) { a.msg = "in edit mode R shows nothing new" })
 	km.Bind(em, keymap.Key{Code: keymap.KeyRune, Rune: 'z', Mod: keymap.ModCtrl}, func(int) (bool, error) {
 		return false, a.suspend()
 	})
@@ -452,8 +452,8 @@ func (a *app) quitAsk() {
 	}
 	a.quitArmedAt = time.Now()
 	if a.live != nil {
-		a.msg = "Q noch einmal beendet st - das laufende Gespräch endet mit"
+		a.msg = "Q again quits st - the running conversation ends with"
 	} else {
-		a.msg = "Q noch einmal beendet st"
+		a.msg = "Q again quits st"
 	}
 }

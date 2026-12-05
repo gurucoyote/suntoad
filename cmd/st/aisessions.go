@@ -72,9 +72,9 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 	if len(entries) == 0 {
 		where := cwd
 		if all {
-			where = "überall"
+			where = "everywhere"
 		}
-		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - a zeigt alle Verzeichnisse", name, where)
+		a.msg = fmt.Sprintf("%s: no sessions in %s - a shows all directories", name, where)
 		return
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Last.After(entries[j].Last) })
@@ -83,10 +83,10 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 	page := a.pick.build(cols, cwd, all)
 	a.setPage(page)
 	if a.bufs != nil {
-		a.putPage(page, "Sitzungen "+name)
+		a.putPage(page, "Sessions "+name)
 	}
 	if fallback {
-		a.msg = fmt.Sprintf("%s: keine Sitzungen in %s - zeige alle Verzeichnisse", name, cwd)
+		a.msg = fmt.Sprintf("%s: no sessions in %s - showing all directories", name, cwd)
 	}
 	a.view.CursorRow = 0
 	for i, e := range a.pick.rows {
@@ -95,7 +95,7 @@ func (a *app) aiPicker(harness, dest string, cols int, all bool) {
 			break
 		}
 	}
-	a.msg = fmt.Sprintf("%d Sitzungen von %s", len(entries), src.Name())
+	a.msg = fmt.Sprintf("%d sessions from %s", len(entries), src.Name())
 }
 
 // build draws the list. Each line says when, then the last thing that was said
@@ -110,15 +110,15 @@ func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
 			rows = append(rows, entry)
 		}
 	}
-	title := "Sitzungen " + p.harness
+	title := "Sessions " + p.harness
 	add(title, 1, -1)
 	add("", 0, -1)
 	where := cwd
 	if all {
-		where = "alle Verzeichnisse"
+		where = "all directories"
 	}
-	add(fmt.Sprintf("%s | a zeigt alle, / sucht, Enter öffnet", where), 0, -1)
-	add("offen heißt: kein Ende vermerkt; die Zeit daneben sagt, wie lange dort niemand geschrieben hat", 0, -1)
+	add(fmt.Sprintf("%s | a shows all, / searches, Enter opens", where), 0, -1)
+	add("open means: no end recorded; the time beside it says how long nobody wrote there", 0, -1)
 	add("", 0, -1)
 	for i, e := range p.entries {
 		label := e.Last.Format("02.01. 15:04")
@@ -127,10 +127,10 @@ func (p *picker) build(cols int, cwd string, all bool) *browser.Page {
 		} else {
 			label += ", " + idleText(e.Last, now)
 		}
-		// "offen" heisst: das Harness hat kein Ende vermerkt. Zusammen mit der
+		// "open" heisst: das Harness hat kein Ende vermerkt. Zusammen mit der
 		// Idle-Zeit sieht man, ob dort noch jemand arbeiten koennte.
 		if e.Open {
-			label += ", offen"
+			label += ", open"
 		}
 		text := e.LastText
 		if text == "" {
@@ -221,7 +221,7 @@ func (a *app) aiOpenPicked(cols int) bool {
 		// right away, so ':' is the message from the first keystroke on
 		// (Martin, 03.12.). hermes and lait resume in their own database, so
 		// attaching costs nothing.
-		a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(sess.Blocks))
+		a.msg = fmt.Sprintf("session: %d blocks", len(sess.Blocks))
 		a.startLive(e.Harness, e.ID, cols)
 		return true
 	}
@@ -252,10 +252,10 @@ func (a *app) aiOpenPicked(cols int) bool {
 		if a.bufs != nil {
 			a.putPage(page, bufferName(page))
 		}
-		a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(a.ai.sess.Blocks))
+		a.msg = fmt.Sprintf("session: %d blocks", len(a.ai.sess.Blocks))
 		return true
 	}
-	a.msg = "diese Sitzung ließ sich nicht lesen"
+	a.msg = "this session could not be read"
 	return true
 }
 
@@ -299,7 +299,7 @@ func (a *app) runningIDs() map[string]bool {
 // list can show it as running (":sitzungen" in a live conversation).
 func (a *app) sessionsOfLive(cols int) {
 	if a.live == nil {
-		a.msg = "hier läuft kein Gespräch - :sitzungen geht aus einer Live-Sitzung"
+		a.msg = "no conversation is running here - :sessions works from a live session"
 		return
 	}
 	target := strings.TrimSuffix(a.liveName(), ", live")
@@ -324,11 +324,11 @@ func idleText(last, now time.Time) string {
 	case d < time.Minute:
 		return "gerade eben"
 	case d < time.Hour:
-		return fmt.Sprintf("vor %d Min.", int(d.Minutes()))
+		return fmt.Sprintf("%d min ago", int(d.Minutes()))
 	case d < 24*time.Hour:
-		return fmt.Sprintf("vor %d Std.", int(d.Hours()))
+		return fmt.Sprintf("%d h ago", int(d.Hours()))
 	case d < 48*time.Hour:
 		return "gestern"
 	}
-	return fmt.Sprintf("vor %d Tagen", int(d.Hours()/24))
+	return fmt.Sprintf("%d days ago", int(d.Hours()/24))
 }

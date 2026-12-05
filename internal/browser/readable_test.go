@@ -39,13 +39,13 @@ func TestArticleViewKeepsTheTextAndGoesBack(t *testing.T) {
 
 // TestParseArticleView: the words a reader may type for the view.
 func TestParseArticleView(t *testing.T) {
-	for _, word := range []string{"artikel", "article", "readable", "lesen", "ARTIKEL"} {
+	for _, word := range []string{"article", "readable", "ARTICLE"} {
 		d, ok := ParseDisplay(word)
 		if !ok || d != DisplayArticle {
 			t.Fatalf("ParseDisplay(%q) = %v, %v", word, d, ok)
 		}
 	}
-	if got := DisplayArticle.String(); got != "artikel" {
+	if got := DisplayArticle.String(); got != "article" {
 		t.Fatalf("DisplayArticle.String() = %q", got)
 	}
 	if !strings.Contains(readable.ErrTooLittle.Error(), "too little") {

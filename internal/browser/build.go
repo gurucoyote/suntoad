@@ -288,7 +288,7 @@ func imageMarks(els map[*dom.Node]layout.Rect, base string) []imageMark {
 	return out
 }
 
-// insertImages puts one "[Bild: ...]" line in front of the first display line
+// insertImages puts one "[Image: ...]" line in front of the first display line
 // that sits at or below the image, with a blank line between, the way every
 // other block is separated. src gets -1 entries for both: the image lines have
 // no line in the text layer.
@@ -304,7 +304,7 @@ func insertImages(out []Line, src []int, t *textlayer.Doc, marks []imageMark) ([
 				break
 			}
 		}
-		lines := []Line{{Field: -1}, {Text: "[Bild: " + m.alt + "]", Field: -1, Image: m.src}}
+		lines := []Line{{Field: -1}, {Text: "[Image: " + m.alt + "]", Field: -1, Image: m.src}}
 		idx := make([]int, 0, len(out)+2)
 		idx = append(idx, src[:at]...)
 		idx = append(idx, -1, -1)

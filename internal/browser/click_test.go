@@ -66,7 +66,7 @@ func TestClickFieldTogglesCheckbox(t *testing.T) {
 		t.Errorf("change did not reach the page:\n%s", text)
 	}
 	// The state has to survive into the new page, so a later submit sends it.
-	if len(np.Fields) != 1 || np.Fields[0].Value != "an" {
+	if len(np.Fields) != 1 || np.Fields[0].Value != "on" {
 		t.Errorf("field value after the click: %+v", np.Fields)
 	}
 }

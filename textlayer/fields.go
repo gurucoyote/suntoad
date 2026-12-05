@@ -29,7 +29,7 @@ type Field struct {
 	// element, its own text, aria-label, placeholder, then its kind in words.
 	Label string
 	// Value is what the control shows: a textarea's text, the chosen option
-	// of a select, "an" or "aus" for a box, a password masked with stars.
+	// of a select, "on" or "off" for a box, a password masked with stars.
 	Value string
 	// Options are the option texts of a select, the chosen one first.
 	Options []string
@@ -157,9 +157,9 @@ func valueOf(n *dom.Node) string {
 		switch strings.ToLower(n.Attr["type"]) {
 		case "checkbox", "radio":
 			if _, ok := n.Attr["checked"]; ok {
-				return "an"
+				return "on"
 			}
-			return "aus"
+			return "off"
 		case "password":
 			return strings.Repeat("*", len([]rune(n.Attr["value"])))
 		}

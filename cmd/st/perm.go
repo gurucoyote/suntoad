@@ -40,41 +40,41 @@ type permChoice struct {
 func knownOption(o acp.Option) string {
 	switch o.ID {
 	case "allow_once":
-		return "Einmal erlauben"
+		return "Allow once"
 	case "allow_session":
-		return "Für diese Sitzung erlauben"
+		return "Allow for this session"
 	case "allow_always":
-		return "Immer erlauben"
+		return "Allow always"
 	case "deny", "reject_once":
-		return "Ablehnen"
+		return "Deny"
 	case "deny_always", "reject_always":
-		return "Immer ablehnen"
+		return "Deny always"
 	}
 	// The kind says less than the id: hermes sends allow_session with the kind
 	// allow_always, because ACP has no session kind.
 	switch o.Kind {
 	case "allow_once":
-		return "Einmal erlauben"
+		return "Allow once"
 	case "allow_session":
-		return "Für diese Sitzung erlauben"
+		return "Allow for this session"
 	case "allow_always":
-		return "Immer erlauben"
+		return "Allow always"
 	case "reject_once":
-		return "Ablehnen"
+		return "Deny"
 	case "reject_always":
-		return "Immer ablehnen"
+		return "Deny always"
 	}
 	switch o.ID {
 	case "allow_once":
-		return "Einmal erlauben"
+		return "Allow once"
 	case "allow_session":
-		return "Für diese Sitzung erlauben"
+		return "Allow for this session"
 	case "allow_always":
-		return "Immer erlauben"
+		return "Allow always"
 	case "deny", "reject_once":
-		return "Ablehnen"
+		return "Deny"
 	case "deny_always", "reject_always":
-		return "Immer ablehnen"
+		return "Deny always"
 	}
 	if o.Name != "" {
 		return o.Name
@@ -86,7 +86,7 @@ func knownOption(o acp.Option) string {
 func newPermDialog(p acp.Permission) *permDialog {
 	title := p.Title
 	if title == "" {
-		title = "Werkzeug: " + p.Tool
+		title = "Tool: " + p.Tool
 	}
 	d := &permDialog{title: title, where: p.Target, detail: p.Kind}
 	d.key = perm.Key("hermes", p.Tool, p.Target)
@@ -96,7 +96,7 @@ func newPermDialog(p acp.Permission) *permDialog {
 	for _, o := range p.Options {
 		label := knownOption(o)
 		if p.Target != "" && (o.Kind == "allow_session" || o.Kind == "allow_always" || o.ID == "allow_session" || o.ID == "allow_always") {
-			label += " (nur für " + p.Target + ")"
+			label += " (only for " + p.Target + ")"
 		}
 		c := permChoice{label: label, answer: o.ID}
 		switch o.Kind {
@@ -118,16 +118,16 @@ func newPermDialog(p acp.Permission) *permDialog {
 	if !lasts && p.Target != "" && len(p.Options) > 0 {
 		head = append(head,
 			permChoice{
-				label:  "In dieser Sitzung erlauben (st merkt es sich, " + p.Target + ")",
+				label:  "Allow in this session (st remembers it, " + p.Target + ")",
 				answer: "allow_once", scope: perm.Session,
 			},
 			permChoice{
-				label:  "Immer erlauben (st merkt es sich, " + p.Target + ")",
+				label:  "Allow always (st merkt es sich, " + p.Target + ")",
 				answer: "allow_once", scope: perm.Always,
 			})
 	}
 	if !denies {
-		tail = append(tail, permChoice{label: "Ablehnen", answer: "reject_once"})
+		tail = append(tail, permChoice{label: "Deny", answer: "reject_once"})
 	}
 	d.choices = append(head, tail...)
 	return d
@@ -159,14 +159,14 @@ func (d *permDialog) build(cols int) *browser.Page {
 			rows = append(rows, choice)
 		}
 	}
-	add("Freigabe nötig", 1, -1)
+	add("Permission needed", 1, -1)
 	add("", 0, -1)
 	add(d.title, 2, -1)
 	if d.where != "" {
-		add("Ziel: "+d.where, 0, -1)
+		add("Target: "+d.where, 0, -1)
 	}
 	if d.detail != "" {
-		add("Art: "+d.detail, 0, -1)
+		add("Kind: "+d.detail, 0, -1)
 	}
 	add("", 0, -1)
 	add("Enter auf einer Zeile entscheidet:", 0, -1)
@@ -194,7 +194,7 @@ func (a *app) permChoose() bool {
 	}
 	i := a.permDlg.choiceAt(a.view.CursorRow)
 	if i < 0 || i >= len(a.permDlg.choices) {
-		a.msg = "Enter auf einer der nummerierten Zeilen"
+		a.msg = "Enter on one of the numbered lines"
 		return true
 	}
 	a.answerPerm(i)

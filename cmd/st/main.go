@@ -77,7 +77,7 @@ func main() {
 	renderer := flag.String("renderer", "engine", "engine (our own browser, the default) or cdp (obscura/Chrome through the DevTools Protocol)")
 	cdp := flag.Bool("cdp", false, "read through the headless browser for this run (same as -renderer=cdp)")
 	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -cdp (empty = start obscura)")
-	displayName := flag.String("display", "", "which view to print with -plain: read, md, html, artikel (empty = read)")
+	displayName := flag.String("display", "", "which view to print with -plain: read, md, html, article (empty = read)")
 	readOnly := flag.Bool("read", false, "show only the article, without menus, cookie bars and footers")
 	pdfOut := flag.String("pdf", "", "write a tagged PDF of the page to this file and exit (both ways: engine and cdp)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
@@ -115,7 +115,7 @@ func main() {
 	// -ai starts on a session list instead of an address, so no target is
 	// needed there.
 	if flag.NArg() != 1 && !(aiFlag != "" && flag.NArg() == 0) {
-		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-read] [-display read|md|html|artikel] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
+		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-read] [-display read|md|html|article] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st [-cdp] -pdf FILE URL|FILE                    (tagged PDF of the page)")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		fmt.Fprintln(os.Stderr, "       st -pandoc                                      (what pandoc can read)")
@@ -199,7 +199,7 @@ func main() {
 			if *displayName != "" {
 				view, ok := browser.ParseDisplay(*displayName)
 				if !ok {
-					fmt.Fprintf(os.Stderr, "st: unknown view %q - read, md, html, artikel\n", *displayName)
+					fmt.Fprintf(os.Stderr, "st: unknown view %q - read, md, html, article\n", *displayName)
 					os.Exit(2)
 				}
 				if err := page.SetDisplay(view, sess, ctx, w); err != nil {
@@ -208,8 +208,7 @@ func main() {
 				}
 			}
 			if *readOnly {
-				// The article view, headless: same extraction the screen uses
-				// (:display artikel), so -plain -read shows what a reader sees.
+				// The article view, headless: the same extraction the screen uses.
 				if err := page.SetDisplay(browser.DisplayArticle, sess, ctx, w); err != nil {
 					fmt.Fprintf(os.Stderr, "st: %v\n", err)
 					os.Exit(1)
@@ -469,12 +468,12 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 				a.setPage(page)
 				a.bufs = []*buffer{{page: page, name: bufferName(page)}}
 				a.cur = 0
-				a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(a.ai.sess.Blocks))
+				a.msg = fmt.Sprintf("session: %d blocks", len(a.ai.sess.Blocks))
 				return a.loop(ctx)
 			}
 			return nil
 		}
-		a.bufs = []*buffer{{page: browser.BuiltPage("Sitzungen", nil)}}
+		a.bufs = []*buffer{{page: browser.BuiltPage("Sessions", nil)}}
 		a.cur = 0
 		harness, dest := aiFlag, ""
 		if i := strings.IndexByte(aiFlag, '@'); i > 0 {
@@ -489,7 +488,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 		a.setPage(page)
 		a.bufs = []*buffer{{page: page, name: bufferName(page), mod: fileMod(page)}}
 		a.cur = 0
-		a.msg = fmt.Sprintf("Sitzung: %d Blöcke", len(a.ai.sess.Blocks))
+		a.msg = fmt.Sprintf("session: %d blocks", len(a.ai.sess.Blocks))
 		return a.loop(ctx)
 	}
 	loadCtx, cancelLoad := a.opContext(ctx)
@@ -616,7 +615,7 @@ func (a *app) placeholder(target string) {
 	a.view.Lines = [][]rune{[]rune("")}
 	// The way out is said while it is still possible: the layout can take ten
 	// seconds, and a visitor who wants to leave needs to know the key now.
-	a.msg = "lade " + shorten(target, 44) + " - q bricht ab"
+	a.msg = "loading " + shorten(target, 44) + " - q bricht ab"
 	a.draw()
 }
 
@@ -681,7 +680,7 @@ func (a *app) askCDP(arg string) {
 	case "off":
 		a.setWay("engine")
 	default:
-		a.msg = "cdp, cdp on oder cdp off"
+		a.msg = "cdp, cdp on or cdp off"
 	}
 }
 
@@ -1006,15 +1005,15 @@ func (a *app) searchTerm(term string, dir int, mode searchMode) {
 			return
 		}
 		if !found {
-			a.msg = "nicht gefunden: " + term
+			a.msg = "not found: " + term
 		}
 	case searchFuzzy:
 		if !a.view.SearchFuzzy(term, dir) {
-			a.msg = "nicht gefunden: " + term
+			a.msg = "not found: " + term
 		}
 	default:
 		if !a.view.Search(term, dir) {
-			a.msg = "nicht gefunden: " + term
+			a.msg = "not found: " + term
 		}
 	}
 }
@@ -1029,7 +1028,7 @@ func (a *app) repeatSearch(dir int) {
 	}
 	if !a.view.RepeatSearch(dir) {
 		if a.view.LastSearch != "" {
-			a.msg = "nicht gefunden: " + a.view.LastSearch
+			a.msg = "not found: " + a.view.LastSearch
 		}
 	}
 }
@@ -1046,9 +1045,9 @@ func (a *app) moveFilterHit(dir int) {
 		row += dir
 	}
 	if dir > 0 {
-		a.msg = "kein weiterer Treffer in der Ansicht - / sucht in der Quelldatei"
+		a.msg = "no more match in the view - / searches in the source file"
 	} else {
-		a.msg = "kein früherer Treffer in der Ansicht"
+		a.msg = "no earlier match in the view"
 	}
 }
 
@@ -1058,7 +1057,7 @@ func (a *app) moveFilterHit(dir int) {
 func (a *app) readImage() error {
 	line := a.page.Lines[a.view.CursorRow]
 	if line.Image == "" {
-		a.msg = "hier ist kein Bild"
+		a.msg = "no picture here"
 		return nil
 	}
 	doc, err := browser.PictureText(a.curCtx, a.sess, line.Image, a.progress)
@@ -1073,7 +1072,7 @@ func (a *app) readImage() error {
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
 	a.fwd = nil
 	a.setPage(page)
-	a.msg = "Bild gelesen: B kommt zurück"
+	a.msg = "picture read: B comes back"
 	return nil
 }
 
@@ -1214,7 +1213,7 @@ func (a *app) follow(ctx context.Context) error {
 	}
 	l := a.currentLink()
 	if l == nil {
-		a.msg = "hier ist kein Link"
+		a.msg = "no link here"
 		return nil
 	}
 	if err := a.open(ctx, l.Href); err != nil {
@@ -1257,7 +1256,7 @@ func (a *app) escape(ctx context.Context) {
 // back returns to the page before, at the line the visitor left it.
 func (a *app) back(ctx context.Context) error {
 	if len(a.hist) == 0 {
-		a.msg = "keine Seite davor"
+		a.msg = "no page before"
 		return nil
 	}
 	e := a.hist[len(a.hist)-1]
@@ -1273,7 +1272,7 @@ func (a *app) back(ctx context.Context) error {
 // forward returns to the page the visitor came back from, if any.
 func (a *app) forward(ctx context.Context) error {
 	if len(a.fwd) == 0 {
-		a.msg = "keine Seite danach"
+		a.msg = "no page after"
 		return nil
 	}
 	e := a.fwd[len(a.fwd)-1]
@@ -1467,23 +1466,23 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // On a page that is not the history it does nothing and says so.
 func (a *app) dropVisit() error {
 	if !a.page.Built {
-		a.msg = "dd löscht nur im Verlauf (v)"
+		a.msg = "dd deletes only in the history (v)"
 		return nil
 	}
 	entries := a.prof.History()
 	// The list is newest first, the profile is oldest first.
 	idx := len(entries) - 1 - a.view.CursorRow
 	if a.view.CursorRow < 0 || a.view.CursorRow >= len(entries) {
-		a.msg = "keine Zeile zum Löschen"
+		a.msg = "no line to delete"
 		return nil
 	}
 	url := entries[idx].URL
 	if !a.prof.RemoveVisit(idx) {
-		a.msg = "der Eintrag war nicht mehr da"
+		a.msg = "the entry was no longer there"
 		return nil
 	}
 	if err := a.prof.Save(); err != nil {
-		a.msg = "Verlauf nicht gespeichert: " + err.Error()
+		a.msg = "history not saved: " + err.Error()
 	}
 	row := a.view.CursorRow
 	page, n := a.historyPage()
@@ -1516,7 +1515,7 @@ func (a *app) showHistory() {
 	if n == 1 {
 		word = "Seite"
 	}
-	a.msg = fmt.Sprintf("Verlauf: %d %s, Enter öffnet, B kommt zurück", n, word)
+	a.msg = fmt.Sprintf("history: %d %s, Enter öffnet, B kommt zurück", n, word)
 }
 
 // gotoLine is :s, the way to a line by number (1-based, as the status line
@@ -1544,7 +1543,7 @@ func (a *app) gotoLine(rest string) {
 func (a *app) showMessages() {
 	msgs := a.view.Messages
 	if len(msgs) == 0 {
-		a.msg = "noch keine Meldungen"
+		a.msg = "no messages yet"
 		return
 	}
 	items := make([]browser.ListItem, 0, len(msgs))
@@ -1553,33 +1552,33 @@ func (a *app) showMessages() {
 	}
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
 	a.fwd = nil
-	a.setPage(browser.ListPage("Meldungen", items))
+	a.setPage(browser.ListPage("Messages", items))
 	a.msg = fmt.Sprintf("%d Meldung(en), B kommt zurück", len(items))
 }
 
 // historyPage builds the history page, newest first, one line per visit.
 func (a *app) historyPage() (*browser.Page, int) {
 	if a.prof == nil {
-		a.msg = "ohne Profil gibt es keinen Verlauf"
+		a.msg = "without a profile there is no history"
 		return nil, 0
 	}
 	entries := a.prof.History()
 	if len(entries) == 0 {
-		a.msg = "der Verlauf ist noch leer"
+		a.msg = "the history is still empty"
 		return nil, 0
 	}
 	items := make([]browser.ListItem, 0, len(entries))
 	for _, e := range slices.Backward(entries) {
 		title := strings.TrimSpace(e.Title)
 		if title == "" {
-			title = "(ohne Titel)"
+			title = "(no title)"
 		}
 		items = append(items, browser.ListItem{
 			Text: e.Time.Format("02.01. 15:04") + "  " + title + "  " + e.URL,
 			Href: e.URL,
 		})
 	}
-	return browser.ListPage("Verlauf - Profil "+a.prof.Name(), items), len(items)
+	return browser.ListPage("history - Profil "+a.prof.Name(), items), len(items)
 }
 
 // clickField presses a control the way a user does: the engine dispatches
@@ -1595,7 +1594,7 @@ func (a *app) clickField(ctx context.Context, f *browser.Field) error {
 	a.fwd = nil
 	a.setPage(page)
 	if !changed {
-		a.msg = "der Klick hat auf der Seite nichts verändert"
+		a.msg = "the click changed nothing on the page"
 	}
 	return nil
 }

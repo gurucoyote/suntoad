@@ -108,7 +108,7 @@ func bufferName(p *browser.Page) string {
 	if p.URL != "" {
 		return p.URL
 	}
-	return "(ohne Titel)"
+	return "(no title)"
 }
 
 // displayName is the buffer's name, with the page's name as the fallback for a
@@ -150,11 +150,11 @@ func (a *app) switchTo(i int) {
 		return
 	}
 	if i < 0 || i >= len(a.bufs) {
-		a.msg = "kein solcher Puffer - :ls zeigt die Liste"
+		a.msg = "no such buffer - :ls shows the list"
 		return
 	}
 	if i == a.cur {
-		a.msg = fmt.Sprintf("schon in Puffer %d: %s", i+1, a.bufs[i].displayName())
+		a.msg = fmt.Sprintf("already in buffer %d: %s", i+1, a.bufs[i].displayName())
 		return
 	}
 	a.saveBuffer()
@@ -182,9 +182,9 @@ func (a *app) switchTo(i int) {
 	if b.conv != nil {
 		a.liveApply()
 	}
-	a.msg = fmt.Sprintf("Puffer %d: %s", i+1, b.displayName())
+	a.msg = fmt.Sprintf("buffer %d: %s", i+1, b.displayName())
 	if changedOnDisk(b) {
-		a.msg += " - Datei auf der Platte geaendert, :reload laedt neu"
+		a.msg += " - file changed on disk, :reload loads it again"
 	}
 }
 
@@ -204,7 +204,7 @@ func (a *app) openInNewBuffer(ctx context.Context, target string) error {
 	a.ai, a.live = nil, nil
 	a.hist, a.fwd = nil, nil
 	a.setPage(page)
-	a.msg = fmt.Sprintf("Puffer %d: %s - :ls zeigt alle, :b wechselt", a.cur+1, a.bufs[a.cur].name)
+	a.msg = fmt.Sprintf("buffer %d: %s - :ls shows all, :b switches", a.cur+1, a.bufs[a.cur].name)
 	return nil
 }
 
@@ -213,7 +213,7 @@ func (a *app) openInNewBuffer(ctx context.Context, target string) error {
 func (a *app) followNew(ctx context.Context) error {
 	l := a.currentLink()
 	if l == nil || l.Href == "" {
-		a.msg = "hier ist kein Link fuer einen neuen Puffer"
+		a.msg = "no link here for a new buffer"
 		return nil
 	}
 	if err := a.openInNewBuffer(ctx, l.Href); err != nil {
@@ -238,12 +238,12 @@ func (a *app) showBuffers() {
 	}
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
 	a.fwd = nil
-	a.setPage(browser.ListPage("Puffer", items))
+	a.setPage(browser.ListPage("Buffers", items))
 	// Enter on this page switches buffers instead of following a link.
 	a.bufferListPage = a.page
 	a.view.CursorRow = min(a.cur, len(items)-1)
 	a.view.EnsureBounds()
-	a.msg = fmt.Sprintf("%d Puffer, Enter wechselt, B kommt zurueck", len(items))
+	a.msg = fmt.Sprintf("%d buffers, Enter switches, B comes back", len(items))
 }
 
 // bufferByName finds a buffer by its number (1-based) or by a piece of its

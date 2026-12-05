@@ -70,7 +70,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 		sess = &transcript.Session{Title: title, Cwd: cwd, Start: time.Now(), Last: time.Now()}
 		sess.Blocks = append(sess.Blocks, transcript.Block{
 			Kind: transcript.KindAssistant,
-			Text: "Verbinde mit " + harness + " über ACP ...",
+			Text: "Connecting to " + harness + " over ACP ...",
 			Time: time.Now(),
 		})
 	}
@@ -133,7 +133,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 		ctx := context.Background()
 		cl, err := acp.Start(ctx, h, argv[0], argv[1:]...)
 		if err != nil {
-			a.failTo(live, fmt.Sprintf("%s startet nicht: %v", argv[0], err))
+			a.failTo(live, fmt.Sprintf("%s does not start: %v", argv[0], err))
 			return
 		}
 		live.mu.Lock()
@@ -152,7 +152,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 			live.sid = sid
 			live.loading = true
 			live.mu.Unlock()
-			a.msg = "Sitzung wird fortgesetzt: Verlauf lädt, die nächste Nachricht geht schon"
+			a.msg = "session is continued: history loads, the next message can go already"
 			a.noteTo(live, a.msg)
 			go func() {
 				lctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -165,7 +165,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 					a.noteTo(live, fmt.Sprintf("fortsetzen meldet: %v", err))
 					return
 				}
-				a.noteTo(live, "Sitzung fortgesetzt")
+				a.noteTo(live, "session continued")
 			}()
 		}
 		if sid == "" {
@@ -181,7 +181,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 		live.loading = false
 		live.mu.Unlock()
 		if resumeID != "" {
-			a.noteTo(live, "Sitzung fortgesetzt")
+			a.noteTo(live, "session continued")
 		} else {
 			a.noteTo(live, "bereit")
 		}
@@ -345,7 +345,7 @@ func (a *app) liveApply() {
 					name = name[:i]
 				}
 				name = strings.TrimSuffix(name, ", live")
-				text = fmt.Sprintf("ohne Freigabe ausgeführt? %s fragt nur, was es für gefährlich hält: %s", name, text)
+				text = fmt.Sprintf("executed without permission? %s only asks for what it considers dangerous: %s", name, text)
 			}
 			sess.Blocks = append(sess.Blocks, transcript.Block{
 				Kind: transcript.KindToolCall, Tool: u.Title, Text: text, Time: time.Now(),
@@ -625,11 +625,11 @@ func (a *app) liveCancel() {
 	cl, sid, busy := a.live.cl, a.live.sid, a.live.busy
 	a.live.mu.Unlock()
 	if cl == nil || sid == "" || !busy {
-		a.msg = "hier läuft kein Zug"
+		a.msg = "no turn is running here"
 		return
 	}
 	if err := cl.Cancel(sid); err != nil {
-		a.msg = "Abbrechen ging nicht: " + err.Error()
+		a.msg = "cancel failed: " + err.Error()
 		return
 	}
 	a.msg = "Abbruch angefragt ..."
@@ -663,12 +663,12 @@ func (a *app) showAgentImage(sess *transcript.Session, img *acp.Image) {
 	case img.Data != "" && a.prof != nil:
 		dir := filepath.Join(a.prof.Dir(), "images")
 		if path, size, err := saveImage(dir, img.Data, img.MimeType); err != nil {
-			line = "Bild: nicht gespeichert (" + err.Error() + ")"
+			line = "image: not saved (" + err.Error() + ")"
 		} else {
 			line = imageLine(path, size)
 		}
 	case img.Data != "":
-		line = "Bild: Daten empfangen, aber kein Profil zum Ablegen"
+		line = "image: data received, but no profile to store it"
 	case img.URI != "":
 		path := uriPath(img.URI)
 		size := 0
@@ -711,11 +711,11 @@ func (a *app) liveSend(text string) {
 	}
 	a.live.mu.Unlock()
 	if cl == nil || sid == "" {
-		a.msg = "die Verbindung ist noch nicht bereit"
+		a.msg = "the connection is not ready yet"
 		return
 	}
 	if busy {
-		a.msg = "der Agent arbeitet noch, warte auf das Ende des Zuges"
+		a.msg = "the agent is still working, wait for the end of the turn"
 		return
 	}
 	a.ai.sess.Blocks = append(a.ai.sess.Blocks,
@@ -726,7 +726,7 @@ func (a *app) liveSend(text string) {
 	if a.bufs != nil {
 		a.putPage(page, a.liveName())
 	}
-	a.msg = "gesendet, der Agent arbeitet ..."
+	a.msg = "sent, the agent is working ..."
 	// The answer will appear below: the cursor goes there and stays there
 	// until the reader moves it himself.
 	a.live.mu.Lock()
@@ -748,7 +748,7 @@ func (a *app) liveSend(text string) {
 			a.liveNote("Zug abgebrochen (Strg-C). Was bis dahin kam, steht oben.")
 			a.liveStatus("Zug abgebrochen")
 		case stop != "end_turn":
-			a.liveNote("Zug beendet: " + stop)
+			a.liveNote("turn ended: " + stop)
 			a.liveStatus("fertig")
 		default:
 			a.liveStatus("fertig")
@@ -862,11 +862,11 @@ func (a *app) continueSession(cols int) {
 		return
 	}
 	if a.ai == nil || a.ai.id == "" {
-		a.msg = "diese Ansicht ist keine gespeicherte Sitzung"
+		a.msg = "this view is not a stored session"
 		return
 	}
 	if a.live != nil {
-		a.msg = "hier läuft schon ein Gespräch"
+		a.msg = "a conversation is already running here"
 		return
 	}
 	target := a.ai.harness

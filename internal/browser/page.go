@@ -514,7 +514,7 @@ func (p *Page) Submit(ctx context.Context, s *fetch.Session, f *Field) (*Page, e
 		}
 		switch other.Type {
 		case "checkbox":
-			if other.Value == "an" {
+			if other.Value == "on" {
 				vals.Set(other.Name, "on")
 			} else {
 				vals.Del(other.Name)

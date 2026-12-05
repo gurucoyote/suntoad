@@ -180,10 +180,10 @@ func TestStoredSessionSaysWhyTheMessageDoesNotGo(t *testing.T) {
 	if _, err := a.command(context.Background(), "hallo, mach weiter"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(a.msg, "unbekannter Befehl") {
+	if strings.Contains(a.msg, "unknown command") {
 		t.Fatalf("alte Meldung: %q", a.msg)
 	}
-	if !strings.Contains(a.msg, "fortsetzen") {
+	if !strings.Contains(a.msg, "continue") {
 		t.Fatalf("Hinweis fehlt: %q", a.msg)
 	}
 }

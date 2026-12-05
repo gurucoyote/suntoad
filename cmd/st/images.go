@@ -22,9 +22,9 @@ import (
 // aloud twice.
 func imageLine(path string, size int) string {
 	if size <= 0 {
-		return "Bild: " + path
+		return "Image: " + path
 	}
-	return fmt.Sprintf("Bild: %s, %s", path, sizeText(size))
+	return fmt.Sprintf("Image: %s, %s", path, sizeText(size))
 }
 
 // sizeText is a size a person can hear: bytes small, kilobytes and megabytes
@@ -43,7 +43,7 @@ func sizeText(n int) string {
 // isImageLine says a block is the line of a picture, so following prose starts
 // its own block instead of growing onto it.
 func isImageLine(text string) bool {
-	return strings.HasPrefix(text, "Bild: ")
+	return strings.HasPrefix(text, "Image: ")
 }
 
 // saveImage writes the bytes an agent sent into dir and returns the path and

@@ -286,7 +286,7 @@ LIMIT 50;`
 func (h Hermes) List(cwd string, all bool) ([]Entry, error) {
 	bin, err := exec.LookPath("sqlite3")
 	if err != nil {
-		return nil, fmt.Errorf("hermes: sqlite3 fehlt im PATH, die Sitzungen liegen in %s", h.db())
+		return nil, fmt.Errorf("hermes: sqlite3 is missing in PATH, the sessions are in %s", h.db())
 	}
 	if _, err := os.Stat(h.db()); err != nil {
 		return nil, fmt.Errorf("hermes: %s nicht gefunden", h.db())
@@ -383,7 +383,7 @@ LIMIT 50;`
 func (l Lait) List(cwd string, all bool) ([]Entry, error) {
 	bin, err := exec.LookPath("sqlite3")
 	if err != nil {
-		return nil, fmt.Errorf("lait: sqlite3 fehlt im PATH, die Sitzungen liegen in %s", l.db())
+		return nil, fmt.Errorf("lait: sqlite3 is missing in PATH, the sessions are in %s", l.db())
 	}
 	if _, err := os.Stat(l.db()); err != nil {
 		return nil, fmt.Errorf("lait: %s nicht gefunden", l.db())

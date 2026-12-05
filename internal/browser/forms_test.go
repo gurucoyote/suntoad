@@ -20,7 +20,7 @@ func TestFormFieldsAreFoundAndPlaced(t *testing.T) {
 	want := map[string]string{
 		"q":        "Terminalemulator",
 		"benutzer": "martin",
-		"merken":   "an",
+		"merken":   "on",
 		"sprache":  "Deutsch",
 	}
 	got := map[string]string{}

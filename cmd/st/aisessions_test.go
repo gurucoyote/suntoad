@@ -43,10 +43,10 @@ func TestIdleTextSaysHowLongNobodyWrote(t *testing.T) {
 		want string
 	}{
 		{now.Add(-20 * time.Second), "gerade eben"},
-		{now.Add(-12 * time.Minute), "vor 12 Min."},
-		{now.Add(-3 * time.Hour), "vor 3 Std."},
+		{now.Add(-12 * time.Minute), "12 min ago"},
+		{now.Add(-3 * time.Hour), "3 h ago"},
 		{now.Add(-30 * time.Hour), "gestern"},
-		{now.Add(-5 * 24 * time.Hour), "vor 5 Tagen"},
+		{now.Add(-5 * 24 * time.Hour), "5 days ago"},
 		{time.Time{}, ""},
 	}
 	for _, c := range cases {
@@ -56,7 +56,7 @@ func TestIdleTextSaysHowLongNobodyWrote(t *testing.T) {
 	}
 }
 
-// TestOpenSessionSaysSo: without an end record the row must say "offen", next to
+// TestOpenSessionSaysSo: without an end record the row must say "open", next to
 // the idle time.
 func TestOpenSessionSaysSo(t *testing.T) {
 	p := &picker{
@@ -73,7 +73,7 @@ func TestOpenSessionSaysSo(t *testing.T) {
 			row = l.Text
 		}
 	}
-	if !strings.Contains(row, "offen") || !strings.Contains(row, "vor 2 Std.") {
-		t.Fatalf("Zeile ohne offen/Idle: %q", row)
+	if !strings.Contains(row, "open") || !strings.Contains(row, "2 h ago") {
+		t.Fatalf("Zeile ohne open/Idle: %q", row)
 	}
 }

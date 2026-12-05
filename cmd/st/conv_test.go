@@ -12,11 +12,11 @@ import (
 func TestPutPageKeepsTheConversation(t *testing.T) {
 	c := &conversation{live: &liveState{target: "hermes"}}
 	a := &app{cur: 0, bufs: []*buffer{{page: browser.BuiltPage("alt", nil), conv: c}}}
-	a.putPage(browser.BuiltPage("neu", nil), "neu")
+	a.putPage(browser.BuiltPage("new", nil), "new")
 	if a.bufs[0].conv != c {
 		t.Fatal("das Gespräch fiel beim Neuzeichnen weg")
 	}
-	if a.bufs[0].name != "neu" || a.bufs[0].page == nil {
+	if a.bufs[0].name != "new" || a.bufs[0].page == nil {
 		t.Fatal("die neue Seite steht nicht im Puffer")
 	}
 }

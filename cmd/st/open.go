@@ -213,7 +213,7 @@ func (a *app) dialogEnter(ctx context.Context) error {
 	}
 	e := d.rows[row]
 	if e == nil {
-		a.msg = "diese Zeile öffnet nichts"
+		a.msg = "this line opens nothing"
 		return nil
 	}
 	if e.isDir {

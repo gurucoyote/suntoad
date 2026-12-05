@@ -38,7 +38,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		// ":focus" is the one command that works without the '!': Martin asks
 		// for it by that name, and a message that is exactly this word is far
 		// less likely than the wish for a quiet page (Martin, 04.12.).
-		if name, rest := splitCommand(line); name == "focus" || name == "fokus" {
+		if name, rest := splitCommand(line); name == "focus" {
 			a.setFocus(rest)
 			return false, nil
 		}
@@ -54,7 +54,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	name, rest := splitCommand(line)
 	// The way a buffer reads is decided before the rest: it is a property of
 	// the buffer, not a jump out of the program (suntoad-y29).
-	if name == "focus" || name == "fokus" {
+	if name == "focus" {
 		a.setFocus(rest)
 		return false, nil
 	}
@@ -68,7 +68,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	}
 	// :jobs and :fg belong to a shell buffer: what is stopped, and back to it.
-	if (name == "jobs" || name == "auftraege") && a.wayOf() == "shell" {
+	if name == "jobs" && a.wayOf() == "shell" {
 		a.shellJobs(ctx)
 		return false, nil
 	}
@@ -84,7 +84,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	}
 	switch name {
-	case "sitzungen", "sessions", "liste":
+	case "sessions":
 		// A harness name picks whose list to show; without one it is the list
 		// of the harness running here.
 		if rest != "" {
@@ -97,16 +97,16 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		}
 		a.sessionsOfLive(a.pageWidth())
 		return false, nil
-	case "live", "gespraech", "conversation":
+	case "live", "conversation":
 		// A new conversation in a new buffer: the running one keeps going
 		// behind its own buffer (suntoad-multi).
 		if rest == "" {
-			a.msg = ":live braucht ein Harness, etwa :live hermes oder :live lait"
+			a.msg = ":live needs a harness, for example :live hermes or :live lait"
 			return false, nil
 		}
 		a.startLive(rest, "", a.pageWidth())
 		return false, nil
-	case "fortsetzen", "weiter", "continue":
+	case "continue":
 		a.continueSession(a.pageWidth())
 		return false, nil
 	case "q", "quit":
@@ -149,27 +149,27 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.saveEpub(rest)
 	case "saveimage", "si":
 		return false, a.saveImage(rest)
-	case "display", "ansicht", "view":
+	case "display", "view":
 		if rest == "" {
 			// Bare :display walks the views, so one word shows what there is.
 			return false, a.setDisplay(ctx, (a.page.Display()+1)%4)
 		}
 		d, ok := browser.ParseDisplay(rest)
 		if !ok {
-			a.msg = "unbekannte Ansicht: " + rest + " - read, md, html, artikel"
+			a.msg = "unknown view: " + rest + " - read, md, html, article"
 			return false, nil
 		}
 		return false, a.setDisplay(ctx, d)
-	case "links", "linkliste":
+	case "linklist":
 		a.showLinks()
 		return false, nil
-	case "felder", "fields", "formulare":
+	case "fields":
 		a.showFields()
 		return false, nil
 	case "s", "position", "goto":
 		a.gotoLine(rest)
 		return false, nil
-	case "ls", "buffers", "puffer":
+	case "ls", "buffers":
 		a.showBuffers()
 		return false, nil
 	case "b", "buffer":
@@ -181,7 +181,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			a.switchTo(i)
 			return false, nil
 		}
-		a.msg = "keinen Puffer " + rest + " - :ls zeigt die Liste"
+		a.msg = "no buffer " + rest + " - :ls shows the list"
 		return false, nil
 	case "bn":
 		a.switchTo((a.cur + 1) % max(len(a.bufs), 1))
@@ -191,7 +191,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	case "onew", "onewtab", "newbuffer":
 		if rest == "" {
-			a.msg = "wohin? :onew <adresse>"
+			a.msg = "where to? :onew <address>"
 			return false, nil
 		}
 		return false, a.openInNewBuffer(ctx, rest)
@@ -207,7 +207,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "fc", "filterctx":
 		n, err := strconv.Atoi(rest)
 		if err != nil {
-			a.msg = "wie viele Zeilen? :fc <n>"
+			a.msg = "how many lines? :fc <n>"
 			return false, nil
 		}
 		a.setFilterCtx(n)
@@ -221,25 +221,25 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	case "w", "write":
 		if a.edit == nil {
-			a.msg = ":w schreibt nur im Editor - i beginnt zu bearbeiten"
+			a.msg = ":w writes only in the editor - i starts editing"
 			return false, nil
 		}
 		return false, a.writeFile(rest)
 	case "y", "yank":
 		return false, a.yankToFile(rest)
 	case "pandoc":
-		a.pandocStatus(strings.TrimSpace(rest) == "alle" || strings.TrimSpace(rest) == "full")
+		a.pandocStatus(strings.TrimSpace(rest) == "full")
 		return false, nil
 	case "pa", "paste":
 		// :p is the previous page in this browser, so pasting to a file is :pa.
 		return false, a.pasteToFile(rest)
-	case "new", "neu":
+	case "new":
 		a.newFile(rest)
 		return false, nil
-	case "raw", "quelle", "source":
+	case "raw", "source":
 		a.toggleSource()
 		return false, nil
-	case "sl", "status", "meldungen":
+	case "sl", "status":
 		a.showMessages()
 		return false, nil
 	case "h", "help", "?":
@@ -252,7 +252,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	// "unknown command" (measured: Martin, 03.12.). The line fits the status
 	// row: a help text that is cut off helps nobody.
 	if a.storedAgentView() {
-		a.msg = "Nachricht? Hier läuft kein Agent - :fortsetzen hängt ihn an"
+		a.msg = "Message? No agent is running here - :continue attaches one"
 		return false, nil
 	}
 	// No command by that name: an address on its own is enough, so ":example.com"
@@ -260,7 +260,7 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	if looksLikeAddress(line) {
 		return false, a.openCommand(ctx, line)
 	}
-	a.msg = "unbekannter Befehl: " + name + " - :help zeigt die Liste"
+	a.msg = "unknown command: " + name + " - :help shows the list"
 	return false, nil
 }
 
@@ -306,7 +306,7 @@ func (a *app) reload(ctx context.Context) error {
 		return a.open(ctx, a.src.doc.Src.Path)
 	}
 	if a.page.Built {
-		a.msg = "hier gibt es nichts nachzuladen"
+		a.msg = "there is nothing to load here"
 		return nil
 	}
 	if err := a.open(ctx, a.page.Target); err != nil {
@@ -320,29 +320,29 @@ func (a *app) reload(ctx context.Context) error {
 // stays the last word, so a rebuild cannot overwrite it.
 func (a *app) clearHistory() error {
 	if a.prof == nil {
-		a.msg = "ohne Profil gibt es keinen Verlauf"
+		a.msg = "without a profile there is no history"
 		return nil
 	}
 	n := len(a.prof.History())
 	if n == 0 {
-		a.msg = "der Verlauf ist leer"
+		a.msg = "the history is empty"
 		return nil
 	}
 	a.prof.ClearHistory()
 	if err := a.prof.Save(); err != nil {
-		a.msg = "Verlauf nicht gespeichert: " + err.Error()
+		a.msg = "history not saved: " + err.Error()
 		return nil
 	}
 	if a.page.Built {
 		page, _ := a.historyPage()
 		if page == nil {
 			// An empty list still has to say so, or the old rows stay on screen.
-			page = browser.ListPage("Verlauf", []browser.ListItem{{Text: "(der Verlauf ist leer)"}})
+			page = browser.ListPage("history", []browser.ListItem{{Text: "(the history is empty)"}})
 		}
 		a.setPage(page)
 		a.view.CursorRow = 0
 	}
-	a.msg = fmt.Sprintf("Verlauf gelöscht: %d Einträge", n)
+	a.msg = fmt.Sprintf("history gelöscht: %d Einträge", n)
 	return nil
 }
 
@@ -354,7 +354,7 @@ func (a *app) stepHistory(ctx context.Context, arg string, dir int) error {
 	if arg != "" {
 		n, err := strconv.Atoi(arg)
 		if err != nil || n < 1 {
-			a.msg = "wie viele Schritte? :prev 2 oder :next 1"
+			a.msg = "how many steps? :prev 2 or :next 1"
 			return nil
 		}
 		steps = n
@@ -382,9 +382,9 @@ func (a *app) stepHistory(ctx context.Context, arg string, dir int) error {
 	}
 	if done == 0 {
 		if dir < 0 {
-			a.msg = "keine Seite davor"
+			a.msg = "no page before"
 		} else {
-			a.msg = "keine Seite danach"
+			a.msg = "no page after"
 		}
 		return nil
 	}
@@ -397,7 +397,7 @@ func (a *app) stepHistory(ctx context.Context, arg string, dir int) error {
 // saveHTML writes the page's source, as fetched, to a file.
 func (a *app) saveHTML(name string) error {
 	if a.page.Built {
-		a.msg = "diese Seite hat keinen Quelltext"
+		a.msg = "this page has no source"
 		return nil
 	}
 	file, err := saveName(name, a.suggestName(), ".html")
@@ -406,10 +406,10 @@ func (a *app) saveHTML(name string) error {
 		return nil
 	}
 	if err := os.WriteFile(file, []byte(a.page.Source()), 0o644); err != nil {
-		a.msg = "nicht gespeichert: " + err.Error()
+		a.msg = "not saved: " + err.Error()
 		return nil
 	}
-	a.msg = "HTML gespeichert: " + file
+	a.msg = "HTML saved: " + file
 	return nil
 }
 
@@ -419,7 +419,7 @@ func (a *app) saveHTML(name string) error {
 // because a document of the browser's own list is not what the command means.
 func (a *app) saveDocx(name string) error {
 	if a.page.Built {
-		a.msg = "diese Seite hat keinen Quelltext"
+		a.msg = "this page has no source"
 		return nil
 	}
 	file, err := saveName(name, a.suggestName(), ".docx")
@@ -429,17 +429,17 @@ func (a *app) saveDocx(name string) error {
 	}
 	out, err := os.Create(file)
 	if err != nil {
-		a.msg = "kein docx: " + err.Error()
+		a.msg = "no docx: " + err.Error()
 		return nil
 	}
 	defer out.Close()
 	ua := a.sess.Engine().UserAgent
 	load := func(u string) ([]byte, error) { return loadImage(a.sess.Client(), ua, u) }
 	if err := docx.FromHTMLFonts(out, []byte(a.page.Source()), a.page.BaseURL(), load, a.pageFonts()); err != nil {
-		a.msg = "kein docx: " + err.Error()
+		a.msg = "no docx: " + err.Error()
 		return nil
 	}
-	a.msg = "docx gespeichert: " + file + a.fontNote
+	a.msg = "docx saved: " + file + a.fontNote
 	return nil
 }
 
@@ -447,7 +447,7 @@ func (a *app) saveDocx(name string) error {
 // page's pictures inside, and a table of contents from its headings.
 func (a *app) saveEpub(name string) error {
 	if a.page.Built {
-		a.msg = "diese Seite hat keinen Quelltext"
+		a.msg = "this page has no source"
 		return nil
 	}
 	file, err := saveName(name, a.suggestName(), ".epub")
@@ -457,7 +457,7 @@ func (a *app) saveEpub(name string) error {
 	}
 	out, err := os.Create(file)
 	if err != nil {
-		a.msg = "kein epub: " + err.Error()
+		a.msg = "no epub: " + err.Error()
 		return nil
 	}
 	defer out.Close()
@@ -466,7 +466,7 @@ func (a *app) saveEpub(name string) error {
 	meta := epub.Meta{Title: a.page.Title, Author: "suntoad", Fonts: a.pageFonts()}
 	stats, err := epub.FromHTML(out, []byte(a.page.Source()), a.page.BaseURL(), meta, load)
 	if err != nil {
-		a.msg = "kein epub: " + err.Error()
+		a.msg = "no epub: " + err.Error()
 		return nil
 	}
 	a.msg = fmt.Sprintf("epub gespeichert: %s (%d Bilder, %d Schriften)%s", file, stats.Images, stats.Fonts, a.fontNote)
@@ -476,7 +476,7 @@ func (a *app) saveEpub(name string) error {
 // savePDF writes a tagged PDF through the same code cmd/html2pdf uses.
 func (a *app) savePDF(name string) error {
 	if a.page.Built {
-		a.msg = "diese Seite hat keinen Quelltext"
+		a.msg = "this page has no source"
 		return nil
 	}
 	file, err := saveName(name, a.suggestName(), ".pdf")
@@ -486,14 +486,14 @@ func (a *app) savePDF(name string) error {
 	}
 	tmp, err := os.CreateTemp("", "suntoad-*.html")
 	if err != nil {
-		a.msg = "kein Zwischenfile: " + err.Error()
+		a.msg = "no intermediate file: " + err.Error()
 		return nil
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
 	if _, err := tmp.WriteString(a.page.Source()); err != nil {
 		tmp.Close()
-		a.msg = "kein Zwischenfile: " + err.Error()
+		a.msg = "no intermediate file: " + err.Error()
 		return nil
 	}
 	tmp.Close()
@@ -504,7 +504,7 @@ func (a *app) savePDF(name string) error {
 		Chrome: pdfdoc.Chrome{Header: true, Footer: true},
 	})
 	if err != nil {
-		a.msg = "kein PDF: " + err.Error()
+		a.msg = "no PDF: " + err.Error()
 		return nil
 	}
 	a.msg = fmt.Sprintf("PDF gespeichert: %s (%d Glyphen, %d Links, %s)",
@@ -573,84 +573,84 @@ func saveName(typed, suggest, ext string) (string, error) {
 // read with the same keys as everything else.
 func helpPage() *browser.Page {
 	rows := []string{
-		"Befehle nach dem Doppelpunkt",
+		"Commands after the colon",
 		"",
-		":open <adresse>   oder einfach :<adresse> - eine Seite laden",
-		":open            ohne Adresse der Dateibaum; Enter oeffnet, Esc schliesst",
-		":fzopen <wort>   Dateien unter dem Verzeichnis fuzzy suchen und oeffnen",
-		":fv [wort]       Filteransicht: nur Trefferzeilen, 3 Zeilen Kontext",
-		":fvr [muster]    dasselbe mit regulaerem Ausdruck, :fvf fuzzy",
-		":fc <n>          Kontextzeilen der Filteransicht (auch + und - dort)",
-		":fzs [wort]      fuzzy im Dokument suchen (Backslash sucht Regex)",
-		":raw             Quelltext der Datei zeigen (auch R)",
-		":w [datei]       schreiben (i beginnt zu bearbeiten); :w >>datei anhaengen,",
-		"                 :w !befehl gibt den Puffer an einen Befehl (fuehrt ihn aus!)",
-		":new [datei]     neuer leerer Textpuffer",
-		":y [a-z] datei   die Auswahl (V) in eine Datei schreiben",
-		":pa [a-z] datei  ein Register an eine Datei anhaengen (p setzt im Editor ein)",
-		":pandoc [alle]    ob pandoc da ist und welche Formate es liest",
-		":cdp [on|off]     die Seite mit dem kopflosen Browser (obscura) lesen, oder",
-		"                 zurueck in diesen; ohne Wort umschalten",
-		":sh [befehl]      ein Shell-Puffer: externe Programme, ihre Ausgabe als Seite;",
-		"                 in ihm fuehrt :!befehl aus ( cd X wechselt den Ordner )",
-		":reload           die Seite neu laden (auch: r, :e)",
-		":prev [n]         n Seiten zurück, wie B (Vorgabe 1)",
-		":next [n]         n Seiten vor, wie F (Vorgabe 1)",
-		":removeHistory    den Verlauf ganz löschen (auch: rh)",
-		":saveHtml <datei>  den Quelltext der Seite sichern",
-		":savePdf <datei>   ein getaggtes PDF der Seite sichern",
-		":saveDocx <datei>  ein Word-Dokument der Seite sichern",
-		":saveEpub <datei>  ein EPUB-Buch der Seite sichern",
-		":saveImage DATEI  das Bild unter dem Cursor sichern (auch: si)",
-		":display [read|md|html|artikel]  die Ansicht wechseln; ohne Wort der Reihe nach",
-		":status           die letzten Statusmeldungen als Liste (auch: sl)",
-		":focus [an|aus]   im Gespraech: nur die Unterhaltung zeigen oder alle Bloecke;",
-		"                  ohne Wort umschalten. Andere Befehle im Gespraech mit '!' davor",
-		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
-		":ls               die Puffer als Liste (auch: buffers, puffer)",
-		":links            alle Links der Seite mit Nummer (Enter springt hin)",
-		":felder           alle Eingabefelder mit Nummer (Enter springt hin)",
-		":b <nr|name>      zu einem Puffer wechseln; :bn und :bp blaettern",
-		":onew <adresse>   eine Seite in einem neuen Puffer laden",
-		"Shift-Enter       einen Link in einem neuen Puffer oeffnen",
-		":help             diese Liste (auch: h)",
-		":quit             beenden (auch: q)",
+		":open <address>   or simply :<address> - load a page",
+		":open            without an address: the file browser; Enter opens, Esc closes",
+		":fzopen <word>   fuzzy-search files under the directory and open them",
+		":fv [word]       filter view: only matching lines, 3 lines of context",
+		":fvr [pattern]   the same with a regular expression, :fvf fuzzy",
+		":fc <n>          context lines of the filter view (also + and - there)",
+		":fzs [word]      fuzzy search in the document (backslash searches regex)",
+		":raw             show the source of the file (also R)",
+		":w [file]        write (i starts editing); :w >>file appends,",
+		"                 :w !command pipes the buffer to a command (runs it!)",
+		":new [file]      new empty text buffer",
+		":y [a-z] file    write the selection (V) to a file",
+		":pa [a-z] file   append a register to a file (p inserts it in the editor)",
+		":pandoc [full]   whether pandoc is there and which formats it reads",
+		":cdp [on|off]    read the page with the headless browser (obscura), or",
+		"                 back to this one; without a word it toggles",
+		":sh [command]    a shell buffer: external programs, their output as a page;",
+		"                 inside it :!command runs ( cd X changes directory )",
+		":reload          load the page again (also: r, :e)",
+		":prev [n]        n pages back, like B (default 1)",
+		":next [n]        n pages forward, like F (default 1)",
+		":removeHistory   clear the whole history (also: rh)",
+		":saveHtml <file>  save the source of the page",
+		":savePdf <file>   save a tagged PDF of the page",
+		":saveDocx <file>  save a Word document of the page",
+		":saveEpub <file>  save an EPUB book of the page",
+		":saveImage FILE  save the picture under the cursor (also: si)",
+		":display [read|md|html|article]  switch the view; bare it cycles",
+		":status          the last status messages as a list (also: sl)",
+		":focus [on|off]  in a conversation: show only the conversation or all blocks;",
+		"                  bare it toggles. Other commands in a conversation need '!' first",
+		":s <line>        jump to a line number; bare it shows the position",
+		":ls              the buffers as a list (also: buffers)",
+		":linklist        all links of the page with numbers (Enter jumps to one)",
+		":fields          all input fields with numbers (Enter jumps to one)",
+		":b <no|name>     switch to a buffer; :bn and :bp move on",
+		":onew <address>  load a page in a new buffer",
+		"Shift-Enter      open a link in a new buffer",
+		":help            this list (also: h)",
+		":quit            quit (also: q)",
 		"",
-		"Ohne Dateinamen nehmen saveHtml, savePdf und saveDocx den Titel der Seite,",
-		"saveImage nimmt den Dateinamen aus der Bildadresse.",
-		"Links stehen im Word-Dokument als anklickbare Verweise.",
-		"Tasten: v Verlauf, / und ? suchen, dd löscht eine Verlaufszeile, B und F blättern zurück und vor,",
-		"r liest bei einem Scan die nächsten Seiten nach, o liest den Text im Bild der Zeile.",
+		"Without a file name, saveHtml, savePdf and saveDocx take the title of the page,",
+		"saveImage takes the file name from the picture address.",
+		"Links are clickable references in the Word document.",
+		"Keys: v history, / and ? search, dd deletes a history line, B and F page back and forward,",
+		"r reads the next pages of a scan, o reads the text in the picture of the line.",
 		"",
-		"read zeigt die Seite als Text (Vorgabe), md als Markdown, html als Quelltext.",
-		"Springen (h/H, 1-6, l/L, Tab) und Suchen gelten in jeder Ansicht und finden,",
-		"was dort steht - im Quelltext also auch <div und href.",
+		"read shows the page as text (default), md as Markdown, html as source.",
+		"Jumping (h/H, 1-6, l/L, Tab) and searching apply in every view and find",
+		"what is written there - in the source that includes <div and href.",
 	}
 	items := make([]browser.ListItem, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, browser.ListItem{Text: r})
 	}
-	return browser.ListPage("Befehle", items)
+	return browser.ListPage("Commands", items)
 }
 
 // saveImage writes the picture the cursor stands on. It needs no engine help:
-// the page's "[Bild: ...]" line carries the absolute address (Line.Image), and
+// the page's "[Image: ...]" line carries the absolute address (Line.Image), and
 // the bytes come from the same loader the PDF and docx exports use, so cookies
 // and User-Agent are the page's own.
 func (a *app) saveImage(name string) error {
 	row := a.view.CursorRow
 	if row < 0 || row >= len(a.page.Lines) {
-		a.msg = "hier ist kein Bild"
+		a.msg = "no picture here"
 		return nil
 	}
 	src := a.page.Lines[row].Image
 	if src == "" {
-		a.msg = "hier ist kein Bild - erst auf eine Zeile \"[Bild: ...]\" stellen"
+		a.msg = "no picture here - first move to a line \"[Bild: ...]\""
 		return nil
 	}
 	data, err := loadImage(a.sess.Client(), a.sess.UserAgent(), src)
 	if err != nil {
-		a.msg = "nicht gespeichert: " + err.Error()
+		a.msg = "not saved: " + err.Error()
 		return nil
 	}
 	// A directory as the argument means "into this directory, under the
@@ -668,10 +668,10 @@ func (a *app) saveImage(name string) error {
 		return nil
 	}
 	if err := os.WriteFile(file, data, 0o644); err != nil {
-		a.msg = "nicht gespeichert: " + err.Error()
+		a.msg = "not saved: " + err.Error()
 		return nil
 	}
-	a.msg = fmt.Sprintf("Bild gespeichert: %s (%d Bytes)", file, len(data))
+	a.msg = fmt.Sprintf("picture saved: %s (%d bytes)", file, len(data))
 	return nil
 }
 
@@ -688,7 +688,7 @@ func imageExt(src string) string {
 
 // imageSuggest is the file name the picture is saved under when none was typed.
 func imageSuggest(src string) string {
-	base := "bild"
+	base := "image"
 	if u, err := url.Parse(src); err == nil {
 		if b := filepath.Base(u.Path); b != "" && b != "/" && b != "." {
 			base = strings.TrimSuffix(b, filepath.Ext(b))
@@ -709,7 +709,7 @@ func loadImage(client *http.Client, userAgent, raw string) ([]byte, error) {
 	case "data":
 		_, data, ok := strings.Cut(u.Opaque, ",")
 		if !ok {
-			return nil, errors.New("data-URL ohne Komma")
+			return nil, errors.New("data URL without comma")
 		}
 		if strings.Contains(u.Opaque, ";base64") {
 			return base64.StdEncoding.DecodeString(data)
@@ -758,14 +758,14 @@ func (a *app) pageFonts() []webfonts.Family {
 	if err != nil {
 		// No reason to fail the save: the bundled set keeps the document
 		// readable, and the note says why the page's own font is missing.
-		a.fontNote = ", Schrift " + name + " nicht geholt - Lora genommen"
+		a.fontNote = ", font " + name + " not fetched - took Lora"
 		return nil
 	}
-	lic := "Lizenz unbekannt"
+	lic := "license unknown"
 	if len(fam.Faces) > 0 {
 		lic = webfonts.NoticeOf(fam.Faces[0]).LicenseName()
 	}
-	a.fontNote = ", gesetzt in " + fam.Name + " (" + lic + ")"
+	a.fontNote = ", set in " + fam.Name + " (" + lic + ")"
 	return webfonts.BookWith(fam)
 }
 
@@ -790,6 +790,6 @@ func (a *app) setDisplay(ctx context.Context, d browser.Display) error {
 		a.view.CursorRow = 0
 	}
 	a.view.EnsureBounds()
-	a.msg = "Ansicht: " + d.String()
+	a.msg = "view: " + d.String()
 	return nil
 }

@@ -55,7 +55,7 @@ func TestLineSelectionYankAndFile(t *testing.T) {
 func TestYankWithoutSelectionSaysSo(t *testing.T) {
 	a := newTestApp(t, textLines(3))
 	press(a, 'y')
-	if !strings.Contains(a.msg, "keine Auswahl") {
+	if !strings.Contains(a.msg, "no selection") {
 		t.Fatalf("the message is %q", a.msg)
 	}
 }

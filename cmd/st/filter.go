@@ -130,7 +130,7 @@ func (a *app) showFilter(term string, mode searchMode) {
 	}
 	state, hits := buildFilterPage(src, term, mode, a.filterCtx)
 	if hits == 0 {
-		a.msg = fmt.Sprintf("kein Treffer für %q in dieser Seite", term)
+		a.msg = fmt.Sprintf("no match for %q in this page", term)
 		return
 	}
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
@@ -178,7 +178,7 @@ func (a *app) rebuildFilter() {
 // while it is in front).
 func (a *app) changeFilterContext(delta int) {
 	if !a.filterActive() {
-		a.msg = "+ und - ändern den Kontext in der Filteransicht (:fv)"
+		a.msg = "+ and - change the context in the filter view (:fv)"
 		return
 	}
 	next := min(max(a.filter.ctx+delta, 0), 20)
@@ -208,7 +208,7 @@ func (a *app) filterEnter(ctx context.Context) error {
 		target = f.rows[a.view.CursorRow]
 	}
 	if target < 0 {
-		a.msg = "diese Zeile ist kein Treffer"
+		a.msg = "this line is not a match"
 		return nil
 	}
 	src := f.src
@@ -270,7 +270,7 @@ func (a *app) applyFilterTerm(term string, mode searchMode) {
 	}
 	state, hits := buildFilterPage(f.src, term, mode, f.ctx)
 	if hits == 0 {
-		a.msg = fmt.Sprintf("kein Treffer für %q in der Quelldatei", term)
+		a.msg = fmt.Sprintf("no match for %q in der Quelldatei", term)
 		return
 	}
 	a.page = state.page

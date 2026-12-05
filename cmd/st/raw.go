@@ -42,7 +42,7 @@ func (a *app) toggleSource() {
 	}
 	doc := a.page
 	if doc.Src == nil {
-		a.msg = "nur Text- und Markdown-Dateien haben einen Quelltext"
+		a.msg = "only text and Markdown files have a source"
 		return
 	}
 	cols := a.pageWidth()
@@ -52,7 +52,7 @@ func (a *app) toggleSource() {
 	a.fwd = nil
 	a.setPage(page)
 	a.src = &srcView{page: page, doc: doc, rows: rows, cols: cols}
-	a.msg = fmt.Sprintf("%d Zeilen Quelle, %d auf dem Schirm - B oder Esc zurück",
+	a.msg = fmt.Sprintf("%d lines of source, %d on screen - B or Esc back",
 		len(doc.Src.Lines), len(lines))
 }
 

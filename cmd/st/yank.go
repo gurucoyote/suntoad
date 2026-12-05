@@ -36,7 +36,7 @@ func (a *app) getReg(name string) (string, bool) {
 // selection ends. Without a selection it says so instead of doing nothing.
 func (a *app) yankSelection(name string) {
 	if a.view.SelectMode == viewer.SelNone {
-		a.msg = "keine Auswahl - V wählt Zeilen, v im Editor zeichenweise"
+		a.msg = "no selection - V selects lines, v in the editor character by character"
 		return
 	}
 	text := a.view.SelectionText()
@@ -46,7 +46,7 @@ func (a *app) yankSelection(name string) {
 		which = name
 	}
 	a.view.ClearSelection()
-	a.msg = fmt.Sprintf("%d Bytes in Register %s (p setzt sie ein, :y datei schreibt sie)", len([]byte(text)), which)
+	a.msg = fmt.Sprintf("%d bytes in register %s (p inserts them, :y file writes them)", len([]byte(text)), which)
 }
 
 // pasteRegister is p: the register's text goes in at the cursor. Only the editor
@@ -73,7 +73,7 @@ func (a *app) pasteRegister(name string) {
 func (a *app) yankToFile(args string) error {
 	name, rest := splitRegister(args)
 	if a.view.SelectMode == viewer.SelNone {
-		return fmt.Errorf("keine Auswahl - V wählt Zeilen")
+		return fmt.Errorf("no selection - V selects lines")
 	}
 	target := strings.TrimSpace(rest)
 	if target == "" {
@@ -85,7 +85,7 @@ func (a *app) yankToFile(args string) error {
 		return err
 	}
 	a.view.ClearSelection()
-	a.msg = fmt.Sprintf("%d Bytes nach %s geschrieben", len([]byte(text)), target)
+	a.msg = fmt.Sprintf("%d bytes written to %s", len([]byte(text)), target)
 	return nil
 }
 

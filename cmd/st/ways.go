@@ -134,20 +134,20 @@ func (a *app) loadWay(ctx context.Context, way, target string, cols int, log fun
 // fetched again here: :r does that, in the new way.
 func (a *app) setWay(way string) {
 	if len(a.bufs) == 0 || a.cur >= len(a.bufs) {
-		a.msg = "kein Puffer, keine Leseweise"
+		a.msg = "no buffer, no reading way"
 		return
 	}
 	if _, ok := a.ways[way]; !ok {
-		a.msg = "diese Leseweise gibt es nicht: " + way
+		a.msg = "this reading way does not exist: " + way
 		return
 	}
 	was := a.bufs[a.cur].way
 	a.bufs[a.cur].way = way
 	if was == way {
-		a.msg = "dieser Puffer liest schon mit " + a.wayName(way)
+		a.msg = "this buffer already reads with " + a.wayName(way)
 		return
 	}
-	a.msg = "dieser Puffer liest jetzt mit " + a.wayName(way) + " - :r lädt die Seite neu"
+	a.msg = "this buffer now reads with " + a.wayName(way) + " - :r loads the page again"
 }
 
 // wayLabel is the short mark the buffer list shows next to a buffer.

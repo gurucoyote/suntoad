@@ -34,11 +34,11 @@ func TestDialogShowsTheAgentsOwnOptions(t *testing.T) {
 		t.Fatalf("%d Zeilen fuer %d Optionen", len(d.choices), len(p.Options))
 	}
 	want := []struct{ label, answer string }{
-		{"Einmal erlauben", "allow_once"},
-		{"Für diese Sitzung erlauben (nur für rm -rf /tmp/x)", "allow_session"},
-		{"Immer erlauben (nur für rm -rf /tmp/x)", "allow_always"},
-		{"Ablehnen", "deny"},
-		{"Immer ablehnen", "deny_always"},
+		{"Allow once", "allow_once"},
+		{"Allow for this session (only for rm -rf /tmp/x)", "allow_session"},
+		{"Allow always (only for rm -rf /tmp/x)", "allow_always"},
+		{"Deny", "deny"},
+		{"Deny always", "deny_always"},
 	}
 	for i, w := range want {
 		if d.choices[i].label != w.label {

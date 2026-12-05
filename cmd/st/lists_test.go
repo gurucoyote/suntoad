@@ -77,8 +77,8 @@ func TestTheFieldListNeverShowsAPassword(t *testing.T) {
 	if fields[1].Value == "geheim" || strings.Contains(fields[1].Value, "geheim") {
 		t.Errorf("Passwortwert steht in der Liste: %q", fields[1].Value)
 	}
-	if fields[1].Value != "(gesetzt)" {
-		t.Errorf("Passwortfeld = %q, erwartet (gesetzt)", fields[1].Value)
+	if fields[1].Value != "(set)" {
+		t.Errorf("Passwortfeld = %q, erwartet (set)", fields[1].Value)
 	}
 }
 
@@ -113,7 +113,7 @@ func TestEnterInTheListLeadsBackToTheLine(t *testing.T) {
 // table, not only through the helper - a page and its mapping are the proof.
 func TestTheLinksCommandIsWired(t *testing.T) {
 	a := newTestApp(t, linkPage().Lines)
-	if _, err := a.command(context.Background(), "links"); err != nil {
+	if _, err := a.command(context.Background(), "linklist"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page == nil || a.page.Title != "Links" {
@@ -129,14 +129,14 @@ func TestTheLinksCommandIsWired(t *testing.T) {
 func TestFieldsCommandListsTheNumbers(t *testing.T) {
 	a := newTestApp(t, linkPage().Lines)
 	a.page.Fields = linkPage().Fields
-	if _, err := a.command(context.Background(), "felder"); err != nil {
+	if _, err := a.command(context.Background(), "fields"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page == nil || a.page.Title != "Felder" {
+	if a.page == nil || a.page.Title != "Fields" {
 		t.Fatalf(":felder hat keine Listenseite gesetzt")
 	}
 	text := pageText(a.page)
-	for _, want := range []string{"1  Benutzername", "2  Passwort", "(gesetzt)"} {
+	for _, want := range []string{"1  Benutzername", "2  Passwort", "(set)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("%q fehlt in der Feldliste:\n%s", want, text)
 		}
@@ -151,7 +151,7 @@ func TestFieldsCommandListsTheNumbers(t *testing.T) {
 func TestEnterOnTheListGoesThroughFollow(t *testing.T) {
 	a := newTestApp(t, linkPage().Lines)
 	from := a.page
-	if _, err := a.command(context.Background(), "links"); err != nil {
+	if _, err := a.command(context.Background(), "linklist"); err != nil {
 		t.Fatal(err)
 	}
 	a.view.CursorRow = 1 // Weiter
@@ -170,7 +170,7 @@ func TestEnterOnTheListGoesThroughFollow(t *testing.T) {
 // steer Enter anywhere.
 func TestLeavingTheListDropsItsMapping(t *testing.T) {
 	a := newTestApp(t, linkPage().Lines)
-	if _, err := a.command(context.Background(), "links"); err != nil {
+	if _, err := a.command(context.Background(), "linklist"); err != nil {
 		t.Fatal(err)
 	}
 	if a.listJump == nil {
@@ -187,14 +187,14 @@ func TestLeavingTheListDropsItsMapping(t *testing.T) {
 func TestAListOnAPageWithoutLinksSaysSo(t *testing.T) {
 	a := newTestApp(t, []browser.Line{{Text: "nur Text"}})
 	before := a.page
-	if _, err := a.command(context.Background(), "links"); err != nil {
+	if _, err := a.command(context.Background(), "linklist"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != before {
 		t.Error("ohne Links wurde trotzdem eine Listenseite gesetzt")
 	}
-	if !strings.Contains(a.msg, "keine Links") {
-		t.Errorf("Meldung = %q", a.msg)
+	if !strings.Contains(a.msg, "no links") {
+		t.Errorf("message = %q", a.msg)
 	}
 }
 

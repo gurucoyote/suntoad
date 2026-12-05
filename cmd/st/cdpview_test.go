@@ -242,7 +242,7 @@ func TestCDPReaderFollowWithoutLink(t *testing.T) {
 	r := newCDPReader(ctx, scr, src, 80)
 	r.fill()
 	r.follow()
-	if r.msg != "hier ist kein Link" {
+	if r.msg != "no link here" {
 		t.Fatalf("the message is %q", r.msg)
 	}
 	if len(src.went) != 0 {
@@ -317,7 +317,7 @@ func TestCDPReaderClicksAButton(t *testing.T) {
 	if len(src.clicks) != 1 {
 		t.Fatalf("a stale Ref was pressed: %v", src.clicks)
 	}
-	if r.msg != "die Seite hat sich geändert - neu lesen" {
+	if r.msg != "the page has changed - read it again" {
 		t.Fatalf("the message is %q", r.msg)
 	}
 }
@@ -343,7 +343,7 @@ func TestCDPReaderSubmitsAField(t *testing.T) {
 	r.view.CursorRow = 0
 	src.lines[0].Field = nil
 	r.submitField()
-	if r.msg != "hier ist kein Feld" {
+	if r.msg != "no field here" {
 		t.Fatalf("the message is %q", r.msg)
 	}
 }
@@ -362,13 +362,13 @@ func TestCDPReaderTypesIntoAField(t *testing.T) {
 	r := newCDPReader(ctx, scr, src, 80)
 	r.fill()
 	go func() {
-		for _, ch := range "neu" {
+		for _, ch := range "new" {
 			r.events <- tcell.NewEventKey(tcell.KeyRune, ch, tcell.ModNone)
 		}
 		r.events <- tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)
 	}()
 	r.follow()
-	if len(src.typed) != 1 || src.typed[0].ref != 8 || src.typed[0].text != "neu" {
+	if len(src.typed) != 1 || src.typed[0].ref != 8 || src.typed[0].text != "new" {
 		t.Fatalf("typed %+v", src.typed)
 	}
 }

@@ -50,7 +50,7 @@ func TestColonOpensTheCommandLine(t *testing.T) {
 func TestCommandHelpAndUnknown(t *testing.T) {
 	r := newTestReader(t, &fakeSource{lines: []cdp.Line{{Text: "Text"}}, url: "https://x.test/"})
 	r.command("quatsch")
-	if !strings.Contains(r.msg, "unbekannter Befehl") {
+	if !strings.Contains(r.msg, "unknown command") {
 		t.Fatalf("the message is %q", r.msg)
 	}
 	r.command("help")
@@ -61,7 +61,7 @@ func TestCommandHelpAndUnknown(t *testing.T) {
 	for _, l := range r.view.Lines {
 		joined += string(l) + "\n"
 	}
-	for _, want := range []string{":e URL", ":ls", ":w DATEI", "S: das Formular", ":onew URL"} {
+	for _, want := range []string{":e URL", ":ls", ":w FILE", "S: submit the form", ":onew URL"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("the help does not mention %q", want)
 		}
@@ -111,7 +111,7 @@ func TestCommandSavesText(t *testing.T) {
 	if got := string(data); got != "Überschrift 1: Titel\nein Absatz\n" {
 		t.Fatalf("the file holds %q", got)
 	}
-	if !strings.Contains(r.msg, "2 Zeilen") {
+	if !strings.Contains(r.msg, "2 lines") {
 		t.Fatalf("the message is %q", r.msg)
 	}
 }

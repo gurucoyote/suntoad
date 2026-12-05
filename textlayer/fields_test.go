@@ -48,8 +48,8 @@ Zeile zwei</textarea>
 	}{
 		{"text", "q", "Suchbegriff", "Hallo", false},
 		{"password", "pw", "Passwort", "******", false},
-		{"checkbox", "m", "Merken", "an", true},
-		{"checkbox", "n", "n", "aus", false},
+		{"checkbox", "m", "Merken", "on", true},
+		{"checkbox", "n", "n", "off", false},
 		{"select", "s", "s", "Englisch", false},
 		{"textarea", "t", "t", "Zeile eins\nZeile zwei", false},
 		{"submit", "", "Suchen", "Suchen", false},

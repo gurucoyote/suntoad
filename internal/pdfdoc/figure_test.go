@@ -1,7 +1,7 @@
 package pdfdoc
 
 // The figure probe: suntoad-05f.5. tags.go in pdfcanvas turns an <img> into a
-// Figure with /Alt from its alt text, and the browser announces "[Bild: ...]"
+// Figure with /Alt from its alt text, and the browser announces "[Image: ...]"
 // in the text view. Neither was proven for this project before: the shared probe
 // testdata/probe.html has no picture, and the line counts of the browser tests
 // depend on it, so a figure lives in its own probe instead of moving every

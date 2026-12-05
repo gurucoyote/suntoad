@@ -90,7 +90,7 @@ type aiView struct {
 	// because a growing line is read out again and again by a screenreader.
 	streamBlock int
 	// id, harness and dest say which stored session this is, so it can be
-	// continued later ("fortsetzen").
+	// continued later ("continue").
 	id      string
 	harness string
 	dest    string
@@ -269,7 +269,7 @@ func (v *aiView) build(cols int) *browser.Page {
 
 	title := v.sess.Title
 	if title == "" {
-		title = "Sitzung " + shortID(v.sess.ID)
+		title = "session " + shortID(v.sess.ID)
 	}
 	if v.info == nil {
 		v.info = &node{kind: nodeInfo, block: -1}
@@ -378,7 +378,7 @@ func (v *aiView) metaParts() []string {
 	if !v.sess.Start.IsZero() {
 		meta = append(meta, v.sess.Start.Format("02.01. 15:04")+" bis "+v.sess.Last.Format("02.01. 15:04"))
 	}
-	meta = append(meta, fmt.Sprintf("%d Blöcke", len(v.sess.Blocks)))
+	meta = append(meta, fmt.Sprintf("%d blocks", len(v.sess.Blocks)))
 	return meta
 }
 
@@ -386,9 +386,9 @@ func (v *aiView) metaParts() []string {
 // plural, and "1 Zeilen" sounds wrong.
 func lineCount(n int) string {
 	if n == 1 {
-		return "1 Zeile"
+		return "1 line"
 	}
-	return fmt.Sprintf("%d Zeilen", n)
+	return fmt.Sprintf("%d lines", n)
 }
 
 // foldMark is what a closed header ends with. A single " +" instead of the
@@ -478,12 +478,12 @@ func (a *app) aiTogglesAtCursor() bool {
 // aiToggle opens or closes the node under the cursor.
 func (a *app) aiToggle(mode string) {
 	if a.ai == nil || a.page == nil {
-		a.msg = "keine Sitzung offen"
+		a.msg = "no session open"
 		return
 	}
 	n := a.ai.nodeAt(a.view.CursorRow)
 	if !foldable(n) {
-		a.msg = "hier ist kein Block zum Falten (Enter nur auf der Kopfzeile)"
+		a.msg = "no block to fold here (Enter only on the header line)"
 		return
 	}
 	switch mode {

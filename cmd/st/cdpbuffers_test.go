@@ -84,7 +84,7 @@ func TestTheLastBufferIsNotClosed(t *testing.T) {
 	if len(r.bufs) != 1 {
 		t.Fatalf("%d buffers left", len(r.bufs))
 	}
-	if !strings.Contains(r.msg, "letzte Puffer bleibt") {
+	if !strings.Contains(r.msg, "last buffer stays") {
 		t.Fatalf("the message is %q", r.msg)
 	}
 }
