@@ -3400,3 +3400,30 @@ Verdrahtung in follow() vor currentLink, setPage raeumt listJump ab.
 Waechter: cmd/st/lists_test.go (Reihenfolge, Passwort ohne Wert, Enter springt
 zur Zeile). In tmux geprueft: :links auf probe.html springt auf die Zeile des
 Verweises, :felder auf einer Anmeldeseite zeigt (gesetzt) statt des Passworts.
+
+## Stand 2026-12-05, 11:05: Die Listen sind rot-geprueft, nicht nur gruen
+
+Nach dem Test-Skill (writing-meaningful-tests) nachgezogen, weil die Tests zur
+Liste NACH dem Code entstanden waren:
+
+Neue Behauptungen, jede einzeln durch den echten Weg:
+- :links erreicht die Liste ueber die Befehlstabelle (a.command), nicht nur die
+  Hilfsfunktion; die Zuordnung hat so viele Zeilen wie die Seite Links.
+- :felder nennt Nummer, Beschriftung und Typ; der Passwortwert steht nicht drin,
+  "(gesetzt)" schon (positiv und negativ geprueft).
+- Enter auf der Liste laeuft ueber follow(), nicht nur ueber listEnter.
+- Ein Seitenwechsel raeumt die Zuordnung ab (setPage).
+- Eine Seite ohne Links sagt es und laesst die Seite stehen.
+- Eigenschaft: fuer jede Seitenform laufen die Nummern 1..n und jeder Eintrag
+  zeigt auf eine Zeile, die genau diesen Link traegt.
+
+Rot-Beweise per Hand-Sabotage (Quelltext brechen, einen Test laufen lassen,
+zuruecknehmen), alle sechs plus die Eigenschaft:
+- Nummer um eins verschoben: "Link 0 hat Nummer 0".
+- Passwortwert durchgereicht: "Passwortwert steht in der Liste: geheim".
+- Sprungziel auf 0: "Cursor auf Zeile 0, erwartet 1".
+- listEnter-Aufruf aus follow entfernt: "Enter hat die Seite nicht zurueckgebracht".
+- Befehlszweig umbenannt: ":links hat keine Listenseite gesetzt".
+- setPage-Aufraeumen entfernt: "Zuordnung blieb nach dem Seitenwechsel stehen".
+
+go test ./... rc=0, 45 Pakete ok; go vet gruen; Binary neu gebaut.
