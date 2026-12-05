@@ -138,6 +138,60 @@ gibt keine zwei Schreiber auf denselben Puffern.
   abgebrochen und der Puffer bleibt, wie er ist.
 - Kein Formular-Werkzeug in der ersten Fassung. Klicken ja, absenden nein.
 
+## Was roderik in seiner REPL schon hatte
+
+Roderik war zuerst genau das, was suntoad heute ist: ein interaktiver Browser mit
+einer Kommandozeile vor der Seite. Die REPL-Befehle stehen bis heute in
+`/root/roderik/cmd/repl_registry.go`:
+
+- Navigation im Dokument: `elem <selector>`, `body`, `head [stufe]`, `search
+  <selector>`, `find <text>`, `first`, `last`, `next`, `prev`, `ns`, `ps`,
+  `walk`, `child`, `parent` - ein Cursor, der durch den DOM-Baum laeuft.
+- Handeln: `click`, `rclick`, `type <text>`.
+- Ansehen: `box`, `text [laenge]`, `html [adresse]`, `describe`, `xpath`,
+  `computedstyles`.
+- Barrierefreiheit: `quax` (Barrierebaum als Text), `pick <knoten>`, `markdown`.
+- Gespraech: `ai` / `chat <frage>` - die KI zur offenen Seite befragen.
+- Sitzung: `reload`, `set`, `clear`, `open` / `go`, `exit`.
+
+Was davon in st schon steckt:
+
+- Adresse laden: `:open` (und `:<adresse>`). Gleichwertig.
+- Neu laden: `r` / `:reload`. Gleichwertig.
+- Cursor durch Sprungziele statt durch den DOM: `h`/`H` Ueberschriften, `1`-`6`
+  Stufen, `l`/`L` Listen, `Tab`/`Shift-Tab` Links, `Enter` folgt dem Link,
+  `Shift-Enter` oeffnet ihn im neuen Puffer. Das ist fuer einen Hoerer die
+  bessere Form des `walk`: der DOM-Baum hat keine Vorlesequalitaet.
+- Feld ansteuern und tippen: `Tab` bis zum Feld, `Enter` oeffnet es, tippen,
+  `Enter` sendet das Formular ab. Entspricht `type` plus `click`.
+- Seite ansehen: `:display read|md|html`, `:raw` fuer den Quelltext,
+  `:saveHtml`, `:saveMarkdown` ueber `:display md`, dazu PDF/DOCX/EPUB.
+  Entspricht `text`, `html`, `markdown`.
+- Suchen und filtern: `/` und `?`, `:fv`, `:fvr`, `:fvf`, `:fzs` - mehr als
+  `find` in der REPL.
+- KI zur Seite: kommt mit diesem Plan (MCP-Werkzeuge), nicht vorher.
+
+Was bewusst nicht uebernommen wird:
+
+- `box`, `describe`, `computedstyles`, `xpath`: CSS-Messwerte fuer ein Auge.
+  Fuer einen Screenreader-Nutzer sind sie Rauschen, und sie kosten Arbeit an
+  der Engine.
+- `rclick`: ein Kontextmenue gibt es in st nicht, und `Shift-Enter` deckt den
+  sinnvollen Teil (neuer Puffer) ab.
+- Der DOM-Baumlauf (`child`, `parent`, `ns`, `ps`, `walk`): die Seite ist in st
+  schon die lineare Fassung, die ein Hoerer braucht.
+
+Was fehlt und sich lohnt - fuer Martin und fuer den Agenten:
+
+- Eine Linkliste mit Nummern (`:links`): alle Links der Seite untereinander,
+  mit Nummer, Text und Ziel, Enter springt hin. w3m und lynx haben das, st
+  nicht. Der Agent braucht dieselbe Nummerierung fuer `klick <nummer>`, also
+  wird sie einmal gebaut und von beiden benutzt.
+- Eine Feldliste (`:felder`): alle Eingabefelder mit Nummer, Beschriftung und
+  aktuellem Wert (Passwortfelder ohne Wert).
+- Beides sind Seiten wie `:ls` und `:help`, also nichts Neues im Bau, nur eine
+  weitere Liste aus dem, was `nav.Index` und `browser.Page` schon wissen.
+
 ## Was zuerst bewiesen wird
 
 Ein Test, der die ganze Kette ohne Modell prueft:
