@@ -172,6 +172,20 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "ls", "buffers":
 		a.showBuffers()
 		return false, nil
+	case "share":
+		if a.cur < 0 || a.cur >= len(a.bufs) {
+			a.msg = "no buffer here"
+			return false, nil
+		}
+		buf := a.bufs[a.cur]
+		if rest == "off" {
+			buf.shared = false
+			a.msg = "sharing off: " + buf.name
+		} else {
+			buf.shared = true
+			a.msg = "shared: " + buf.name
+		}
+		return false, nil
 	case "b", "buffer":
 		if rest == "" {
 			a.showBuffers()

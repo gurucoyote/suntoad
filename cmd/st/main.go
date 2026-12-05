@@ -580,6 +580,9 @@ func (a *app) load(ctx context.Context, target string, cols int) (page *browser.
 				}
 			case *eventLive:
 				a.liveApply()
+			case *eventMCP:
+				text, err := a.serveMCP(ev.req.tool, ev.req.args, ctx)
+				ev.req.reply <- mcpReply{text: text, err: err}
 			case *eventShell:
 				a.shellRefresh()
 			case *tcell.EventResize:
@@ -643,6 +646,9 @@ func (a *app) loop(ctx context.Context) error {
 		switch ev := ev.(type) {
 		case *eventLive:
 			a.liveApply()
+		case *eventMCP:
+			text, err := a.serveMCP(ev.req.tool, ev.req.args, ctx)
+			ev.req.reply <- mcpReply{text: text, err: err}
 		case *eventShell:
 			a.shellRefresh()
 		case *tcell.EventResize:

@@ -3463,3 +3463,15 @@ schliesst den Server. Tests: internal/mcp (Init/List/Call/404/Entry), cmd/st
 Offen: echter Hermes-Beweis (mcp-suntoad in der Werkzeugliste), danach
 page_read/page_links ueber die Warteschlange (suntoad-45r), Freigabe :share
 (suntoad-7vo).
+
+## Stand 2026-12-05, 13:20: MCP-Ausbau (45r, w71, 7vo)
+
+Werkzeuge: buffer_list, page_read, page_links, open, click, back in
+cmd/st/mcp.go. Warteschlange eventMCP: HTTP-Handler postet, loop() und load()
+fuehren auf der Anzeige-Schleife aus (eventMCP -> serveMCP). Freigabe :share /
+:share off in commands.go, Marker "shared" in buffers.go. Nur geteilte Puffer
+antworten, sonst Fehler "is not shared - :share in st shares it".
+Test: TestMCPToolsNeedSharing. Endlauf rc=0, 46 Pakete ok, vet ok, Build/Install ok.
+
+Tickets 45r, w71, 7vo umgesetzt, Schliessen blockiert von suntoad-3md (echter Hermes-Beweis
+durch Martin), suntoad-k3b (Aufraeumen). Pruefung durch Martin spaeter.

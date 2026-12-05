@@ -52,34 +52,12 @@ type liveState struct {
 }
 
 // startMCP starts the MCP server the agent gets at session/new (suntoad-3md).
-// The first tool lists the buffers. It reads a.bufs directly; the queue that
-// runs tool calls on the display loop comes with the read tools.
+// The browser tools run on the display loop via callMCP.
 func (a *app) startMCP() []any {
 	if a.mcp != nil {
 		return []any{a.mcp.Entry()}
 	}
-	s := mcp.New([]mcp.Tool{{
-		Name:        "buffer_list",
-		Description: "List the buffers: number, name, title and address. The current buffer is marked.",
-		Call: func(ctx context.Context, args map[string]any) (string, error) {
-			var b strings.Builder
-			for i, buf := range a.bufs {
-				mark := ""
-				if i == a.cur {
-					mark = " (current)"
-				}
-				title, url := "", ""
-				if buf.page != nil {
-					title, url = buf.page.Title, buf.page.URL
-				}
-				fmt.Fprintf(&b, "%d %s: %s - %s%s\n", i+1, buf.name, title, url, mark)
-			}
-			if b.Len() == 0 {
-				return "no buffers", nil
-			}
-			return b.String(), nil
-		},
-	}})
+	s := mcp.New(a.mcpTools())
 	if err := s.Start(); err != nil {
 		return nil
 	}
