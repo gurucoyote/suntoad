@@ -14,6 +14,7 @@ import (
 
 	"suntoad/internal/acp"
 	"suntoad/internal/browser"
+	"suntoad/internal/mcp"
 	"suntoad/internal/perm"
 	"suntoad/internal/transcript"
 )
@@ -48,6 +49,42 @@ type liveState struct {
 	loading bool
 	// target is what -ai named: hermes, claude, hermes@linux.
 	target string
+}
+
+// startMCP starts the MCP server the agent gets at session/new (suntoad-3md).
+// The first tool lists the buffers. It reads a.bufs directly; the queue that
+// runs tool calls on the display loop comes with the read tools.
+func (a *app) startMCP() []any {
+	if a.mcp != nil {
+		return []any{a.mcp.Entry()}
+	}
+	s := mcp.New([]mcp.Tool{{
+		Name:        "buffer_list",
+		Description: "List the buffers: number, name, title and address. The current buffer is marked.",
+		Call: func(ctx context.Context, args map[string]any) (string, error) {
+			var b strings.Builder
+			for i, buf := range a.bufs {
+				mark := ""
+				if i == a.cur {
+					mark = " (current)"
+				}
+				title, url := "", ""
+				if buf.page != nil {
+					title, url = buf.page.Title, buf.page.URL
+				}
+				fmt.Fprintf(&b, "%d %s: %s - %s%s\n", i+1, buf.name, title, url, mark)
+			}
+			if b.Len() == 0 {
+				return "no buffers", nil
+			}
+			return b.String(), nil
+		},
+	}})
+	if err := s.Start(); err != nil {
+		return nil
+	}
+	a.mcp = s
+	return []any{s.Entry()}
 }
 
 // startLive opens an agent over ACP and shows it as a conversation page.
@@ -170,7 +207,7 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 		}
 		if sid == "" {
 			var err error
-			sid, err = cl.NewSession(ctx, cwd)
+			sid, err = cl.NewSession(ctx, cwd, a.startMCP())
 			if err != nil {
 				a.failTo(live, fmt.Sprintf("ACP session/new: %v", err))
 				return
@@ -575,6 +612,10 @@ func (a *app) turnRunning() bool {
 // Without that, the agent outlives the browser and keeps working for a reader
 // who is no longer there (suntoad-ai-ende).
 func (a *app) shutdownAgents() {
+	if a.mcp != nil {
+		a.mcp.Close()
+		a.mcp = nil
+	}
 	type liveConn struct {
 		cl   *acp.Client
 		sid  string
@@ -883,7 +924,7 @@ func (a *app) continueSession(cols int) {
 // hermes has resume (and answers with the live id), Claude has load.
 func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd string) error {
 	if strings.HasPrefix(harness, "hermes") {
-		live, err := cl.Resume(ctx, sid, cwd)
+		live, err := cl.Resume(ctx, sid, cwd, a.startMCP())
 		if err != nil {
 			return err
 		}
@@ -892,7 +933,7 @@ func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd stri
 		a.live.mu.Unlock()
 		return nil
 	}
-	return cl.Load(ctx, sid, cwd)
+	return cl.Load(ctx, sid, cwd, a.startMCP())
 }
 
 // liveName is what the buffer is called: the target as it was given.

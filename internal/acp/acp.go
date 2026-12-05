@@ -395,12 +395,16 @@ func (c *Client) Initialize(ctx context.Context) error {
 	}, nil)
 }
 
-// NewSession opens a conversation in a directory and returns its id.
-func (c *Client) NewSession(ctx context.Context, cwd string) (string, error) {
+// NewSession opens a conversation in a directory and returns its id. The mcp
+// servers are bound for the lifetime of the conversation.
+func (c *Client) NewSession(ctx context.Context, cwd string, mcpServers []any) (string, error) {
 	var out struct {
 		SessionID string `json:"sessionId"`
 	}
-	err := c.call(ctx, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}, &out)
+	if mcpServers == nil {
+		mcpServers = []any{}
+	}
+	err := c.call(ctx, "session/new", map[string]any{"cwd": cwd, "mcpServers": mcpServers}, &out)
 	return out.SessionID, err
 }
 
@@ -436,11 +440,14 @@ func (c *Client) Close() {
 // Load attaches to a stored session, so the next prompt continues it instead of
 // starting over. The agent may replay the old history; the caller ignores those
 // updates because it already shows the transcript.
-func (c *Client) Load(ctx context.Context, sessionID, cwd string) error {
+func (c *Client) Load(ctx context.Context, sessionID, cwd string, mcpServers []any) error {
+	if mcpServers == nil {
+		mcpServers = []any{}
+	}
 	return c.call(ctx, "session/load", map[string]any{
 		"sessionId":  sessionID,
 		"cwd":        cwd,
-		"mcpServers": []any{},
+		"mcpServers": mcpServers,
 	}, nil)
 }
 
@@ -472,14 +479,17 @@ type SessionInfo struct {
 // Resume continues a stored session and returns the id that is now live: an
 // agent may answer with a different one, and a prompt to the old id would reach
 // nothing (hermes creates a new session when it does not know the id).
-func (c *Client) Resume(ctx context.Context, sessionID, cwd string) (string, error) {
+func (c *Client) Resume(ctx context.Context, sessionID, cwd string, mcpServers []any) (string, error) {
 	var out struct {
 		SessionID string `json:"sessionId"`
+	}
+	if mcpServers == nil {
+		mcpServers = []any{}
 	}
 	err := c.call(ctx, "session/resume", map[string]any{
 		"sessionId":  sessionID,
 		"cwd":        cwd,
-		"mcpServers": []any{},
+		"mcpServers": mcpServers,
 	}, &out)
 	if err != nil {
 		return "", err

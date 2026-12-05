@@ -27,6 +27,7 @@ import (
 	"suntoad/fetch"
 	"suntoad/internal/browser"
 	"suntoad/internal/docread"
+	"suntoad/internal/mcp"
 	ocrmodels "suntoad/internal/ocr/models"
 	"suntoad/internal/perm"
 	"suntoad/internal/sessions"
@@ -355,6 +356,9 @@ type app struct {
 	keyFilter *ctrlEnterFilter
 	// live is the running agent conversation; nil unless -ai live:<harness>.
 	live *liveState
+	// mcp is the MCP server the agent gets at session/new; nil until the
+	// first live conversation starts it (suntoad-3md).
+	mcp *mcp.Server
 	// perms remembers what the visitor allowed once and for good; permDlg is
 	// the open question, if any (suntoad-drt).
 	perms   *perm.Store

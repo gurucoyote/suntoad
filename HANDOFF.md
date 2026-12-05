@@ -3446,3 +3446,20 @@ Waechter: cmd/st/lang_test.go (TestGermanCommandWordsAreGone). Endlauf
 proc_a555: go test ./... rc=0, 45 Pakete ok, go vet ok, Build und Install ok.
 In tmux geprueft: :help englisch, :linklist zeigt "1 Verweis", :buffers zeigt
 die Pufferliste, -display article laeuft.
+
+## Stand 2026-12-05, 12:40: Zahlen belegt, MCP-Grundgeruest (suntoad-3md)
+
+Nummern: cmd/st/numbers_test.go beweist, dass die Nummer auf :linklist/:fields
+dieselbe ist wie die in pageLinks/pageFields, stabil zwischen zwei Stufen und
+Enter auf Zeile N genau auf der Zeile des Links/Feldes N landet. Hand-
+Sabotage (Number: len(out)) macht den Test rot, danach gruen.
+
+MCP: neu internal/mcp (Server, 127.0.0.1, 32-Byte-Token, initialize/tools-list/
+tools-call, falsches Token 404). internal/acp: NewSession/Resume/Load nehmen
+mcpServers entgegen. cmd/st/live.go: startMCP mit buffer_list, shutdownAgents
+schliesst den Server. Tests: internal/mcp (Init/List/Call/404/Entry), cmd/st
+(numbers_test). Endlauf: go test ./... rc=0, 46 Pakete ok, vet ok, Build/Install ok.
+
+Offen: echter Hermes-Beweis (mcp-suntoad in der Werkzeugliste), danach
+page_read/page_links ueber die Warteschlange (suntoad-45r), Freigabe :share
+(suntoad-7vo).
