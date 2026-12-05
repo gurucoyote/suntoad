@@ -160,6 +160,12 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			return false, nil
 		}
 		return false, a.setDisplay(ctx, d)
+	case "links", "linkliste":
+		a.showLinks()
+		return false, nil
+	case "felder", "fields", "formulare":
+		a.showFields()
+		return false, nil
 	case "s", "position", "goto":
 		a.gotoLine(rest)
 		return false, nil
@@ -602,6 +608,8 @@ func helpPage() *browser.Page {
 		"                  ohne Wort umschalten. Andere Befehle im Gespraech mit '!' davor",
 		":s <zeile>        zu einer Zeilennummer springen; ohne Zahl die Position",
 		":ls               die Puffer als Liste (auch: buffers, puffer)",
+		":links            alle Links der Seite mit Nummer (Enter springt hin)",
+		":felder           alle Eingabefelder mit Nummer (Enter springt hin)",
 		":b <nr|name>      zu einem Puffer wechseln; :bn und :bp blaettern",
 		":onew <adresse>   eine Seite in einem neuen Puffer laden",
 		"Shift-Enter       einen Link in einem neuen Puffer oeffnen",

@@ -391,6 +391,9 @@ type app struct {
 	// bufferListPage is the :ls page while it is on screen: Enter switches
 	// buffers there instead of following a link.
 	bufferListPage *browser.Page
+	// listJump is the :links or :felder page while it is on screen: Enter
+	// leads to the line the entry came from.
+	listJump *listJump
 	// dlg is the page a dialog put in front (:open, :fzopen) with the target
 	// of every row.
 	dlg *dialog
@@ -691,6 +694,7 @@ func (a *app) setPage(p *browser.Page) {
 	// The current buffer follows a navigation (a link, back, reload), and a
 	// page other than the buffer list means Enter follows links again.
 	a.bufferListPage = nil
+	a.listJump = nil
 	a.dlg = nil
 	a.filter = nil
 	a.src = nil
@@ -1203,6 +1207,9 @@ func (a *app) follow(ctx context.Context) error {
 	}
 	if a.bufferListPage != nil && a.page == a.bufferListPage {
 		a.switchTo(a.view.CursorRow)
+		return nil
+	}
+	if a.listEnter() {
 		return nil
 	}
 	l := a.currentLink()

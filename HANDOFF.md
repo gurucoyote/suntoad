@@ -3379,3 +3379,24 @@ Puffer frei, ":teilen aus" nimmt sie zurueck, Vorgabe nichts geteilt, "geteilt"
 steht in der Kopfzeile. Erste Stufe: lesen und klicken; Passwortfelder nie mit
 Wert in der Antwort; Formulare fuellt und sendet Martin selbst. Gebaut ist noch
 nichts.
+
+## Stand 2026-12-05, 10:40: :links und :felder mit Nummern
+
+suntoad-xlo gebaut. Zwei Listen wie :ls, aus dem, was die Seite schon weiss:
+
+- :links - alle Links der Seite, in Lesereihenfolge nummeriert:
+  "1  Verweis  ->  https://example.com/". Enter springt zur Zeile mit dem Link,
+  B kommt zur Liste zurueck.
+- :felder - alle Eingabefelder: "1  Benutzername, text, martin",
+  "2  Passwort, password, (gesetzt)", "3  Anmelden, submit, Anmelden".
+  Ein Passwort zeigt nie seinen Wert.
+
+Die Nummerierung ist die gemeinsame Sprache mit dem Agenten: was :links als 1
+zeigt, ist spaeter "klick 1" (suntoad-w71). Deshalb liegen pageLinks und
+pageFields in cmd/st/lists.go und nicht in der Anzeige.
+
+Bau: cmd/st/lists.go (pageLinks, pageFields, listJump, openListPage, listEnter),
+Verdrahtung in follow() vor currentLink, setPage raeumt listJump ab.
+Waechter: cmd/st/lists_test.go (Reihenfolge, Passwort ohne Wert, Enter springt
+zur Zeile). In tmux geprueft: :links auf probe.html springt auf die Zeile des
+Verweises, :felder auf einer Anmeldeseite zeigt (gesetzt) statt des Passworts.
