@@ -359,6 +359,11 @@ type app struct {
 	// mcp is the MCP server the agent gets at session/new; nil until the
 	// first live conversation starts it (suntoad-3md).
 	mcp *mcp.Server
+	// commentOrig and commentEdited hold the inline comments on agent blocks
+	// (suntoad-15k): the original text and the version as edited.
+	commentOrig   map[int]string
+	commentEdited map[int]string
+	commentBlock  int
 	// perms remembers what the visitor allowed once and for good; permDlg is
 	// the open question, if any (suntoad-drt).
 	perms   *perm.Store
@@ -445,7 +450,8 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	}
 	startDir, _ := os.Getwd()
 	a := &app{sess: sess, prof: prof, scr: scr, view: &viewer.Viewer{}, events: make(chan tcell.Event), opTimeout: op, filterCtx: 3,
-		title: titleOut, startDir: startDir}
+		commentBlock: -1,
+		title:        titleOut, startDir: startDir}
 	a.keyFilter = newCtrlEnterFilter(a.events)
 	// Whatever ends the session - Q, Ctrl-C, an error - the agents go with it.
 	defer a.shutdownAgents()
@@ -1065,6 +1071,11 @@ func (a *app) moveFilterHit(dir int) {
 // its words in an image (suntoad-rnj). Never automatic - every picture is an
 // OCR run.
 func (a *app) readImage() error {
+	// On a conversation, o comments below the block under the cursor.
+	if a.ai != nil {
+		a.startCommentEdit(true)
+		return nil
+	}
 	line := a.page.Lines[a.view.CursorRow]
 	if line.Image == "" {
 		a.msg = "no picture here"
@@ -1363,6 +1374,11 @@ func (a *app) runPrompt() (string, bool) {
 		// it as the rune 'c' with ModCtrl, and the prompt would type it.
 		if key.Key() == tcell.KeyCtrlC {
 			return "", false
+		}
+		// While a comment is being edited, Ctrl+Enter finishes the edit and
+		// stores it; it does not send (suntoad-15k).
+		if key.Key() == tcell.KeyEnter && key.Modifiers() == tcell.ModCtrl && a.commentBlock >= 0 {
+			return string(a.ps.Buf), true
 		}
 		res := a.ps.HandleEvent(input.FromTcell(key))
 		if res.Canceled {

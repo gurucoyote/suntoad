@@ -51,6 +51,11 @@ func (a *app) startEdit() {
 		a.setInsert(true)
 		return
 	}
+	// On a conversation, i comments on the block under the cursor (suntoad-15k).
+	if a.ai != nil {
+		a.startCommentEdit(false)
+		return
+	}
 	// In a shell buffer i is the command line, as in a terminal (suntoad-shell):
 	// one line, Enter runs it.
 	if a.wayOf() == "shell" {

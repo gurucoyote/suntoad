@@ -22,8 +22,9 @@ func newTestApp(t *testing.T, lines []browser.Line) *app {
 		navLines[i] = nav.Line{Heading: l.Heading, ListStart: l.ListStart, Links: len(l.Links), Field: l.Field >= 0}
 	}
 	a := &app{
-		view: &viewer.Viewer{},
-		page: &browser.Page{Lines: lines, Nav: nav.Build(navLines), Fields: nil},
+		view:         &viewer.Viewer{},
+		page:         &browser.Page{Lines: lines, Nav: nav.Build(navLines), Fields: nil},
+		commentBlock: -1,
 		// The key table runs commands as closures; they read curCtx.
 		curCtx: context.Background(),
 	}

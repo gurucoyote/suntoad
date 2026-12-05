@@ -3475,3 +3475,16 @@ Test: TestMCPToolsNeedSharing. Endlauf rc=0, 46 Pakete ok, vet ok, Build/Install
 
 Tickets 45r, w71, 7vo umgesetzt, Schliessen blockiert von suntoad-3md (echter Hermes-Beweis
 durch Martin), suntoad-k3b (Aufraeumen). Pruefung durch Martin spaeter.
+
+## Stand 2026-12-05, 13:50: Inline-Kommentare (suntoad-15k umgesetzt)
+
+cmd/st/comment.go: diffAdditions (LCS, nur Ergaenzungen, Loeschungen still),
+commentFor (Kontext 2 davor/1 danach), buildCommentMessage (mehrere Bloecke,
+leere Edits fallen weg). Auf der Unterhaltung: i/o oeffnet den Block unter
+dem Cursor in der Eingabezeile, Strg+Enter speichert den Edit, ein weiteres
+Strg+Enter sendet alle Kommentare per liveSend. Tests: comment_test.go,
+Sabotage "Kontext zu breit" macht TestCommentCarriesNarrowContext rot.
+Endlauf rc=0, 46 Pakete ok, vet ok, Build/Install ok.
+
+Tickets: suntoad-15k umgesetzt, echter Test durch Martin offen (er sagte
+spaeter). suntoad-3md bleibt offen (Hermes-Beweis), suntoad-k3b Aufraeumen.

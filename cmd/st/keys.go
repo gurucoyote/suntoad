@@ -128,6 +128,16 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return nil
 	})
 
+	// Ctrl+Enter sends the noted inline comments as one message, without the
+	// input line (suntoad-15k). Nothing noted means nothing sent.
+	bind(keymap.Key{Code: keymap.KeyEnter, Mod: keymap.ModCtrl}, func() {
+		if len(a.commentEdited) == 0 {
+			a.msg = "no comments to send"
+			return
+		}
+		a.sendComments()
+	})
+
 	bind(keymap.Rune(':'), a.commandPrompt)
 	// / and ? search the word literally, \ and | as a regular expression.
 	bind(keymap.Rune('/'), func() { a.searchPrompt(1, searchLiteral) })
