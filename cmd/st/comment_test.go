@@ -44,6 +44,23 @@ func TestCommentCarriesNarrowContext(t *testing.T) {
 	}
 }
 
+// TestCommentStartPutsTheCursorWhereTheKeyPromises: i opens the block with
+// the cursor after the first character, o on a new line below, the way a
+// document is edited.
+func TestCommentStartPutsTheCursorWhereTheKeyPromises(t *testing.T) {
+	value, cursor := commentStartValue("antwort", false)
+	if value != "antwort" || cursor != 1 {
+		t.Errorf("i gave (%q, %d), want (\"antwort\", 1)", value, cursor)
+	}
+	value, cursor = commentStartValue("antwort", true)
+	if value != "antwort\n" || cursor != len([]rune("antwort\n")) {
+		t.Errorf("o gave (%q, %d), want the text and a new line below", value, cursor)
+	}
+	if _, cursor = commentStartValue("", false); cursor != 0 {
+		t.Errorf("empty block gave cursor %d, want 0", cursor)
+	}
+}
+
 // TestBuildMessageSkipsSilentEdits: an edit with only deletions contributes
 // nothing, so the message only holds blocks the visitor actually added to.
 func TestBuildMessageSkipsSilentEdits(t *testing.T) {

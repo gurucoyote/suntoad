@@ -258,3 +258,28 @@ func TestAKeyOfTheReaderStopsFollowing(t *testing.T) {
 		}
 	}
 }
+
+// TestCtrlEnterSendsTheNotedComments: in normal mode Ctrl+Enter sends what
+// was noted inline, without the colon field (suntoad-15k). With nothing
+// noted it says so instead of sending.
+func TestCtrlEnterSendsTheNotedComments(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.dispatch(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModCtrl))
+	if a.msg != "no comments to send" {
+		t.Fatalf("Ctrl+Enter without comments said %q", a.msg)
+	}
+
+	a = newTestApp(t, textLines(2))
+	a.live = &liveState{}
+	a.commentOrig = map[int]string{0: "one\ntwo"}
+	a.commentEdited = map[int]string{0: "one\nmy note\ntwo"}
+	a.dispatch(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModCtrl))
+	// A live connection with no client behind it answers, so the status
+	// proves the send was attempted; the noted edits are gone either way.
+	if a.msg != "the connection is not ready yet" {
+		t.Fatalf("Ctrl+Enter with comments said %q", a.msg)
+	}
+	if len(a.commentEdited) != 0 || len(a.commentOrig) != 0 {
+		t.Fatal("the noted edits survived the send")
+	}
+}

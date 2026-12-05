@@ -620,6 +620,8 @@ func helpPage() *browser.Page {
 		":status          the last status messages as a list (also: sl)",
 		":focus [on|off]  in a conversation: show only the conversation or all blocks;",
 		"                  bare it toggles. Other commands in a conversation need '!' first",
+		"in a conversation: i comments on the block under the cursor, o comments below it;",
+		"                 Ctrl+Enter stores the edit, Ctrl+Enter again sends all comments",
 		":s <line>        jump to a line number; bare it shows the position",
 		":ls              the buffers as a list (also: buffers)",
 		":linklist        all links of the page with numbers (Enter jumps to one)",

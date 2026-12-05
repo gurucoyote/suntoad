@@ -129,12 +129,26 @@ func (a *app) commentBlockAtCursor() int {
 	return n.block
 }
 
+// commentStartValue is what the input line opens with for one edit: i puts
+// the cursor after the first character, o on a new line below the text.
+func commentStartValue(text string, after bool) (string, int) {
+	if after {
+		v := text + "\n"
+		return v, len([]rune(v))
+	}
+	cursor := 0
+	if len([]rune(text)) > 0 {
+		cursor = 1
+	}
+	return text, cursor
+}
+
 // startCommentEdit puts the block under the cursor into the input line for
 // editing: i starts after the first character, o on a new line below, the
 // way a document is edited. Ctrl+Enter stores the edit; it does not send.
 func (a *app) startCommentEdit(after bool) {
 	blk := a.commentBlockAtCursor()
-	if blk < 0 || a.ai.sess == nil || blk >= len(a.ai.sess.Blocks) {
+	if blk < 0 || a.ai == nil || a.ai.sess == nil || blk >= len(a.ai.sess.Blocks) {
 		a.msg = "no block here to comment on"
 		return
 	}
@@ -147,15 +161,15 @@ func (a *app) startCommentEdit(after bool) {
 	a.commentBlock = blk
 	a.ps.Start(prompt.PromptCommand, "", nil)
 	a.ps.Multi = true
-	if after {
-		a.ps.SetValue(text + "\n")
-	} else {
-		a.ps.SetValue(text)
-	}
+	value, cursor := commentStartValue(text, after)
+	a.ps.SetValue(value)
+	a.ps.Cursor = cursor
 	edited, ok := a.runPrompt()
 	if ok {
 		a.commentEdited[blk] = edited
 		a.msg = "comment noted on block " + fmt.Sprint(blk+1) + " - Ctrl+Enter sends all comments"
+	} else {
+		delete(a.commentOrig, blk)
 	}
 	a.commentBlock = -1
 }
