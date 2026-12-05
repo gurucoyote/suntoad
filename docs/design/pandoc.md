@@ -40,10 +40,10 @@ die Textschicht ist dieselbe.
 
 ## Sichtbar
 
-- `st -pandoc` - Pfad, Version, die Dateitypen, fuer die pandoc einspringt, und
+- `st --pandoc` - Pfad, Version, die Dateitypen, fuer die pandoc einspringt, und
   die ganze Formatliste, die pandoc selbst nennt. Eine Zeile je Aussage.
 - `:pandoc` - dasselbe kurz in der Statuszeile, `:pandoc alle` ausfuehrlich.
-- `-no-pandoc` - fuer einen Lauf aus. Dann bleibt ein ODT ungelesen und sagt
+- `--no-pandoc` - fuer einen Lauf aus. Dann bleibt ein ODT ungelesen und sagt
   das.
 - `st any2html|any2pdf|any2md` lesen denselben Weg, weil sie `docread` rufen.
 
@@ -62,6 +62,6 @@ die Textschicht ist dieselbe.
 - `internal/docread/pandoc_test.go`: fehlendes pandoc, gefundenes pandoc mit
   Version und Formatliste, ODT und `.tex` ueber pandoc, csv nicht (pandoc bot es
   nicht an), eigene Leser gewinnen, Fehlertext, Meldung ohne pandoc.
-- Am echten Programm (pandoc 3.6.4, 47 Formate): `st -pandoc`, ODT im
-  Terminalbrowser (`Bericht`, Absatz, Liste), `st -plain b.tex`, `st -plain
-  t.csv`, `st -no-pandoc b.odt` mit klarer Absage, `st any2html b.odt`.
+- Am echten Programm (pandoc 3.6.4, 47 Formate): `st --pandoc`, ODT im
+  Terminalbrowser (`Bericht`, Absatz, Liste), `st --plain b.tex`, `st --plain
+  t.csv`, `st --no-pandoc b.odt` mit klarer Absage, `st any2html b.odt`.

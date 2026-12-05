@@ -47,7 +47,7 @@ type liveState struct {
 	// loading says a stored session is being attached; the agent may replay
 	// its history, which is already on screen.
 	loading bool
-	// target is what -ai named: hermes, claude, hermes@linux.
+	// target is what --ai named: hermes, claude, hermes@linux.
 	target string
 }
 
@@ -781,7 +781,7 @@ func (a *app) storedAgentView() bool {
 	return a.live == nil && a.ai != nil && a.ai.id != ""
 }
 
-// liveHarness reads -ai live:hermes; it answers "" for every other form.
+// liveHarness reads --ai live:hermes; it answers "" for every other form.
 func liveHarness(opt string) string {
 	if !strings.HasPrefix(opt, "live") {
 		return ""

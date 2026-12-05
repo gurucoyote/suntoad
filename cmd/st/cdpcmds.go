@@ -208,7 +208,7 @@ func (r *cdpReader) showHelp() {
 		":help       this page",
 		"",
 		"What is missing here: buffers, several pages, :save as PDF/HTML.",
-		"For that use `st -renderer=engine` - the browser with all commands.",
+		"For that use `st --renderer=engine` - the browser with all commands.",
 	}
 	r.setLines(help)
 	r.helpOnly = true

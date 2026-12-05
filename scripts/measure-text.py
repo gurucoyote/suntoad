@@ -15,7 +15,7 @@ import sys
 
 
 def read(url, extra):
-    r = subprocess.run(["./st", "-plain", "-cols", "100", *extra, url],
+    r = subprocess.run(["./st", "--plain", "--cols", "100", *extra, url],
                        capture_output=True, text=True, timeout=300)
     lines = [l.rstrip() for l in r.stdout.split("\n")
              if l.strip() and not l.startswith("st: ")]
@@ -30,7 +30,7 @@ def main():
           f"{'vs Engine':>10}")
     for url in sys.argv[1:]:
         base = None
-        for way, extra in (("engine", ["-renderer=engine"]), ("cdp", ["-cdp"])):
+        for way, extra in (("engine", ["--renderer=engine"]), ("cdp", ["--cdp"])):
             try:
                 lines, words, chars, err = read(url, extra)
             except subprocess.TimeoutExpired:

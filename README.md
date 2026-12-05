@@ -33,7 +33,7 @@ Links zum Folgen und Verlauf zurück.
 ## Der Browser
 
     go run ./cmd/st https://de.wikipedia.org/wiki/Terminalemulator
-    go run ./cmd/st -profile arbeit https://beispiel.de/   # eigenes Profil
+    go run ./cmd/st --profile arbeit https://beispiel.de/   # eigenes Profil
 
 Markdown-Dateien liest der Browser wie eine Webseite: `st README.md`.
 Überschriften, Listen und Links funktionieren mit denselben Tasten, auch ein
@@ -77,10 +77,10 @@ laden, und `:display` allein schaltet der Reihe nach weiter:
     html       das HTML der Seite, wie es ankommt
     artikel    nur der Artikel, ohne Menü, Cookie-Banner und Fußzeile
 
-    st -plain -display md https://de.wikipedia.org/wiki/Feuilleton
+    st --plain --display md https://de.wikipedia.org/wiki/Feuilleton
 
-Ohne Bildschirm druckt `-plain -display <name>` dieselben Ansichten als Text,
-`-plain -read` ist die Kurzform für `-display artikel`.
+Ohne Bildschirm druckt `--plain --display <name>` dieselben Ansichten als Text,
+`--plain --read` ist die Kurzform für `--display artikel`.
 
 Was in der Artikelansicht gilt: die Auswahl kommt aus dem Seiteninhalt (ein
 Port von Mozillas Readability), und eine Notbremse gehört dazu. Bleibt weniger
@@ -100,16 +100,16 @@ Zeile mit dem Spaltennamen davor.
 
 `suntoad` hat zwei Wege zu einer Seite. Vorgabe ist die eigene Engine: sie holt
 die Seite, setzt sie selbst und braucht keinen Browser. Auf Anfrage liest ein
-echter Browser die Seite (`-cdp` auf der Kommandozeile, `:cdp` im Bildschirm);
+echter Browser die Seite (`--cdp` auf der Kommandozeile, `:cdp` im Bildschirm);
 das braucht Obscura (oder Chrome) auf einem CDP-Endpunkt und wird nicht von
 selbst gestartet, wenn etwas anderes auf dem Endpunkt läuft:
 
-    st -cdp https://todomvc.com/examples/react/     # Seite mit JavaScript
-    st -cdp -pdf seite.pdf <adresse>                # dasselbe als getaggtes PDF
+    st --cdp https://todomvc.com/examples/react/     # Seite mit JavaScript
+    st --cdp --pdf seite.pdf <adresse>                # dasselbe als getaggtes PDF
 
 Der CDP-Weg liest das lebende DOM, nachdem die Skripte gelaufen sind; deshalb
 ist er der einzige, der eine React-Seite vollständig zeigt. Er ist zugleich die
-Gegenkontrolle für die Dokumentausgabe: `-pdf` baut in beiden Wegen dasselbe
+Gegenkontrolle für die Dokumentausgabe: `--pdf` baut in beiden Wegen dasselbe
 PDF (Vergleich in `docs/messungen.md`).
 
 Geschwindigkeit, gemessen 2026-12-01 (100 Spalten, Obscura schon gestartet):
@@ -134,7 +134,7 @@ gehen über den Jar der Sitzung; den Speicher der Seiten liest der Browser nach
 dem Laden aus und schreibt ihn beim nächsten Aufruf als Skript an den Anfang
 der Seite, weil die Engine ihn nur innerhalb eines Dokuments hält.
     go run ./cmd/st testdata/probe.html
-    go run ./cmd/st -plain testdata/probe.html   # nur Text, kein Vollbild
+    go run ./cmd/st --plain testdata/probe.html   # nur Text, kein Vollbild
 
 Tasten, wie in einer NVDA-Leseansicht:
 
@@ -168,19 +168,19 @@ die installierte Toolchain wird beim ersten Bau nachgeladen.
 
 Getaggtes PDF aus einer Datei:
 
-    go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/probe.pdf
-    go run ./cmd/html2pdf -file testdata/probe.html -out /tmp/leer.pdf -tag=false
+    go run ./cmd/html2pdf --file testdata/probe.html --out /tmp/probe.pdf
+    go run ./cmd/html2pdf --file testdata/probe.html --out /tmp/leer.pdf --tag=false
 
 Die Sprache für /Lang kommt aus dem `lang`-Attribut, sonst aus einem `<meta>`,
 sonst aus `Content-Language` der Antwort, sonst aus `--lang <tag>` (das auch als
 Accept-Language mitgeht). Ist keine bekannt, wird PDF/UA nicht behauptet, und
 die CLI sagt warum.
 
-Eine Seite aus dem Netz baut `-url <adresse>`; dann holt die Engine Skripte und
+Eine Seite aus dem Netz baut `--url <adresse>`; dann holt die Engine Skripte und
 Bilder selbst über http, was von einer Datei aus nicht geht (siehe
 `docs/messungen.md`, suntoad-0u7).
 
-`-tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
+`--tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
 
 Formulare: eine Seite mit Eingabefeldern ergibt ein ausfüllbares PDF - die
 Felder stehen als /AcroForm im Dokument, mit Namen, Label und Wert, und jedes
@@ -197,12 +197,12 @@ docs/design/pdf-forms.md). Nach einem frischen Modul-Cache einmal laufen lassen:
 
 Ohne ihn fehlt `pdfkit.NewRawDict`, und der Build sagt das beim Übersetzen.
 
-Der Browser selbst: `st [-ua AGENT] URL` - der User-Agent ist der einzige
+Der Browser selbst: `st [--ua AGENT] URL` - der User-Agent ist der einzige
 Schalter, den die Seite zu sehen bekommt. Im Betrieb sichert `:saveImage DATEI`
 (auch `:si`) das Bild unter dem Cursor; ohne Dateinamen nimmt es den Namen aus
 der Bildadresse, ein Verzeichnis als Ziel legt es dort ab.
 
-`-ua` behauptet PDF/UA-1 (XMP-Strom mit pdfuaid:part 1) und wird ohne `-tag`
+`--ua` behauptet PDF/UA-1 (XMP-Strom mit pdfuaid:part 1) und wird ohne `--tag`
 verweigert. Ob die Behauptung stimmt, sagt nicht das Programm, sondern veraPDF -
 ohne Java, als Container:
 
@@ -213,14 +213,14 @@ Probe, Figur und testdata/headings.html bestehen. Auf echten Seiten fällt der
 Anspruch an der Überschriftenfolge (Regel 7.4.2-1), solange man sie nicht
 umbenennt - dafür gibt es `--normalize-headings`:
 
-    html2pdf -file seite.html -out seite.pdf -ua --normalize-headings
+    html2pdf --file seite.html --out seite.pdf --ua --normalize-headings
 
 Ohne `--normalize-headings` bleibt das PDF bei der Gliederung der Seite, so wie sie
 geschrieben ist. Sprachangaben wie `lang="de_DE"` sind ebenfalls kein gültiges
 Language-Tag (Regel 7.2-29); `--normalize-lang` schreibt sie als `de-DE`.
 Beides zusammen lässt eine echte Wikipedia-Seite durch die Prüfung kommen:
 
-    html2pdf -file seite.html -out seite.pdf -ua --normalize-lang --normalize-headings
+    html2pdf --file seite.html --out seite.pdf --ua --normalize-lang --normalize-headings
 
 PDF/UA ist eine Option und nicht der Standard.
 

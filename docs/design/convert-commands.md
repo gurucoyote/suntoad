@@ -5,7 +5,7 @@ Befehle erreichbar sein, aber im akmesh-Stil als wenige any2*-Befehle - "dieses
 Toolkit ist eher fuer Menschen gedacht als fuer Agenten". Epic `suntoad-b23`.
 
     st any2html [-o FILE] DOCUMENT     PDF, EPUB, DOCX, RTF, Markdown, HTML -> HTML
-    st any2pdf  [-o FILE] [-ua] [-bare] [-tag=false] [-lang xx] DOCUMENT -> getaggtes PDF
+    st any2pdf  [-o FILE] [--ua] [--bare] [--tag=false] [--lang xx] DOCUMENT -> getaggtes PDF
     st any2md   [-o FILE] DOCUMENT     dieselben Eingaben -> Markdown
 
 Das Eingabeformat wird an den Bytes erkannt, der Name ist nur ein Hinweis: eine
@@ -65,7 +65,7 @@ Das ist Turndown-Verhalten und ehrlich - der Text ist dort fett.
 - `st any2html` an PDF, DOCX, RTF, EPUB, Markdown und HTML; unbekannte und leere
   Dateien melden Klartext und enden mit exit 1.
 - `st any2pdf` an HTML (139 Glyphen, 1 Link, getaggt) und an der Formularseite
-  (6 Felder, unabhaengig mit qpdf gezaehlt), mit `-ua` (Behauptung geschrieben)
+  (6 Felder, unabhaengig mit qpdf gezaehlt), mit `--ua` (Behauptung geschrieben)
   und mit einer DOCX.
 - `st any2md` an PDF, DOCX, RTF, EPUB und HTML; aus `testdata/probe.html`
   Ueberschriften, Link, Liste und GFM-Tabelle.
@@ -73,21 +73,21 @@ Das ist Turndown-Verhalten und ehrlich - der Text ist dort fett.
   `cmd/st` (splitFlags, pdfFlags, any2pdf schreibt getaggt, any2md-Formen,
   bodyOf).
 
-## Der Weg von einer Adresse zum PDF: `-pdf` (2026-11-27)
+## Der Weg von einer Adresse zum PDF: `--pdf` (2026-11-27)
 
 Die drei Befehle oben lesen Dateien. Fuer eine Seite im Netz, oder fuer den
 Vergleich der beiden Wege, gibt es einen Schalter am Hauptbefehl:
 
-    st        -pdf FILE URL|FILE     getaggtes PDF ueber unseren Browser (Engine)
-    st -cdp   -pdf FILE URL|FILE     getaggtes PDF ueber den kopflosen Browser
+    st        --pdf FILE URL|FILE     getaggtes PDF ueber unseren Browser (Engine)
+    st --cdp   --pdf FILE URL|FILE     getaggtes PDF ueber den kopflosen Browser
 
 Gleicher Befehl, gleiche Ausgabeform, nur der Weg ist ein anderer - genau
 deshalb ist er als Gegenkontrolle brauchbar (Martin, 2026-11-27). Das PDF baut
-in beiden Faellen `internal/pdfdoc` aus dem HTML der Seite; bei `-cdp` ist das
+in beiden Faellen `internal/pdfdoc` aus dem HTML der Seite; bei `--cdp` ist das
 das lebende DOM, bei der Engine das, was der Server geschickt hat (oder was ein
-Leser aus PDF/DOCX/EPUB gemacht hat). Damit gilt `-pdf` auch fuer Dokumente:
+Leser aus PDF/DOCX/EPUB gemacht hat). Damit gilt `--pdf` auch fuer Dokumente:
 
-    st -pdf buch.pdf buch.epub
+    st --pdf buch.pdf buch.epub
 
 Grenze: das ist ein Dokument aus dem Seiten-HTML, keine Nachbildung des
 Bildschirms. Was die Engine auf dem Bildschirm umbricht, steht im PDF neu

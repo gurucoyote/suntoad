@@ -73,16 +73,16 @@ func main() {
 	profName := flag.String("profile", "default", "profile: keeps cookies, history and page storage")
 	ua := flag.String("ua", "", "User-Agent for every request (empty = the engine's default)")
 	fetchModels := flag.Bool("fetch-ocr-models", false, "download the OCR models into the profile and check them, then exit")
-	ocrCache := flag.Bool("ocr-cache", true, "keep the pages read of a scan, so a second visit costs nothing (-ocr-cache=false to switch off)")
+	ocrCache := flag.Bool("ocr-cache", true, "keep the pages read of a scan, so a second visit costs nothing (--ocr-cache=false to switch off)")
 	showPandoc := flag.Bool("pandoc", false, "list pandoc and the formats it can read, then exit")
 	renderer := flag.String("renderer", "engine", "engine (our own browser, the default) or cdp (obscura/Chrome through the DevTools Protocol)")
-	cdp := flag.Bool("cdp", false, "read through the headless browser for this run (same as -renderer=cdp)")
-	cdpURL := flag.String("cdp-url", "", "CDP endpoint for -cdp (empty = start obscura)")
-	displayName := flag.String("display", "", "which view to print with -plain: read, md, html, article (empty = read)")
+	cdp := flag.Bool("cdp", false, "read through the headless browser for this run (same as --renderer=cdp)")
+	cdpURL := flag.String("cdp-url", "", "CDP endpoint for --cdp (empty = start obscura)")
+	displayName := flag.String("display", "", "which view to print with --plain: read, md, html, article (empty = read)")
 	readOnly := flag.Bool("read", false, "show only the article, without menus, cookie bars and footers")
 	pdfOut := flag.String("pdf", "", "write a tagged PDF of the page to this file and exit (both ways: engine and cdp)")
 	noPandoc := flag.Bool("no-pandoc", false, "never use pandoc, even when it is installed")
-	aiOpt := flag.String("ai", "", "open a stored agent conversation: -ai claude (list), -ai claude:<id>, -ai hermes, -ai lait")
+	aiOpt := flag.String("ai", "", "open a stored agent conversation: --ai claude (list), --ai claude:<id>, --ai hermes, --ai lait")
 	flag.Parse()
 	aiFlag = *aiOpt
 
@@ -113,13 +113,13 @@ func main() {
 		return
 	}
 
-	// -ai starts on a session list instead of an address, so no target is
+	// --ai starts on a session list instead of an address, so no target is
 	// needed there.
 	if flag.NArg() != 1 && !(aiFlag != "" && flag.NArg() == 0) {
-		fmt.Fprintln(os.Stderr, "usage: st [-cdp] [-renderer engine|cdp] [-cols N] [-plain] [-read] [-display read|md|html|article] [-timeout 60s] [-profile NAME] [-ua AGENT] [-ocr-cache=false] [-no-pandoc] URL|FILE")
-		fmt.Fprintln(os.Stderr, "       st [-cdp] -pdf FILE URL|FILE                    (tagged PDF of the page)")
+		fmt.Fprintln(os.Stderr, "usage: st [--cdp] [--renderer engine|cdp] [--cols N] [--plain] [--read] [--display read|md|html|article] [--timeout 60s] [--profile NAME] [--ua AGENT] [--ocr-cache=false] [--no-pandoc] URL|FILE")
+		fmt.Fprintln(os.Stderr, "       st [--cdp] --pdf FILE URL|FILE                    (tagged PDF of the page)")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
-		fmt.Fprintln(os.Stderr, "       st -pandoc                                      (what pandoc can read)")
+		fmt.Fprintln(os.Stderr, "       st --pandoc                                      (what pandoc can read)")
 		os.Exit(2)
 	}
 	// Read pages of a scan are kept by default; switching that off is a
@@ -158,7 +158,7 @@ func main() {
 		w = 80
 	}
 	// Our own browser is the way, always. The headless browser is asked for, by
-	// -cdp (or -renderer=cdp) and while browsing by :cdp - and :cdp brings the
+	// --cdp (or --renderer=cdp) and while browsing by :cdp - and :cdp brings the
 	// reader back to our browser again.
 	way, note := initialWay(*renderer, *cdp)
 	if note != "" {
@@ -170,7 +170,7 @@ func main() {
 	}
 	for {
 		if *plain {
-			// One run, no switching: -plain prints and ends.
+			// One run, no switching: --plain prints and ends.
 			if way == "cdp" {
 				session, err := openCDP(ctx, *cdpURL, target, w)
 				if err != nil {
@@ -300,7 +300,7 @@ type entry struct {
 }
 
 // app is the running browser: one page, one screen, the history behind it.
-// aiFlag is -ai, read before the terminal opens: it decides which page to
+// aiFlag is --ai, read before the terminal opens: it decides which page to
 // start on.
 var aiFlag string
 
@@ -354,7 +354,7 @@ type app struct {
 	layoutPending bool
 	// keyFilter turns the terminal's Ctrl+Enter sequence into one key.
 	keyFilter *ctrlEnterFilter
-	// live is the running agent conversation; nil unless -ai live:<harness>.
+	// live is the running agent conversation; nil unless --ai live:<harness>.
 	live *liveState
 	// mcp is the MCP server the agent gets at session/new; nil until the
 	// first live conversation starts it (suntoad-3md).
@@ -466,7 +466,7 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 	// reach the wait, and two goroutines reading the terminal would race.
 	go a.pump()
 	a.placeholder(target)
-	// -ai opens a stored conversation or the list of them (suntoad-ai-waehler).
+	// --ai opens a stored conversation or the list of them (suntoad-ai-waehler).
 	if aiFlag != "" {
 		if h := liveHarness(aiFlag); h != "" {
 			a.startLive(h, "", cols)

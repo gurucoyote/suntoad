@@ -44,7 +44,7 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
   Document 1, H1 1, H2 1, P 2, L 1 mit LI 2, Lbl 2, LBody 2, Link 1,
   Table 1 mit TR 3, TH 2, TD 4. Dazu /StructTreeRoot, /ParentTree,
   /StructParents und /MarkInfo /Marked true.
-- Negativfall (-tag=false): weder Wurzel noch Rolle. Die Sperre ist per
+- Negativfall (--tag=false): weder Wurzel noch Rolle. Die Sperre ist per
   Mutation geprüft, der Test wird rot, wenn Tag immer an ist.
 - Text bleibt Text: pdftotext gibt alle Wörter in Lesereihenfolge, pdffonts
   zeigt eine eingebettete CID-TrueType-Schrift, subset, uni=yes.
@@ -79,14 +79,14 @@ Probe: testdata/probe.html, A4, eine Seite, über cmd/html2pdf.
    Container aus ghcr.io/verapdf/cli unter podman (scripts/verify-ua.sh); auf dem
    Host braucht es weiter kein Java. Ohne PDF/UA-Anspruch nannte der erste Lauf
    genau eine fehlende Sache (7.1-8, der XMP-Strom). Mit Options.PDFUA (Option
-   -ua) sagen Probe und Figur PASS über PDF/UA-1. Auf echten Seiten bleibt ein
+   --ua) sagen Probe und Figur PASS über PDF/UA-1. Auf echten Seiten bleibt ein
    Befund: 7.4.2-1, die Überschriftenfolge folgt dem Quelltext und beginnt nicht
    zwingend bei H1 (Ticket suntoad-aqw). Deshalb ist PDF/UA eine Option, kein
    Standard.
 5. Figuren mit Alt-Text: erledigt 2026-11-21. testdata/figure.html (eigene Probe,
    weil die Zeilenzahlen der Browser-Tests an probe.html hängen), Test prüft
    /S /Figure, /Alt mit dem alt-Text und den Negativfall ohne Tagging; veraPDF
-   nimmt dieselbe Datei mit -ua an. Bilddaten selbst sind nicht Teil des
+   nimmt dieselbe Datei mit --ua an. Bilddaten selbst sind nicht Teil des
    Strukturbaums.
 6. Kopf- und Fußzeile mit Seitenzahl, Lesezeichen aus Überschriften.
 

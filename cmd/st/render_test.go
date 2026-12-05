@@ -16,7 +16,7 @@ import (
 )
 
 // TestInitialWay: our own browser is the way, always. The headless one is asked
-// for - by -cdp, by -renderer=cdp, and in the running browser by :cdp.
+// for - by --cdp, by --renderer=cdp, and in the running browser by :cdp.
 func TestInitialWay(t *testing.T) {
 	cases := []struct {
 		renderer string
@@ -123,7 +123,7 @@ func TestSwitchEndsTheLoopWithARequest(t *testing.T) {
 }
 
 // TestCDPAddressTurnsAPathIntoAnAddress: the browser reads addresses, not paths;
-// before this `st -cdp testdata/probe.html` printed nothing (2026-11-27).
+// before this `st --cdp testdata/probe.html` printed nothing (2026-11-27).
 func TestCDPAddressTurnsAPathIntoAnAddress(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "seite.html"), []byte("<p>x</p>"), 0o644); err != nil {

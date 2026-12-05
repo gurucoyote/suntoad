@@ -153,7 +153,7 @@ Messung wert, bevor es jemand entscheidet.
 1. Schnittstelle und Engine-Fassung: `browser.Page` hinter `Renderer`/`View`
    schieben, `cmd/st` dagegen programmieren, `Ref` einführen (in der
    Engine-Fassung aus dem DOM-Knoten). Beweis: Verhaltensneutralität -
-   dieselbe Ausgabe von `st -plain` auf testdata/probe.html, form.html,
+   dieselbe Ausgabe von `st --plain` auf testdata/probe.html, form.html,
    DuckDuckGo lite, Wikipedia und todomvc.com/examples/vue/dist/.
 2. CDP-Client als eigenes Paket (`renderer/cdp`) auf `wand`/`proto`: Attach an
    `obscura serve` (Port 9333) oder an Chrome mit `--remote-debugging-port`,
@@ -170,7 +170,7 @@ Messung wert, bevor es jemand entscheidet.
    erklären und in der Statuszeile zeigen, wenn eine Taste nach einem Skriptlauf
    nicht mehr greift. Ohne das ist der CDP-Renderer bei jeder modernen Seite ein
    Glücksspiel.
-5. Auswahl des Renderers: Schalter `-renderer=engine|cdp`, kein Automatismus am
+5. Auswahl des Renderers: Schalter `--renderer=engine|cdp`, kein Automatismus am
    Anfang. Später, wenn gemessen: eine Regel "Seite liefert unter N Zeichen Text,
    obwohl sie Inhalt hat" - und auch dann sichtbar in der Statuszeile.
 6. Felder und Formulare über CDP: Klick auf die Mitte per
@@ -247,7 +247,7 @@ Websocket-Bibliothek: wir brauchen zwölf CDP-Methoden, keine rod-kompatible API
 ### Obscura als headless Standard
 
 - Obscura ist der Standardweg für den CDP-Renderer, Chrome die Ausnahme
-  (`-cdp-url` für ein laufendes Chrome mit `--remote-debugging-port`).
+  (`--cdp-url` für ein laufendes Chrome mit `--remote-debugging-port`).
 - `st` startet `obscura serve` selbst, wenn es die Binary findet und ein
   CDP-Weg verlangt wird: freier Port, `--host 127.0.0.1`, Prozess an st
   gebunden, beim Beenden von st beendet. Ein schon laufender Dienst wird
@@ -264,7 +264,7 @@ Transport (HTTP `/json/version` → WebSocket, eigener Framer), `Target.createTa
 und `attachToTarget`, `Page.enable`, `Emulation.setDeviceMetricsOverride`,
 `Page.navigate` mit Warten auf `Page.loadEventFired`, Text und Struktur aus dem
 DOM, Umbrechen auf die Spaltenbreite, Rückfall auf den AX-Baum. Sichtbar als
-`st -renderer=cdp -plain URL`; ohne `-cdp-url` startet st Obscura selbst und
+`st --renderer=cdp --plain URL`; ohne `--cdp-url` startet st Obscura selbst und
 beendet es wieder.
 
 Gemessene Belege (80 Spalten, obscura 0.1.0-dev):
@@ -275,14 +275,14 @@ Gemessene Belege (80 Spalten, obscura 0.1.0-dev):
 | de.wikipedia Feuilleton | 349 Zeilen, 15 Überschriften, 42 Linkzeilen, 174 Listenzeilen, 2,8 s | 301 Zeilen |
 | todomvc.com/examples/react | 27 Zeilen, 0,6 s, App-Text da | App-Text fehlt |
 
-Der Bildschirmweg (`-renderer=cdp` ohne `-plain`) kommt mit der Schnittstelle
+Der Bildschirmweg (`--renderer=cdp` ohne `--plain`) kommt mit der Schnittstelle
 (P2): dort wird aus den Zeilen ein `View`.
 
 **P1 - Obscura als Dienst** (gebaut am 2026-11-27, `suntoad-6ao.1`):
 `cdp.Service` kapselt den Prozess - eigener freier Port, eigene Prozessgruppe,
 `Pdeathsig = SIGKILL` (stirbt st, stirbt obscura mit; mit `kill -9` gemessen),
 Stop schickt SIGTERM an die Gruppe und nach zwei Sekunden SIGKILL, mehrfach
-aufrufbar. Ein vom Aufrufer benannter Endpunkt (`-cdp-url`, `SUNTOAD_CDP_URL`)
+aufrufbar. Ein vom Aufrufer benannter Endpunkt (`--cdp-url`, `SUNTOAD_CDP_URL`)
 wird nur geprüft, nicht beendet, und nach drei Sekunden Schweigen mit klarer
 Meldung abgelehnt. `SIGTERM` beendet st so sauber wie Strg-C (Exit 130, ohne
 Fehlermeldung).
@@ -334,7 +334,7 @@ Loopback, und die Schalter weiten nur aus, was diese eine Instanz darf.
 
 
 **P2 - Schnittstelle** (`suntoad-6ao.5`, erster Schnitt gebaut am
-2026-11-27): `st -renderer=cdp URL` zeigt jetzt einen Lesebildschirm - Zeilen mit
+2026-11-27): `st --renderer=cdp URL` zeigt jetzt einen Lesebildschirm - Zeilen mit
 Struktur ("Überschrift 2: ...", "* Punkt"), Scrollen, Suchen, g/G, Neulesen bei
 Fenstergroesse. Dafuer gibt es in `cmd/st` die kleine Schnittstelle `pageSource`
 (Lines, Title, URL, Relayout, Browser), die `cdpSession` erfuellt; der
@@ -343,7 +343,7 @@ Engine-Weg bleibt unangetastet, `browser.Page` ist noch nicht dahinter.
 Was der Lesebildschirm bewusst nicht kann: Link folgen, Formulare, Verlauf,
 Puffer, `:Befehle`. Das ist der Rest von `.5`.
 
-Neutralitaets-Baseline nach diesem Schritt (gemessen, `st -plain`, Zeilen):
+Neutralitaets-Baseline nach diesem Schritt (gemessen, `st --plain`, Zeilen):
 probe.html 23, form.html 23, Wikipedia Feuilleton 301, DuckDuckGo lite 102,
 todomvc/react 44 - dieselben Werte wie vor dem Schritt.
 
@@ -418,7 +418,7 @@ Nachgezogen am selben Tag (die drei Reste):
 Tag von Martin korrigiert): Der eigene Browser ist immer die Vorgabe. Der
 kopflose Browser wird auf Anfrage genommen, nie von selbst:
 
-- `-cdp` (gleichbedeutend `-renderer=cdp`) für einen Lauf
+- `--cdp` (gleichbedeutend `--renderer=cdp`) für einen Lauf
 - `:cdp` im laufenden Browser schaltet um: die Seite geht an den kopflosen
   Browser, `:cdp` im Lesebildschirm gibt sie an den eigenen Browser zurück.
   `:cdp on` und `:cdp off` sagen ausdrücklich, was gemeint ist; ein Wort, das
@@ -427,14 +427,14 @@ kopflose Browser wird auf Anfrage genommen, nie von selbst:
   Leseposition geht dabei verloren - zwei Bildschirme, zwei Zustände; das ist
   ehrlicher als eine Position, die auf der anderen Seite nichts bedeutet.
 
-Ein erster Entwurf hatte CDP als Vorgabe für Webadressen mit `-plain`. Martin
+Ein erster Entwurf hatte CDP als Vorgabe für Webadressen mit `--plain`. Martin
 hat das am 2026-11-27 zurückgenommen: "cdp soll nicht auto default sein, das ist
 immer der eigene browser." Der Grund liegt auf der Hand - der eigene Browser ist
 das Produkt, der kopflose Browser ein zweiter Leser, der noch nicht alles kann
 (keine Puffer, kein Verlauf über mehrere Seiten, kein Speichern als PDF).
 
-`st -plain URL` liest damit wieder mit dem eigenen Browser, wie vor dem
-26.11.-Umbau. `-cdp -plain URL` gibt den Text des kopflosen Browsers.
+`st --plain URL` liest damit wieder mit dem eigenen Browser, wie vor dem
+26.11.-Umbau. `--cdp --plain URL` gibt den Text des kopflosen Browsers.
 
 ### Kosten und Fallen, die jetzt schon feststehen
 
@@ -505,11 +505,11 @@ gewesen.
 
 Was stattdessen ausgebaut wurde: der CDP-Weg als Gegenkontrolle zu Dokumenten.
 
-    st        -pdf FILE URL|FILE     getaggtes PDF ueber die Engine
-    st -cdp   -pdf FILE URL|FILE     getaggtes PDF ueber den kopflosen Browser
+    st        --pdf FILE URL|FILE     getaggtes PDF ueber die Engine
+    st --cdp   --pdf FILE URL|FILE     getaggtes PDF ueber den kopflosen Browser
 
 Ein Schalter, beide Wege, gebaut am 2026-11-27 (cmd/st/pdfout.go). Beide bauen
-das Dokument mit `internal/pdfdoc` aus dem HTML der Seite - bei `-cdp` aus dem
+das Dokument mit `internal/pdfdoc` aus dem HTML der Seite - bei `--cdp` aus dem
 lebenden DOM. Damit laesst sich dieselbe Seite von beiden Wegen in dasselbe
 Format schreiben und Zeile fuer Zeile lesen; die erste Messung steht in
 docs/messungen.md (Wikipedia Feuilleton: 6 Seiten, tagged, 1515 Woerter,

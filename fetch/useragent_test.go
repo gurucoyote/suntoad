@@ -2,7 +2,7 @@ package fetch
 
 // suntoad-ihr.15: the User-Agent is the caller's to set. Sites refuse a browser
 // they do not recognise, and a session that can only send one fixed string is
-// useless on those. The flag -ua in cmd/st sits on top of these two methods.
+// useless on those. The flag --ua in cmd/st sits on top of these two methods.
 
 import (
 	"context"

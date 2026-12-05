@@ -7,7 +7,7 @@ word per line (docs/design/engine-linewrap.md, "Die Ursache ist gefunden").
 
 Needs the network once, to fetch the font subsets and the CSS of vuejs.org. Puts
 everything into a temporary directory, then runs the engine against it with
-./st -plain, so nothing of it is written into the repository.
+./st --plain, so nothing of it is written into the repository.
 
     scripts/repro-fontfaces.py            (from the repository root)
 """
@@ -57,7 +57,7 @@ CASES = [
 def run(html, tmp):
     path = os.path.join(tmp, "repro.html")
     open(path, "w", encoding="utf-8").write(html)
-    r = subprocess.run(["./st", "-plain", "-cols", "100", "-renderer=engine", path],
+    r = subprocess.run(["./st", "--plain", "--cols", "100", "--renderer=engine", path],
                        capture_output=True, text=True, timeout=300)
     lines = [l.rstrip() for l in r.stdout.split("\n")
              if l.strip() and not l.startswith("st:")]

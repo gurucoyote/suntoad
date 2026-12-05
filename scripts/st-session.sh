@@ -19,5 +19,5 @@ if tmux has-session -t "$name" 2>/dev/null; then
 fi
 
 tmux new-session -d -s "$name" -x 100 -y 30 \
-	"cd $dir && ./st -ai $addr; printf '\nst beendet. Nochmal: ./st -ai $addr\nDie Sitzung endet mit exit oder Strg+D.\n'; exec sh"
+	"cd $dir && ./st --ai $addr; printf '\nst beendet. Nochmal: ./st --ai $addr\nDie Sitzung endet mit exit oder Strg+D.\n'; exec sh"
 exec tmux attach -t "$name"

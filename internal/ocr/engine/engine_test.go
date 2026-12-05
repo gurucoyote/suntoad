@@ -16,7 +16,7 @@ import (
 // when the folder is absent instead of failing on a machine without models.
 //
 // The folder is the one SUNTOAD_OCR_MODELS names, else the profile's ocr/
-// folder - exactly where `st -fetch-ocr-models` writes (suntoad-2g7.2). A test
+// folder - exactly where `st --fetch-ocr-models` writes (suntoad-2g7.2). A test
 // that sets its own state home therefore finds its own models.
 func modelDir(t *testing.T) string {
 	t.Helper()

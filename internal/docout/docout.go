@@ -54,8 +54,8 @@ func PDF(ctx context.Context, d doc.Document, name string) (Result, error) {
 	return PDFWith(ctx, d, name, opts, "")
 }
 
-// PDFWith is PDF with the furniture flags the command line offers (-bare, -ua,
-// -tag=false, -lang) and with the folder pictures resolve against; an empty
+// PDFWith is PDF with the furniture flags the command line offers (--bare, --ua,
+// --tag=false, --lang) and with the folder pictures resolve against; an empty
 // fileRoot means the folder the PDF is written to.
 func PDFWith(ctx context.Context, d doc.Document, name string, opts pdfdoc.Options, fileRoot string) (Result, error) {
 	path := Name(d, name, ".pdf")

@@ -9,7 +9,7 @@ Eine vierte Ansicht neben `read`, `md` und `html`:
 
     :display artikel        nur der Artikel, Menues und Fusszeilen fallen weg
     :display                schaltet weiter: read, md, html, artikel
-    st -plain -read URL     dasselbe ohne Bildschirm
+    st --plain --read URL     dasselbe ohne Bildschirm
 
 Die Ansicht ist eine Ansicht wie die anderen: sie hat eigene Zeilen, eigenen
 Index, Suche und Sprungtasten arbeiten darin. `:display read` bringt die ganze
@@ -117,7 +117,7 @@ Notiz-Eintrag eine Zeile `[^1]: Text` am Ende.
 Beleg (Feuilleton, Wikipedia, 100 Spalten, Markdown-Ansicht): fuenf Definitionen
 am Ende, Marker `[^1]`, `[^2]` mitten im Text, keine Rueckpfeile.
 
-Dazu neu: `st -plain -display read|md|html|artikel URL` - die Ansicht auch ohne
+Dazu neu: `st --plain --display read|md|html|artikel URL` - die Ansicht auch ohne
 Bildschirm, damit man eine Ansicht messen kann, ohne sie zu bedienen.
 
 ## Tabellen im Markdown-Weg (2026-11-28, geprueft)

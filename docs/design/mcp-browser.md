@@ -28,7 +28,7 @@ bewiesen sein muss.
 
 ## Bauform
 
-st startet mit `-ai live:<harness>` zusaetzlich einen kleinen MCP-Server:
+st startet mit `--ai live:<harness>` zusaetzlich einen kleinen MCP-Server:
 
 - HTTP auf 127.0.0.1, Port frei gewaehlt (0 = vom System), nur an Loopback
   gebunden.

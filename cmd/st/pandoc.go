@@ -7,13 +7,13 @@ import (
 	"suntoad/internal/docread"
 )
 
-// pandocReport is what "st -pandoc" prints: one line at a time, because a
+// pandocReport is what "st --pandoc" prints: one line at a time, because a
 // screenreader reads it.
 func pandocReport(disabled bool) string {
 	p := docread.PandocInUse()
 	var b strings.Builder
 	if disabled {
-		b.WriteString("pandoc: off (-no-pandoc)\n")
+		b.WriteString("pandoc: off (--no-pandoc)\n")
 		b.WriteString("formats suntoad does not read itself stay unread in this run\n")
 		return b.String()
 	}
@@ -34,7 +34,7 @@ func pandocReport(disabled bool) string {
 	}
 	fmt.Fprintf(&b, "input formats pandoc offers (%d): %s\n", len(p.Inputs), p.Formats())
 	b.WriteString("suntoad's own readers come first: PDF, EPUB, DOCX, RTF, HTML and Markdown never go to pandoc\n")
-	b.WriteString("-no-pandoc switches it off for one run\n")
+	b.WriteString("--no-pandoc switches it off for one run\n")
 	return b.String()
 }
 
@@ -47,8 +47,8 @@ func (a *app) pandocStatus(full bool) {
 		return
 	}
 	if !p.Available() {
-		a.msg = "pandoc: not installed - st -pandoc says what it could do"
+		a.msg = "pandoc: not installed - st --pandoc says what it could do"
 		return
 	}
-	a.msg = fmt.Sprintf("pandoc %s: %d Dateitypen (st -pandoc zeigt alle)", p.Path, len(docread.PandocExtensions(p)))
+	a.msg = fmt.Sprintf("pandoc %s: %d Dateitypen (st --pandoc zeigt alle)", p.Path, len(docread.PandocExtensions(p)))
 }

@@ -43,10 +43,10 @@ keeps a one-line trace to this repository. The prose that led there stays in
   first, name second) and which reader reads it; browser and `st any2*` share it.
   `pandoc.go` is the optional bridge for formats nobody here reads (ODT, DOC,
   LaTeX, Org, CSV ...): found in PATH, asked for its input formats, used only for
-  names our own readers do not claim. `st -pandoc` prints what it found,
-  `-no-pandoc` switches it off.
+  names our own readers do not claim. `st --pandoc` prints what it found,
+  `--no-pandoc` switches it off.
 - `internal/readable/`: the page cut down to its article (`:display artikel`,
-  `st -plain -read`), with the safety net from lait: an extraction that keeps
+  `st --plain --read`), with the safety net from lait: an extraction that keeps
   less than 40 percent of the page's words is refused (`docs/design/artikelansicht.md`).
 - `internal/footnotes/`: footnote markers to Markdown footnotes (`[^1]` in the
   text, `[^1]: text` at the end), the note list entry is removed with them.
@@ -66,13 +66,13 @@ keeps a one-line trace to this repository. The prose that led there stays in
   of vannevar's UI across; `docs/design/ui-aus-vannevar.md` holds the decision
   and what is deliberately not taken.
 - `cmd/stocr/`: a scan (picture or PDF without text) in, a PDF with an
-  invisible text layer out: `-dpi`, `-pages`, `-visible`.
+  invisible text layer out: `--dpi`, `--pages`, `--visible`.
 - `internal/ocr/`: the OCR carried over from gohkr - `engine` (models via ingot),
   `blocks` (lines to blocks, rotated text), `imgx`, `cv`, plus `models` (fetch
-  with checksums, `st -fetch-ocr-models`), `pdfpage` (count and raster pages in
+  with checksums, `st --fetch-ocr-models`), `pdfpage` (count and raster pages in
   pure Go) and `textpdf` (the layer, pdfkit, embedded font with ToUnicode).
-- `cmd/st/`: the browser itself, w3m-style keys; the binary is `st`; `-plain`
-  prints the text instead, which is also what the tests read; `-pdf FILE`
+- `cmd/st/`: the browser itself, w3m-style keys; the binary is `st`; `--plain`
+  prints the text instead, which is also what the tests read; `--pdf FILE`
   writes a tagged PDF of the page and exits, in both ways. The same binary
   converts documents: `st any2html`, `st any2pdf`, `st any2md`
   (docs/design/convert-commands.md).

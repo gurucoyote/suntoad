@@ -86,7 +86,7 @@ func TestCheckNamesPathAndCommand(t *testing.T) {
 		t.Fatalf("an empty folder passed the check")
 	}
 	msg := err.Error()
-	if !strings.Contains(msg, dir) || !strings.Contains(msg, "-fetch-ocr-models") {
+	if !strings.Contains(msg, dir) || !strings.Contains(msg, "--fetch-ocr-models") {
 		t.Errorf("message names neither the folder nor the command: %s", msg)
 	}
 }

@@ -1,7 +1,7 @@
 // Command stocr turns a scan - a picture or a PDF without text - into a PDF
 // whose words a reader can find and speak.
 //
-//	stocr [-dpi 300] [-visible] [-pages 1-5] input out.pdf
+//	stocr [--dpi 300] [--visible] [--pages 1-5] input out.pdf
 //
 // The page keeps its picture and gets the recognised text on top of it as an
 // invisible layer. Nothing is retyped, nothing is dropped: a word the
@@ -34,7 +34,7 @@ func main() {
 	visible := flag.Bool("visible", false, "draw the recognised text instead of hiding it (for checking placement)")
 	pages := flag.String("pages", "", "pages of a PDF to read, e.g. 1-5 or 3 (empty = all)")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: stocr [-dpi 300] [-visible] [-pages 1-5] input out.pdf")
+		fmt.Fprintln(os.Stderr, "usage: stocr [--dpi 300] [--visible] [--pages 1-5] input out.pdf")
 		flag.PrintDefaults()
 	}
 	flag.Parse()

@@ -31,18 +31,18 @@ if [ "$#" -eq 0 ]; then
 	BIN="$WORK/html2pdf"
 	GOTOOLCHAIN=auto go build -o "$BIN" "$ROOT/cmd/html2pdf"
 	for page in probe figure; do
-		"$BIN" -file "$ROOT/testdata/$page.html" -out "$WORK/$page.pdf" -ua >&2
+		"$BIN" --file "$ROOT/testdata/$page.html" --out "$WORK/$page.pdf" --ua >&2
 	done
 	# A page that starts at h2 fails PDF/UA-1 (rule 7.4.2-1) unless the
 	# headings are renumbered; that is what the option is for.
-	"$BIN" -file "$ROOT/testdata/headings.html" -out "$WORK/headings.pdf" -ua -normalize-headings >&2
+	"$BIN" --file "$ROOT/testdata/headings.html" --out "$WORK/headings.pdf" --ua --normalize-headings >&2
 	# A page whose lang attribute says de_DE fails rule 7.2-29 unless the tag is
 	# written the way RFC 3066 wants it.
-	"$BIN" -file "$ROOT/testdata/lang.html" -out "$WORK/lang.pdf" -ua -normalize-lang >&2
+	"$BIN" --file "$ROOT/testdata/lang.html" --out "$WORK/lang.pdf" --ua --normalize-lang >&2
 	# A page with form fields: since suntoad-cfa every field carries its own
 	# appearance and the file embeds the face it is drawn in, so nothing is left
 	# for the reader to invent (that is what rules 7.21.4.1-1 and 7.21.7-1 ask).
-	"$BIN" -file "$ROOT/testdata/form.html" -out "$WORK/form.pdf" -ua >&2
+	"$BIN" --file "$ROOT/testdata/form.html" --out "$WORK/form.pdf" --ua >&2
 	set -- "$WORK/probe.pdf" "$WORK/figure.pdf" "$WORK/headings.pdf" "$WORK/lang.pdf" "$WORK/form.pdf"
 fi
 

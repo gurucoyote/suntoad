@@ -86,7 +86,7 @@ Was der Browser kann (Stand 2026-11-19):
     / n N          Suche, nächster, voriger Treffer
     q              Ende
 
-Dazu -plain für die Ausgabe ohne Bildschirm, was auch die Tests benutzen.
+Dazu --plain für die Ausgabe ohne Bildschirm, was auch die Tests benutzen.
 
 Der Text kommt aus textlayer, nicht aus einem Tag-Stripper: Überschriften
 tragen so viele # wie ihre Ebene, Blöcke sind durch Leerzeilen getrennt, und
@@ -174,7 +174,7 @@ still stehenzubleiben.
 Vor dem ersten Bild steht der Schirm schon: eine Seite, die Sekunden braucht, wird
 nicht als leerer Bildschirm verbracht. Die Statuszeile sagt jede Phase - "loading
 <address>", "fetched 56 KB in 0.2 s", "laying out the page, this can take a few
-seconds", "ready in 10.0 s: 594 lines" (suntoad-3yu). -plain gibt dieselben Zeilen
+seconds", "ready in 10.0 s: 594 lines" (suntoad-3yu). --plain gibt dieselben Zeilen
 auf stderr aus.
 
 Zwei Tasten gehören zum Lesen von Gescanntem (suntoad-ehc, suntoad-rnj): `r`
@@ -215,7 +215,7 @@ steht bei der Frage; offen ist nur, was wirklich noch offen ist.
 
 - **Bildschirmaufbau**: entschieden (2026-11-19, Martin): TUI mit tcell, Code von
   vannevar. Der Abschnitt "Die Anzeige" haelt fest, was daraus wurde.
-- **Breite**: entschieden - die Terminalbreite (`-cols`, Vorgabe 80). Ein
+- **Breite**: entschieden - die Terminalbreite (`--cols`, Vorgabe 80). Ein
   Breitenwechsel ist ein Relayout, kein Neuladen. Tabellen, die breiter sind als
   das Fenster, werden seit 2026-11-28 senkrecht gesetzt (ein Feld je Zeile mit
   Spaltennamen); das Umbruchproblem ist damit entschieden, nicht offen.
@@ -230,11 +230,11 @@ steht bei der Frage; offen ist nur, was wirklich noch offen ist.
 - **JavaScript**: entschieden durch zwei Wege, nicht durch einen Schalter: die
   eigene Engine fuehrt kein JavaScript aus (schnell, vorhersagbar, reicht fuer
   Textseiten), der CDP-Weg liest das lebende DOM eines echten Browsers (auf
-  Anfrage, `-cdp`). Fuer Google half keins von beiden (Abnahme 2026-11-19:
+  Anfrage, `--cdp`). Fuer Google half keins von beiden (Abnahme 2026-11-19:
   Treffer nur per Skript, DuckDuckGo lite traegt).
 - **Login und Cookies**: gebaut. Cookies liegen im Profil (`cookies.json`),
   localStorage je Origin in `storage.json`, der Verlauf in `history.json`;
-  `SUNTOAD_STATE_HOME` und `-profile` waehlen den Ort.
+  `SUNTOAD_STATE_HOME` und `--profile` waehlen den Ort.
 - **Abnahme**: gelaufen (suntoad-ihr.5, 2026-11-19). Google faellt aus, DuckDuckGo
   lite traegt: Feld, Knopf, Trefferliste, Artikel, zurueck auf dieselbe Zeile.
   Die Abnahme heisst also DuckDuckGo lite und nicht Google. Ein Sprung zum

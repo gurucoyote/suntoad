@@ -11,7 +11,7 @@ Befehle stehen dabei.
 
 ## Befund 1: suntoad hat keinen Dokumentleser, aber ein Muster dafür
 
-Gemessen: `st -plain seite.pdf` gibt den Rohbytesalat aus (`%PDF-1.4 ...`).
+Gemessen: `st --plain seite.pdf` gibt den Rohbytesalat aus (`%PDF-1.4 ...`).
 `browser.Load` kennt genau eine Sonderendung, `.md`.
 
 Die volle Git-Historie dieses Repos (auch die Zeit vor der Umbenennung von
@@ -145,7 +145,7 @@ Der PDF-Weg hat zwei Stufen:
 `github.com/go-pdfkit/extract` bleibt eine Option für ungetaggte PDFs, wo
 Positionen und Schriftgrößen gebraucht werden; erst messen, dann entscheiden.
 
-Die zweite Ausgabe der OCR bleibt das durchsuchbare PDF (`-pdf out.pdf`): der
+Die zweite Ausgabe der OCR bleibt das durchsuchbare PDF (`--pdf out.pdf`): der
 Scan bleibt sichtbar, der Text liegt unsichtbar darunter, wie bei FineReader.
 
 ## Grenzen
@@ -176,15 +176,15 @@ Scan bleibt sichtbar, der Text liegt unsichtbar darunter, wie bei FineReader.
 
 ## Der Weg steht (2026-11-24)
 
-    st -fetch-ocr-models                      # einmal, 31 MB, mit Pruefsumme
+    st --fetch-ocr-models                      # einmal, 31 MB, mit Pruefsumme
     stocr scan.png seite.pdf                  # Bild -> PDF mit Textlayer
-    stocr -pages 1-3 scan.pdf mit-text.pdf     # PDF ohne Text -> PDF mit Text
-    st -plain mit-text.pdf                     # der Browser liest das Ergebnis
+    stocr --pages 1-3 scan.pdf mit-text.pdf     # PDF ohne Text -> PDF mit Text
+    st --plain mit-text.pdf                     # der Browser liest das Ergebnis
 
 Gemessen an `/root/ohkr/gohkr/testdata/pdf/karte-01.pdf` und
 `testdata/cards/card-01.png`: 1 Seite, 5 Bloecke, 10 Zeilen, danach findet
 pdftotext "Hallo Welt" und "Dritte Zeile", die Schrift steht
-eingebettet mit ToUnicode, und `st -plain` gibt den Text als Seite aus.
+eingebettet mit ToUnicode, und `st --plain` gibt den Text als Seite aus.
 
 ## OCR im Lesepfad (2026-11-25, suntoad-o80)
 
@@ -193,7 +193,7 @@ liest erst die Textschicht; ist keine da, werden die Seiten gerastert und
 erkannt, und die Woerter werden die Seite. Kein Handbefehl, kein zweiter
 Anzeigeweg: was herauskommt, ist HTML wie bei jedem anderen Leser.
 
-    st -plain bericht.pdf
+    st --plain bericht.pdf
     st: the PDF has no text layer, reading its pages
     st: page 1 of 3: 5 block(s) read
     ...
@@ -233,7 +233,7 @@ Zeile sie braucht**:
 - Sie holt die Schrift **des Zeichens** (Tabelle in `internal/ocr/models`:
   Noto Sans SC/JP/KR, Arabic, Hebrew, Devanagari, Thai, Georgian, Armenian;
   jede mit Pruefsumme, `.part` + rename) in denselben Ordner wie die
-  OCR-Modelle. `st -fetch-ocr-models` fuellt sie nicht mit, und ein Scan
+  OCR-Modelle. `st --fetch-ocr-models` fuellt sie nicht mit, und ein Scan
   lateinischer Schrift zahlt sie nie.
 - Das PDF bleibt klein, weil pdfkit die Schrift auf die benutzten Zeichen
   schrumpft: 17,8 MB Schrift ergeben 3,4 KB PDF, und `pdftotext` liest `冰`.
@@ -249,7 +249,7 @@ aller Woerter neben der Luecke - und die haben daran keinen Anteil.
 
 Das Aussehen der Seite aendert sich ohnehin nicht: die Textschicht ist unsichtbar
 (Zeichenmodus 3), die Seite ist das Bild. Sichtbar wird der Unterschied nur mit
-`-visible`, dem Pruefmodus fuer die Platzierung.
+`--visible`, dem Pruefmodus fuer die Platzierung.
 
 ### Rechts-nach-links
 
@@ -332,7 +332,7 @@ warten.
 **Cache.** Jede gelesene Seite liegt als JSON im Profilordner (`ocr-cache/`),
 Schluessel: SHA-256 der Dokumentbytes + Seitenzahl + dpi. Ein anderes Dokument
 oder eine andere Aufloesung ist ein anderer Schluessel, ein veraendertes PDF
-also kein alter Text. Abschalten nur ausdruecklich: `st -ocr-cache=false`. Ein
+also kein alter Text. Abschalten nur ausdruecklich: `st --ocr-cache=false`. Ein
 Cache-Treffer braucht die OCR-Modelle nicht einmal zu laden.
 
 Gemessen am Blatt `scan.pdf`: erster Lauf "5 block(s) read", zweiter Lauf

@@ -249,7 +249,7 @@ type MissingError struct {
 }
 
 func (e *MissingError) Error() string {
-	return fmt.Sprintf("OCR models missing in %s: %s - run `st -fetch-ocr-models` (or set SUNTOAD_OCR_MODELS to a folder that has them)",
+	return fmt.Sprintf("OCR models missing in %s: %s - run `st --fetch-ocr-models` (or set SUNTOAD_OCR_MODELS to a folder that has them)",
 		e.Dir, strings.Join(e.Names, ", "))
 }
 

@@ -141,7 +141,7 @@ func IsURL(target string) bool {
 // HTML is the source the page was built from: the bytes the server sent, or the
 // HTML a reader produced from a PDF or a Word file. It is what the document
 // builders (pdfdoc, docx, epub) put into the file, so a headless run can offer
-// the same document as the screen does (-pdf, suntoad-6ao).
+// the same document as the screen does (--pdf, suntoad-6ao).
 func (p *Page) HTML() string { return p.html }
 
 func Load(ctx context.Context, s *fetch.Session, target string, cols int) (*Page, error) {
@@ -295,7 +295,7 @@ func LoadWith(ctx context.Context, s *fetch.Session, target string, cols int, lo
 			// it the file is named as unreadable instead of shown as raw bytes.
 			pc := docread.PandocInUse()
 			if !pc.Supports(want) {
-				return nil, fmt.Errorf("%s: suntoad does not read %s, and pandoc is not available (install pandoc, or drop -no-pandoc)", filepath.Base(path), want)
+				return nil, fmt.Errorf("%s: suntoad does not read %s, and pandoc is not available (install pandoc, or drop --no-pandoc)", filepath.Base(path), want)
 			}
 			say(fmt.Sprintf("reading %s with pandoc", want))
 			page, err := pc.ToHTML(src, want)

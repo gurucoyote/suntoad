@@ -249,20 +249,23 @@ func any2pdfCommand(args []string) bool {
 }
 
 // pdfFlags reads the furniture flags of any2pdf out of the arguments and
-// returns the rest. Small on purpose: -bare, -ua, -tag=false and -lang, the
-// same words html2pdf uses.
+// returns the rest. Small on purpose: --bare, --ua, --tag=false and --lang, the
+// same words html2pdf uses. The single-dash forms stay accepted, as the
+// flag package accepts both.
 func pdfFlags(args []string) (rest []string, opts pdfdoc.Options) {
 	opts.Tagged = true
 	opts.Chrome = pdfdoc.Chrome{Header: true, Footer: true}
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
-		case "-bare":
+		case "-bare", "--bare":
 			opts.Chrome = pdfdoc.Chrome{}
-		case "-ua":
+		case "-ua", "--ua":
 			opts.PDFUA = true
-		case "-tag=false":
+		case "-tag=false", "--tag=false":
 			opts.Tagged = false
-		case "-lang":
+		case "-tag=true", "--tag=true":
+			opts.Tagged = true
+		case "-lang", "--lang":
 			if i+1 < len(args) {
 				opts.FallbackLang = args[i+1]
 				i++
@@ -275,7 +278,7 @@ func pdfFlags(args []string) (rest []string, opts pdfdoc.Options) {
 }
 
 func any2pdfUsage() {
-	fmt.Fprintln(os.Stderr, "usage: st any2pdf [-o FILE] [-ua] [-bare] [-tag=false] [-lang xx] DOCUMENT")
+	fmt.Fprintln(os.Stderr, "usage: st any2pdf [-o FILE] [--ua] [--bare] [--tag=false] [--lang xx] DOCUMENT")
 	fmt.Fprintln(os.Stderr, "  DOCUMENT: PDF, EPUB, DOCX, RTF, Markdown or HTML; the format is read from the bytes")
 	fmt.Fprintln(os.Stderr, "  without -o the PDF is named after the document, next to it")
 }

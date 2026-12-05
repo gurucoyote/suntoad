@@ -74,9 +74,9 @@ func TestAny2PDFWritesATaggedPDF(t *testing.T) {
 	}
 }
 
-// TestPDFFlagsReadsTheSameWordsAsHTML2PDF: -bare, -ua, -tag=false and -lang.
+// TestPDFFlagsReadsTheSameWordsAsHTML2PDF: --bare, --ua, --tag=false and --lang.
 func TestPDFFlags(t *testing.T) {
-	rest, opts := pdfFlags([]string{"a.docx", "-ua", "-tag=false", "-lang", "de", "-bare"})
+	rest, opts := pdfFlags([]string{"a.docx", "--ua", "--tag=false", "--lang", "de", "--bare"})
 	if len(rest) != 1 || rest[0] != "a.docx" {
 		t.Errorf("rest = %v", rest)
 	}

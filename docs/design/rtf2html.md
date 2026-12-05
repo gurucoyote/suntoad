@@ -169,7 +169,7 @@ Status gemeldet, nicht still.
 Markdown-Datei. Danach gilt: h/H, l/L, Tab, Enter und `:savePdf` wirken ohne
 Zusatzcode.
 
-Abnahme: `st -plain datei.rtf` gibt die Absätze, die Überschrift und den Link;
+Abnahme: `st --plain datei.rtf` gibt die Absätze, die Überschrift und den Link;
 mit leerem PATH (kein pandoc) - das ist der Unterschied zu vannevar.
 
 ## Prüfen
@@ -270,7 +270,7 @@ Stufen 1 bis 5 und 7 stehen, Stufe 6 (Bilder) nicht.
 Belegt durch neun Tests mit RTF-Strings und durch zwei echte Gegenläufe mit
 LibreOffice:
 
-- `soffice --headless --convert-to rtf` aus einer docx: `st -plain` gibt
+- `soffice --headless --convert-to rtf` aus einer docx: `st --plain` gibt
   `# Ein Probedokument`, `## Was drinsteht` und die Absätze mit Umlauten,
   bei leerem PATH.
 - `probe.html` über LibreOffice nach RTF: Tabelle mit drei Zeilen erkannt,
@@ -288,7 +288,7 @@ Was der echte Lauf an Fehlern zeigte und was daraus wurde:
 - Die Schriftgröße wurde als `<span>` um die ganze Überschrift gelegt, und damit
   verlor die Zeile ihre Stufe. In Überschriften steht jetzt kein span.
 - Dabei kam ein Fehler des Browsers heraus, nicht des Lesers:
-  `<h1><strong>Text</strong></h1>` verliert in `-plain` das `#`. Eigenes Ticket
+  `<h1><strong>Text</strong></h1>` verliert in `--plain` das `#`. Eigenes Ticket
   `suntoad-2uh`.
 
 Offen: Stufe 6 (Bilder aus `\pict`), und der Rückfluss des Parsers nach akmesh

@@ -58,7 +58,7 @@ func TestRunRejectsABadFlag(t *testing.T) {
 // size check.
 func TestRunReportsAMissingFile(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "fehlt.pdf")
-	code, said := runWith(t, "-file", filepath.Join(t.TempDir(), "gibtsnicht.html"), "-out", out)
+	code, said := runWith(t, "--file", filepath.Join(t.TempDir(), "gibtsnicht.html"), "--out", out)
 	if code != 1 {
 		t.Errorf("exit code %d for a missing file, want 1", code)
 	}
@@ -70,7 +70,7 @@ func TestRunReportsAMissingFile(t *testing.T) {
 	}
 }
 
-// TestTagFlagReachesTheBuilder is the wiring claim of this command: -tag=false
+// TestTagFlagReachesTheBuilder is the wiring claim of this command: --tag=false
 // must produce a PDF without a structure tree, while the default run produces
 // one. Both runs happen here, so "no tree" cannot be confused with "no file".
 func TestTagFlagReachesTheBuilder(t *testing.T) {
@@ -78,7 +78,7 @@ func TestTagFlagReachesTheBuilder(t *testing.T) {
 	dir := t.TempDir()
 
 	tagged := filepath.Join(dir, "getaggt.pdf")
-	code, said := runWith(t, "-file", page, "-out", tagged, "-bare")
+	code, said := runWith(t, "--file", page, "--out", tagged, "--bare")
 	if code != 0 {
 		t.Fatalf("exit code %d for a plain run: %s", code, said)
 	}
@@ -97,26 +97,26 @@ func TestTagFlagReachesTheBuilder(t *testing.T) {
 	}
 
 	untagged := filepath.Join(dir, "offen.pdf")
-	code, said = runWith(t, "-file", page, "-out", untagged, "-bare", "-tag=false")
+	code, said = runWith(t, "--file", page, "--out", untagged, "--bare", "--tag=false")
 	if code != 0 {
-		t.Fatalf("exit code %d with -tag=false: %s", code, said)
+		t.Fatalf("exit code %d with --tag=false: %s", code, said)
 	}
 	data, err = os.ReadFile(untagged)
 	if err != nil {
-		t.Fatalf("no PDF with -tag=false: %v", err)
+		t.Fatalf("no PDF with --tag=false: %v", err)
 	}
 	if !strings.HasPrefix(string(data), "%PDF") || len(data) < 1000 {
-		t.Fatalf("-tag=false wrote no PDF (%d bytes)", len(data))
+		t.Fatalf("--tag=false wrote no PDF (%d bytes)", len(data))
 	}
 	if strings.Contains(string(data), "/StructTreeRoot") {
-		t.Error("-tag=false still wrote a structure tree")
+		t.Error("--tag=false still wrote a structure tree")
 	}
 	if !strings.Contains(said, "tagged=false") {
 		t.Errorf("the report does not say tagged=false: %q", said)
 	}
 }
 
-// TestTheReadFileIsThePage: the text of the file given with -file is the text
+// TestTheReadFileIsThePage: the text of the file given with --file is the text
 // of the PDF. A silent fall-back to testdata/probe.html would still write a
 // valid PDF - with other words. So the word is read back out of the written
 // document through our own reader, never through a byte search in a packed
@@ -124,7 +124,7 @@ func TestTagFlagReachesTheBuilder(t *testing.T) {
 func TestTheReadFileIsThePage(t *testing.T) {
 	page := writePage(t)
 	out := filepath.Join(t.TempDir(), "seite.pdf")
-	if code, said := runWith(t, "-file", page, "-out", out, "-bare"); code != 0 {
+	if code, said := runWith(t, "--file", page, "--out", out, "--bare"); code != 0 {
 		t.Fatalf("exit code %d: %s", code, said)
 	}
 	data, err := os.ReadFile(out)

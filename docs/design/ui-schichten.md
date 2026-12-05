@@ -23,7 +23,7 @@ Was fehlt, ist der Weg dorthin. Heute gibt es ihn dreimal:
 1. `cmd/st/cdpsave.go` - der Lesebildschirm holt `HTML(ctx)` von der Seite (das
    lebende DOM), macht einen Dateinamen aus Titel und Adresse und ruft den
    Schreiber.
-2. `cmd/st/pdfout.go` - der Kopfweg `st -pdf` baut das HTML je nach Weg selbst
+2. `cmd/st/pdfout.go` - der Kopfweg `st --pdf` baut das HTML je nach Weg selbst
    (Engine: Seite lesen und drucken, CDP: lebendes DOM) und ruft denselben
    Schreiber.
 3. `cmd/st/convert.go` - `st any2pdf`, `st any2docx`, `st any2html` holen zuerst
@@ -125,9 +125,9 @@ Diese Punkte sind nicht Meinung, sondern aus dem CDP-Weg gelernt:
    (Byte-Gleichheit ist zu streng - gleiche Seiten, gleiche Woerter, gleiche
    Verweise, wie bei der Gegenkontrolle 2026-11-27).
 3. **`cmd/st` benutzt `doc` und `docout`** (P3). Die drei Stellen
-   (`:savePdf/:saveDocx/:saveHtml`, `-pdf`, `any2*`) rufen denselben Weg; die
+   (`:savePdf/:saveDocx/:saveHtml`, `--pdf`, `any2*`) rufen denselben Weg; die
    alten Helfer in `cmd/st` verschwinden. Beweis: die bestehenden Tests bleiben
-   gruen, und `st any2pdf` auf einer HTML-Datei sowie `st -cdp -pdf` auf
+   gruen, und `st any2pdf` auf einer HTML-Datei sowie `st --cdp --pdf` auf
    derselben Datei liefern dasselbe Ergebnis wie vorher (Messung wie
    `docs/messungen.md`).
 4. **Aufschreiben, was die Naht braucht** (P4). Die Liste oben gehoert neben
@@ -173,12 +173,12 @@ eigene Tests.
 Ticket 3 (`cmd/st` benutzt beide) gebaut:
 
 - `:savePdf`, `:saveDocx`, `:saveHtml` gehen ueber `doc.FromPage` und `docout`
-- `st -pdf` (beide Wege) geht ueber `docout.PDF`
+- `st --pdf` (beide Wege) geht ueber `docout.PDF`
 - `st any2pdf` geht ueber `docout.PDFWith` (Flags und Bilderordner bleiben)
 - `st any2html` und `st any2md` bleiben bei `docread` und schreiben selbst: sie
   geben eine Datei aus, kein Dokument, und brauchen die Bildliste, die
   `doc.Document` nicht traegt. Das ist Absicht, kein Rest.
 
-Beleg, dass es ein Weg ist: `st -pdf /tmp/p1 testdata/probe.html` und
+Beleg, dass es ein Weg ist: `st --pdf /tmp/p1 testdata/probe.html` und
 `st any2pdf testdata/probe.html -o /tmp/p2.pdf` ergeben beide 34684 Bytes mit
 139 Zeichen und einem Verweis.

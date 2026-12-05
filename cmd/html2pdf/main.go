@@ -27,10 +27,10 @@ func run(args []string, stderr *os.File) int {
 	fs.SetOutput(stderr)
 	file := fs.String("file", "testdata/probe.html", "local HTML file")
 	lang := fs.String("lang", "", "language to fall back to when the page names none: sent as Accept-Language, used for /Lang (empty = whatever the page or the server says)")
-	addr := fs.String("url", "", "address to fetch and build instead of -file: the layout then resolves scripts and images over http, which a file cannot")
+	addr := fs.String("url", "", "address to fetch and build instead of --file: the layout then resolves scripts and images over http, which a file cannot")
 	out := fs.String("out", "probe.pdf", "output PDF")
-	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); -tag=false is the negative control")
-	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs -tag (veraPDF has to agree)")
+	tagged := fs.Bool("tag", true, "tag the PDF (structure tree); --tag=false is the negative control")
+	ua := fs.Bool("ua", false, "claim PDF/UA-1 in the XMP metadata; needs --tag (veraPDF has to agree)")
 	langs := fs.Bool("normalize-lang", false, "rewrite lang values into RFC 3066 tags (de_DE becomes de-DE), as PDF/UA 7.2-29 requires; off keeps the page's own values")
 	headings := fs.Bool("normalize-headings", false, "renumber headings so the structure starts at H1 and skips none (PDF/UA 7.4.2-1); off keeps the page's own levels")
 	if err := fs.Parse(args); err != nil {
@@ -68,7 +68,7 @@ func run(args []string, stderr *os.File) int {
 		if p.PDFUA {
 			fmt.Fprintf(stderr, "claimed PDF/UA-1 (pdfuaid:part 1)%s\n", uaNote(*tagged))
 		} else if !*tagged {
-			fmt.Fprintln(stderr, "PDF/UA needs -tag: the structure tree is the point")
+			fmt.Fprintln(stderr, "PDF/UA needs --tag: the structure tree is the point")
 		}
 	}
 	if *langs && *tagged {
@@ -80,11 +80,11 @@ func run(args []string, stderr *os.File) int {
 	return 0
 }
 
-// uaNote says why no claim was written when -ua came with -tag=false: a PDF/UA
+// uaNote says why no claim was written when --ua came with --tag=false: a PDF/UA
 // claim on an untagged document would be a lie, so the option is refused.
 func uaNote(tagged bool) string {
 	if tagged {
 		return ""
 	}
-	return " - refused: -tag=false, PDF/UA needs a structure tree"
+	return " - refused: --tag=false, PDF/UA needs a structure tree"
 }

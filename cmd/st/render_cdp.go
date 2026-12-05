@@ -73,7 +73,7 @@ func (s *cdpSession) HTML(ctx context.Context) (string, error) {
 }
 
 // cdpAddress turns a path on disk into a file:// address. The browser reads
-// addresses, not paths: `st -cdp testdata/probe.html` showed nothing at all
+// addresses, not paths: `st --cdp testdata/probe.html` showed nothing at all
 // before this (measured 2026-11-27).
 func cdpAddress(target string) string {
 	if target == "" || strings.HasPrefix(target, "file://") || browser.IsURL(target) {

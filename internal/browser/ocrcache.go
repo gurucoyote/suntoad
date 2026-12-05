@@ -21,7 +21,7 @@ import (
 	"suntoad/profile"
 )
 
-// NoOCRCache switches the page cache off. cmd/st sets it from -ocr-cache=false;
+// NoOCRCache switches the page cache off. cmd/st sets it from --ocr-cache=false;
 // nothing else should have to.
 var NoOCRCache bool
 

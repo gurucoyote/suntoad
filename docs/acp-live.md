@@ -6,10 +6,10 @@ Server kann und was der naechste echte Client-Schritt ist.
 
 ## Wie man es startet
 
-    st -ai live:lait            # lait acp, lokal
-    st -ai live:lait@linux      # lait acp ueber ssh auf einem anderen Rechner
-    st -ai live:hermes          # hermes acp, lokal, wie bisher
-    st -ai live:hermes@linux    # hermes acp ueber ssh
+    st --ai live:lait            # lait acp, lokal
+    st --ai live:lait@linux      # lait acp ueber ssh auf einem anderen Rechner
+    st --ai live:hermes          # hermes acp, lokal, wie bisher
+    st --ai live:hermes@linux    # hermes acp ueber ssh
 
 `acpCommand` in `cmd/st/live.go` bildet den Namen auf das Programm ab: alles
 andere als `hermes` und `claude` wird als Kommandoname genommen und mit `acp`
@@ -18,7 +18,7 @@ Zeile Code, nur ein Programm, das ACP spricht.
 
 Wenn `lait` nicht im PATH liegt:
 
-    SUNTOAD_ACP_CMD='/root/lait/lait acp' st -ai live:lait
+    SUNTOAD_ACP_CMD='/root/lait/lait acp' st --ai live:lait
 
 `SUNTOAD_ACP_CMD` gewinnt immer, auch gegen ssh-Ziele. Gut fuer Spuren.
 
@@ -71,7 +71,7 @@ Wenn `lait` nicht im PATH liegt:
 - Handshake: `initialize` meldet `loadSession: true`,
   `promptCapabilities.text/image/embeddedContext`,
   `sessionCapabilities.list`.
-- Ein Zug, drei Aufrufe: `st -ai live:lait` startet, `session/new` legt eine
+- Ein Zug, drei Aufrufe: `st --ai live:lait` startet, `session/new` legt eine
   gespeicherte Sitzung an, `session/prompt` liefert Chunks und dann
   `stopReason: end_turn`.
 - Fortsetzen nach Neustart: dieselbe Kennung, `session/load` spielt die
@@ -159,7 +159,7 @@ Reihenfolge nach Nutzen fuer einen blinden Leser:
 - Ein Modell-Client fuer Werkzeuge entsteht in lait aus derselben Konfiguration
   wie die REPL. Fehlt der Schluessel, scheitern Werkzeuge, die ein Modell
   brauchen, erst beim Aufruf.
-- Bei `-ai live:lait@host` laeuft `bash -lc 'exec lait acp'`, damit
+- Bei `--ai live:lait@host` laeuft `bash -lc 'exec lait acp'`, damit
   `~/.local/bin` im PATH ist. Ohne Login-Shell findet ssh das Programm nicht.
 - Zwei Sitzungen, eine Wahrheit: `sessionId` ist bei lait der Sitzungsname. Wer
   ihn selbst vergibt (`_meta.sessionName`), kann eine Sitzung ueber Neustarts

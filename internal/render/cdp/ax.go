@@ -245,7 +245,7 @@ type domNode struct {
 	Children   []domNode `json:"children"`
 }
 
-// Text is the page as one block, the way -plain prints it.
+// Text is the page as one block, the way --plain prints it.
 func Text(lines []Line) string {
 	var b strings.Builder
 	for _, l := range lines {
