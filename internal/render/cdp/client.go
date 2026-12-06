@@ -1,3 +1,9 @@
+// Copied between suntoad and kuhl; COPIES.txt and scripts/cdp-sync.sh hold the
+// arrangement. Edit here only together with a push or pull: TestCopiesAreMarked
+// compares the hash with the other repository's copy.
+//
+// Keep this file free of suntoad and of kuhl types so it stays copyable.
+
 package cdp
 
 import (

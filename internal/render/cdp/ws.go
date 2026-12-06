@@ -1,3 +1,9 @@
+// Copied between suntoad and kuhl; COPIES.txt and scripts/cdp-sync.sh hold the
+// arrangement. Edit here only together with a push or pull: TestCopiesAreMarked
+// compares the hash with the other repository's copy.
+//
+// Keep this file free of suntoad and of kuhl types so it stays copyable.
+
 // Package cdp reads a page through the Chrome DevTools Protocol: it attaches to
 // an already running browser (Obscura or Chrome), navigates, and turns the
 // accessibility tree into lines of text.
