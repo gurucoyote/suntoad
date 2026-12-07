@@ -82,6 +82,13 @@ gemessen ("Hallo Welt", "Zweite Zeile" kommen zurueck). Umgestellt sind
 Doku verschwunden. Die alten Messzahlen in `docs/messungen.md` bleiben als
 damalige Messung stehen, mit Hinweis.
 
+Auch die History ist bereinigt: `git filter-repo --path testdata/cards
+--invert-paths` entfernte die Bilddateien, `--replace-text` die Kartentexte
+(wehrhafter Freund, bekraeftigen, vielfrass, das gespiegelte Wort). Belegt: 0
+Bytes PNG und 0 Treffer der Texte in allen 3772 Objekten, Commit-Zahl 379,
+`.git` 21,9 MB. Sicherung vorher:
+/root/suntoad-bundles/vor-karten-geschichte-2026-12-07.bundle.
+
 ## Offene Tickets
 
 Stand 2026-12-07 (bd list):
