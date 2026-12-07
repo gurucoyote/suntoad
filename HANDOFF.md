@@ -80,6 +80,23 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Arbeitsbaum, daneben die Aenderung aus der zweiten Sitzung (Engine als
   fremdes Modul, joshua als Bazaarat-Figur); beide noch nicht committet,
   damit fremde Arbeit nicht in diesem Commit landet.
+- 2026-12-07, 20:15: Fortsetzen einer Sitzung, die nicht in st entstand,
+  scheiterte mit "acp: Internal error (-32603)". Ursache steht in hermes'
+  eigenem Log: "an editor policy is only accepted from an ACP launch, not
+  cli" - hermes nimmt die MCP-Werkzeugliste nur fuer Sitzungen an, die
+  selbst ueber ACP begannen; eine CLI-Sitzung lehnt sie als invalid_params
+  ab, waehrend die Antwort nur "Internal error" nennt. rpcError liest jetzt
+  data.details (acp.InvalidParams), und resume wiederholt den Aufruf einmal
+  ohne die Server: die Sitzung behaelt ihre eigenen Werkzeuge, sts fehlen,
+  und die Statuszeile sagt es. Belegt: internal/acp/resume_test.go
+  (Fake-Agent am Draht: mit Servern invalid_params, ohne geht es durch),
+  von Hand gegen hermes acp (source='cli': -32603 mit Servern, OK ohne) und
+  von Martin in der echten Sitzung (die vom 5.12. liess sich fortsetzen).
+  Folge fuer spaeter: einer bestehenden Sitzung lassen sich keine Werkzeuge
+  nachreichen. Ein generischer Server (help/run wie roderiks agent_help und
+  agent_run) braucht dafuer eine feste Adresse in hermes' Konfiguration,
+  also einen dauerhaft laufenden Endpunkt. Martins Richtung vom 07.12.,
+  20:14; Entwurf noch nicht geschrieben, nichts gebaut.
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,

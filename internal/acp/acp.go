@@ -10,8 +10,10 @@ package acp
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -91,11 +93,23 @@ type response struct {
 }
 
 type rpcError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	Code    int             `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data"`
 }
 
 func (e *rpcError) Error() string { return fmt.Sprintf("acp: %s (%d)", e.Message, e.Code) }
+
+// InvalidParams says whether the agent turned the call down because of its
+// parameters. The message alone does not tell: the server wraps it as
+// "Internal error", the reason only travels in data.details.
+func InvalidParams(err error) bool {
+	var e *rpcError
+	if !errors.As(err, &e) {
+		return false
+	}
+	return bytes.Contains(e.Data, []byte(`"invalid_params"`))
+}
 
 // Start runs the agent and begins reading its messages.
 func Start(ctx context.Context, h Handler, name string, args ...string) (*Client, error) {

@@ -172,13 +172,16 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 			go func() {
 				lctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 				defer cancel()
-				err := a.resume(lctx, cl, harness, sid, cwd)
+				note, err := a.resume(lctx, cl, harness, sid, cwd)
 				live.mu.Lock()
 				live.loading = false
 				live.mu.Unlock()
 				if err != nil {
 					a.noteTo(live, fmt.Sprintf("fortsetzen meldet: %v", err))
 					return
+				}
+				if note != "" {
+					a.noteTo(live, note)
 				}
 				a.noteTo(live, "session continued")
 			}()
@@ -897,18 +900,32 @@ func (a *app) continueSession(cols int) {
 
 // resume attaches to a stored session with whichever method the harness speaks.
 // hermes has resume (and answers with the live id), Claude has load.
-func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd string) error {
+func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd string) (string, error) {
+	servers := a.startMCP()
 	if strings.HasPrefix(harness, "hermes") {
-		live, err := cl.Resume(ctx, sid, cwd, a.startMCP())
+		live, err := cl.Resume(ctx, sid, cwd, servers)
+		note := ""
+		if err != nil && len(servers) > 0 && acp.InvalidParams(err) {
+			// hermes takes an editor MCP policy only for a session it opened from
+			// ACP itself; a session created by the CLI is refused as invalid
+			// parameters ("an editor policy is only accepted from an ACP launch,
+			// not cli"). Without the list the session keeps the servers it had, so
+			// the conversation goes on - only without st's own tools
+			// (Martin, 07.12.).
+			live, err = cl.Resume(ctx, sid, cwd, nil)
+			if err == nil {
+				note = "session continued without the browser tools: it did not start in st"
+			}
+		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		a.live.mu.Lock()
 		a.live.sid = live
 		a.live.mu.Unlock()
-		return nil
+		return note, nil
 	}
-	return cl.Load(ctx, sid, cwd, a.startMCP())
+	return "", cl.Load(ctx, sid, cwd, servers)
 }
 
 // liveName is what the buffer is called: the target as it was given.
