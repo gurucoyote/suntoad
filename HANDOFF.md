@@ -117,6 +117,12 @@ Entschieden und gebaut, nach dem Vorbild von akmesh und kuhl:
 Noch offen: erster Push (auf Zuruf), ein Frisch-Clone-Beweis im Container ohne
 lokalen Modulcache, und ob danach ein Release-Tag gesetzt wird.
 
+Veröffentlicht am 2026-12-07: https://github.com/gurucoyote/suntoad (public,
+Master gepusht). Der erste CI-Lauf (workflow_dispatch, 4 Jobs) war gruen:
+gofmt/vet/test 2 min 40, die drei Binaries je rund eine Minute; die Aktionen
+stehen auf checkout/setup-go/upload-artifact v7, weil v4 und v5 die
+Node-20-Abschaltung als Warnung meldeten.
+
 Frisch-Klon-Beweis (2026-12-07, 14:10): `git clone` des Repos nach /tmp/frisch,
 dann mit leerem GOPATH, GOMODCACHE und GOCACHE:
 
