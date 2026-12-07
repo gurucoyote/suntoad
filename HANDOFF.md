@@ -117,6 +117,22 @@ Entschieden und gebaut, nach dem Vorbild von akmesh und kuhl:
 Noch offen: erster Push (auf Zuruf), ein Frisch-Clone-Beweis im Container ohne
 lokalen Modulcache, und ob danach ein Release-Tag gesetzt wird.
 
+Frisch-Klon-Beweis (2026-12-07, 14:10): `git clone` des Repos nach /tmp/frisch,
+dann mit leerem GOPATH, GOMODCACHE und GOCACHE:
+
+    go mod download                  # holt Go 1.27.4 und alle Module neu
+    scripts/apply-pdfkit-patch.sh    # "applied to .../pdfkit@v0.26.0"
+    go build ./...                   # rc 0
+    go vet ./...                     # rc 0
+    go test ./...                    # rc 0, nur ocrtest hat keine Tests
+    scripts/build.sh                 # "already applied", drei Binaries
+    ./st --plain testdata/probe.html # 23 Zeilen, rc 0
+
+`git status` im Klon bleibt leer: der Patch lebt im Modulcache, nicht im Repo.
+Damit ist der frühere Blocker (Engine per `replace`, pdfkit-Patch) für einen
+fremden Rechner erledigt. Dauer bis zum ersten fertigen Build: gut vier
+Minuten, fast alles davon Toolchain- und Modul-Download.
+
 ## Offene Tickets
 
 Stand 2026-12-07 (bd list):
