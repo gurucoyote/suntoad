@@ -9,6 +9,7 @@ import (
 	"suntoad/internal/ocr/cv"
 	"suntoad/internal/ocr/imgx"
 	ocrmodels "suntoad/internal/ocr/models"
+	"suntoad/internal/ocrtest"
 )
 
 // modelDir returns the folder holding det_small.onnx, rec_small.onnx and
@@ -44,9 +45,9 @@ func openTestEngine(t *testing.T) *Engine {
 	return e
 }
 
-func TestLinesOnCardOne(t *testing.T) {
+func TestLinesOnAPicture(t *testing.T) {
 	e := openTestEngine(t)
-	m, err := imgx.Load("../../../testdata/cards/card-01.png")
+	m, err := imgx.Load(ocrtest.TextPNG(t, "Hallo Welt", "Zweite Zeile"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,15 +55,15 @@ func TestLinesOnCardOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines) < 3 {
-		t.Fatalf("got %d lines, want at least 3", len(lines))
+	if len(lines) < 2 {
+		t.Fatalf("got %d lines, want at least 2", len(lines))
 	}
 	var text strings.Builder
 	for _, l := range lines {
 		text.WriteString(l.Text + "\n")
 	}
-	if !strings.Contains(text.String(), "Hallo") {
-		t.Fatalf("expected the top line of card 01, got:\n%s", text.String())
+	if !strings.Contains(text.String(), "Hallo Welt") {
+		t.Fatalf("expected the drawn line, got:\n%s", text.String())
 	}
 }
 
@@ -72,7 +73,7 @@ func TestLinesOnCardOne(t *testing.T) {
 // tautology.
 func TestOwnPostProcessMatchesIngot(t *testing.T) {
 	e := openTestEngine(t)
-	m, err := imgx.Load("../../../testdata/cards/card-02.png")
+	m, err := imgx.Load(ocrtest.TextPNG(t, "Hallo Welt", "Zweite Zeile"))
 	if err != nil {
 		t.Fatal(err)
 	}

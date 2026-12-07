@@ -49,7 +49,8 @@ Drittel davon):
     dict: character_dict aus der inference.yml des rec-Repos, 18.708 Zeichen
           (enthält ä ö ü ß)
 
-Karte `testdata/cards/card-01.png` (599x993 px): fünf Blöcke, Ausrichtungen
+Damalige Karte (`testdata/cards/card-01.png`, 599x993 px, am 2026-12-07 aus dem
+Repo entfernt): fünf Blöcke, Ausrichtungen
 0/90/180 Grad richtig, Umlaute richtig, 2,2 s. Ohne Modelle bricht es sauber ab:
 `engine: detector: open det_small.onnx: no such file or directory`.
 
@@ -93,7 +94,7 @@ Copyright-Zeile, ingot steht unverändert in `go.mod` (Modul-Cache, kein Patch).
 Übertragen sind `engine`, `cv`, `imgx` und `blocks`: reine Rechnung ohne
 Projektkenntnis, genau der Zuschnitt, den `nav/` schon hat ("bauen, um es zu
 verschieben"). Importpfade sind auf `suntoad/internal/ocr/...` umgeschrieben,
-das Testbild `testdata/cards/` und die Modellprüfung
+das Testbild (heute zeichnet es `internal/ocrtest` im Test) und die Modellprüfung
 (`SUNTOAD_OCR_MODELS`) sind mitgekommen.
 
 Textlayer mit pdfkit statt fpdf: pdfkit kann das Nötige bereits -
@@ -182,8 +183,8 @@ Scan bleibt sichtbar, der Text liegt unsichtbar darunter, wie bei FineReader.
     st --plain mit-text.pdf                     # der Browser liest das Ergebnis
 
 Gemessen an `/root/ohkr/gohkr/testdata/pdf/karte-01.pdf` und
-`testdata/cards/card-01.png`: 1 Seite, 5 Bloecke, 10 Zeilen, danach findet
-pdftotext "Hallo Welt" und "Dritte Zeile", die Schrift steht
+`testdata/cards/card-01.png` (beide nicht mehr im Repo): 1 Seite, 5 Bloecke, 10 Zeilen, danach findet
+pdftotext den Kartentext samt Umlauten, die Schrift steht
 eingebettet mit ToUnicode, und `st --plain` gibt den Text als Seite aus.
 
 ## OCR im Lesepfad (2026-11-25, suntoad-o80)

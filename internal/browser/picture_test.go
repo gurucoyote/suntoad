@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"suntoad/fetch"
+	"suntoad/internal/ocrtest"
 )
 
 // TestPictureTextReadsAPicture: the words in an image arrive as HTML paragraphs,
@@ -18,11 +19,7 @@ func TestPictureTextReadsAPicture(t *testing.T) {
 	t.Setenv("SUNTOAD_STATE_HOME", t.TempDir())
 	NoOCRCache = false
 	defer func() { NoOCRCache = false }()
-	abs, err := filepath.Abs("../../testdata/cards/card-01.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := "file://" + abs
+	addr := "file://" + ocrtest.TextPNG(t, "Hallo Welt", "Zweite Zeile")
 	var said []string
 	html, err := PictureText(context.Background(), fetch.New(), addr, func(msg string) { said = append(said, msg) })
 	if err != nil {

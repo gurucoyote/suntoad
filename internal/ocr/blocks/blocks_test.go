@@ -110,7 +110,7 @@ func TestAnalyseWithoutRotationFails(t *testing.T) {
 
 func TestDedupeDropsTheShorterTwin(t *testing.T) {
 	blocks := []Block{
-		{Box: [4]int{0, 0, 100, 100}, Lines: []string{"Hallo Welt", "Zweite Zeile", "dritte zeile"}},
+		{Box: [4]int{0, 0, 100, 100}, Lines: []string{"Hallo Welt", "Zweite Zeile", "Dritte Zeile"}},
 		{Box: [4]int{0, 0, 100, 60}, Lines: []string{"Hallo Welt", "Zweite Zeile"}},
 	}
 	got := dedupe(blocks)

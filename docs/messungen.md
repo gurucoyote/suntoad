@@ -1407,7 +1407,9 @@ Konfiguration geschnitten und gegen die Prüfsumme gehalten.
 
 ## Abnahme gegen gohkr (2026-11-25, suntoad-2g7.8)
 
-Die Uebernahme soll bewiesen sein, nicht behauptet. Befehl fuer die Karten:
+Die Uebernahme soll bewiesen sein, nicht behauptet. (Hinweis 2026-12-07: die
+Karten sind aus dem Repo entfernt, das Skript mit ihnen; die Zahlen bleiben als
+damalige Messung stehen.) Befehl fuer die Karten:
 
     python3 scripts/abnahme-cards.py
 
@@ -1483,7 +1485,7 @@ Eine Karte als textfreies PDF (Bild auf einer Seite, keine Beschriftung,
     st -plain -cols 60 scan.pdf
     st: the PDF has no text layer, reading its pages
     st: page 1 of 1: 5 block(s) read
-    Hallo Welt Zweite Zeile . Dritte Zeile .
+    Hallo Welt Zweite Zeile Dritte Zeile
     ...
 
 Eine Seite, 5 Bloecke, 1,8 s im Test (`TestScannedPDFIsReadWithoutAsking`), mit

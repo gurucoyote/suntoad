@@ -13,6 +13,7 @@ import (
 
 	"suntoad/fetch"
 	ocrmodels "suntoad/internal/ocr/models"
+	"suntoad/internal/ocrtest"
 	"suntoad/internal/pdfdoc"
 )
 
@@ -20,11 +21,8 @@ import (
 // is what a scanner gives, and it is the input this path is for.
 func scannedPDF(t *testing.T) string {
 	t.Helper()
-	png, err := filepath.Abs("../../testdata/cards/card-01.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	html := `<html><body style="margin:0"><img src="file://` + png + `" style="width:100%"></body></html>`
+	picture := ocrtest.TextPNG(t, "Hallo Welt", "Zweite Zeile")
+	html := `<html><body style="margin:0"><img src="file://` + picture + `" style="width:100%"></body></html>`
 	out := filepath.Join(t.TempDir(), "scan.pdf")
 	// No chrome: a running title and a page number are text, and a page with
 	// text is not scanned.
@@ -86,14 +84,14 @@ func TestScannedPDFIsReadWithoutAsking(t *testing.T) {
 // text anywhere, which is what a scanner gives.
 func scannedPDFPages(t *testing.T, n int) string {
 	t.Helper()
-	f, err := os.Open("../../testdata/cards/card-01.png")
+	f, err := os.Open(ocrtest.TextPNG(t, "Hallo Welt", "Zweite Zeile"))
 	if err != nil {
-		t.Fatalf("card: %v", err)
+		t.Fatalf("picture: %v", err)
 	}
 	defer f.Close()
 	img, err := png.Decode(f)
 	if err != nil {
-		t.Fatalf("card: %v", err)
+		t.Fatalf("picture: %v", err)
 	}
 	doc := pdfkit.New(pdfkit.Options{Producer: "suntoad", Compress: true})
 	for range n {

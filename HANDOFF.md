@@ -68,7 +68,19 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 
 Martins Entscheidungen zur Veröffentlichung (2026-12-07): die Tickets in
 `.beads/` bleiben versioniert, `gc@testbild.tv` und der Name Guru Coyote bleiben
-in der History, die drei Karten in `testdata/cards/` müssen raus.
+in der History, die drei Karten in `testdata/cards/` sind entfernt.
+
+## Karten entfernt (2026-12-07)
+
+Die drei PNGs samt der beiden Referenzdateien (`.rusto.json`, `.want.json`)
+sind weg, auch `scripts/abnahme-cards.py`. Statt eines fremden Kartenscans
+zeichnet `internal/ocrtest` das Testbild im Test (`TextPNG`): weisses Blatt,
+zwei Zeilen Text, vierfach vergroessert - genug fuer den Detektor, wie
+gemessen ("Hallo Welt", "Zweite Zeile" kommen zurueck). Umgestellt sind
+`internal/ocr/engine`, `internal/browser` (picture, ocr_read) und
+`cmd/stocr`; die Texte der Karte sind auch aus `internal/ocr/blocks` und der
+Doku verschwunden. Die alten Messzahlen in `docs/messungen.md` bleiben als
+damalige Messung stehen, mit Hinweis.
 
 ## Offene Tickets
 

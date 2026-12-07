@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	ocrmodels "suntoad/internal/ocr/models"
+	"suntoad/internal/ocrtest"
 )
 
 // TestParsePages: the range is what a person types, and a range that does not
@@ -60,17 +61,17 @@ func TestScanBecomesReadableText(t *testing.T) {
 		t.Skipf("%v", err)
 	}
 	out := filepath.Join(t.TempDir(), "scan.pdf")
-	if err := run("../../testdata/cards/card-01.png", out, 300, false, ""); err != nil {
+	if err := run(ocrtest.TextPNG(t, "Hallo Welt"), out, 300, false, ""); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	text, err := exec.Command("pdftotext", out, "-").Output()
 	if err != nil {
 		t.Fatalf("pdftotext: %v", err)
 	}
-	if !strings.Contains(string(text), "Hallo") {
+	if !strings.Contains(string(text), "Hallo Welt") {
 		t.Errorf("the recognised text is not in the written PDF:\n%s", text)
 	}
-	if info, err := os.Stat(out); err != nil || info.Size() < 10000 {
+	if info, err := os.Stat(out); err != nil || info.Size() < 2000 {
 		t.Errorf("the written PDF is suspiciously small: %v, %v", info, err)
 	}
 }
