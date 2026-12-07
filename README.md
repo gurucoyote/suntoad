@@ -11,29 +11,34 @@ Commit-Texte tragen ihn noch, der Code nicht mehr.
 
 ## Stand
 
-Das Projekt ist am 2026-11-19 aus dem Startpad gezogen. Fertig ist das erste
-nutzbare Artefakt: `cmd/html2pdf` schreibt ein getaggtes PDF aus HTML, seit
-dem 2026-11-19 auch mehrseitig; die Schnitte fallen zwischen Zeilen, nie
-innerhalb einer. Die Textschicht `textlayer` steht ebenfalls: sie liest aus
-dem Paint-Strom eines fertigen Layouts die Zeilen in Lesereihenfolge, die
-Blöcke mit Rolle und Überschriftsebene, die Links mit Ziel und die Kandidaten
-für Seitenumbrüche. Der Browser ist seit dem 2026-11-19 benutzbar: `cmd/st`
-holt eine Seite, legt sie auf die Terminalbreite aus und zeigt den Text, mit
-Links zum Folgen und Verlauf zurück.
+Das Projekt ist am 2026-11-19 aus dem Startpad gezogen. Seither ist mehr
+dazugekommen als der erste Artefakt:
 
-- Erster Artefakt, gemessen: siehe `docs/messungen.md`.
-- Vier Ansichten (`read`, `md`, `html`, `article`) und ein zweiter Renderer
-  (Obscura über CDP, auf Anfrage): siehe unten.
-- Dokumente bauen alle Wege über eine Naht (`internal/doc`, `internal/docout`):
-  `docs/design/ui-schichten.md`.
-- Plan und Stufen für das getaggte PDF: `docs/design/tagged-pdf.md`.
-- Ziel, Aufbau und Grenzen des Browsers: `docs/design/terminal-browser.md`.
-- Wo es weitergeht: `HANDOFF.md`, Tickets im Repo (bd, Prefix `suntoad`).
+- `cmd/html2pdf` schreibt ein getaggtes PDF aus HTML, auch mehrseitig; die
+  Schnitte fallen zwischen Zeilen, nie innerhalb einer.
+- `textlayer` liest aus dem Paint-Strom eines fertigen Layouts die Zeilen in
+  Lesereihenfolge, die Blöcke mit Rolle und Überschriftsebene, die Links mit
+  Ziel und die Kandidaten für Seitenumbrüche.
+- `cmd/st` ist der Browser: Seite holen, auf die Terminalbreite auslegen, Text
+  zeigen, Links folgen, Verlauf zurück, Formulare ausfüllen, Dokumente sichern.
+  Vier Ansichten, mehrere Puffer, ein Shell-Puffer, ein kleiner Editor.
+- `cmd/stocr` macht aus einem Scan ein PDF mit unsichtbarer Textschicht; der
+  Browser liest Bilder und Scans mit denselben Modellen.
+- `st any2html`, `any2pdf` und `any2md` lesen PDF, EPUB, DOCX, RTF, Markdown
+  und HTML und schreiben eines der drei Ziele.
+- Ein zweiter Renderer über das DevTools-Protokoll (Obscura oder Chrome) liest
+  Seiten mit JavaScript.
+- Gespeicherte Agent-Gespräche lassen sich im Browser lesen.
+
+Zahlen und Messungen stehen in `docs/messungen.md`, die Pläne in `docs/design/`.
+Wo es weitergeht: `HANDOFF.md` und die Tickets im Repo (bd, Prefix `suntoad`).
 
 ## Der Browser
 
     go run ./cmd/st https://de.wikipedia.org/wiki/Terminalemulator
     go run ./cmd/st --profile arbeit https://beispiel.de/   # eigenes Profil
+    go run ./cmd/st testdata/probe.html                     # lokale Datei
+    go run ./cmd/st --plain testdata/probe.html             # nur Text, kein Vollbild
 
 Markdown-Dateien liest der Browser wie eine Webseite: `st README.md`.
 Überschriften, Listen und Links funktionieren mit denselben Tasten, auch ein
@@ -41,30 +46,96 @@ Verweis auf eine andere `.md`-Datei lässt sich mit Enter öffnen. Das
 YAML-Frontmatter fällt weg, `lang: de` wandert ins Dokument, und die
 Sprungmarken behalten Umlaute (`#erste-überschrift`).
 
-Befehle nach einem Doppelpunkt:
+Ein paar Schalter, die ein Leser braucht:
+
+    --plain              Text statt Vollbild
+    --read               nur der Artikel (Kurzform für --display article)
+    --display <name>     read, md, html, article
+    --cols <n>           Breite in Spalten (0 = Terminalbreite)
+    --profile <name>     eigenes Profil (Vorgabe: default)
+    --ua <agent>         User-Agent, den die Seite zu sehen bekommt
+    --timeout <dauer>    Zeit für Holen und Auslegen (Vorgabe 1m)
+    --cdp                die Seite mit dem Headless-Browser lesen
+    --pdf <datei>        ein getaggtes PDF der Seite schreiben und beenden
+    --ai <name>          ein gespeichertes Agent-Gespräch öffnen
+    --fetch-ocr-models   die OCR-Modelle holen und prüfen, dann beenden
+
+### Tasten
+
+    j k, Pfeile          Zeile abwärts, aufwärts
+    Leertaste, b         Seite abwärts, Seite aufwärts
+    gg, G                Anfang, Ende
+    h, H                 nächste, vorherige Überschrift
+    1 bis 6              nächste Überschrift dieser Stufe
+    ! bis &              vorherige Überschrift dieser Stufe (Shift+1..6)
+    l, L                 nächste, vorherige Liste
+    e, E                 nächstes, vorheriges Eingabefeld
+    Tab, Shift+Tab       nächster, vorheriger Link
+    Enter                Link folgen oder Feld bearbeiten (und abschicken;
+                         bei Feldern ohne Formular gibt die Taste der Seite
+                         das Enter, das sie erwartet)
+    Shift+Enter          Link in einem neuen Puffer öffnen
+    S                    Formular mit den dastehenden Werten abschicken
+    B, F                 zurück, vor
+    v                    der Verlauf; dd löscht eine Zeile daraus
+    /, ?                 vorwärts, rückwärts suchen
+    n, N                 nächster Treffer, voriger Treffer
+    R                    den Quelltext der Datei zeigen
+    i                    den Text bearbeiten
+    V                    Auswahl beginnen, y schreibt sie weg
+    o                    den Text im Bild dieser Zeile lesen
+    r                    die nächsten Seiten eines Scans lesen
+    q                    beendet
+
+### Befehle nach dem Doppelpunkt
 
     :open <adresse>    oder einfach :<adresse> - eine Seite laden
-    :reload            die Seite neu laden (auch r)
+    :open              ohne Adresse: der Dateibrowser; Enter öffnet, Esc schließt
+    :fzopen <wort>     Dateien unter dem Verzeichnis unscharf suchen und öffnen
+    :reload            die Seite neu laden (auch r, :e)
     :prev [n], :next [n]   n Seiten zurück oder vor (Vorgabe 1)
     :removeHistory     den Verlauf ganz löschen (auch rh)
-    :saveHtml <datei>  den Quelltext sichern
-    :savePdf <datei>   ein getaggtes PDF sichern
+    :saveHtml <datei>  den Quelltext sichern (auch :sh)
+    :savePdf <datei>   ein getaggtes PDF sichern (auch :sp)
     :saveDocx <datei>  ein Word-Dokument sichern, mit Bildern und Schriften
     :saveEpub <datei>  ein EPUB-Buch sichern, mit Bildern, Schriften und Inhalt
+    :saveImage <datei> das Bild unter dem Cursor sichern (auch :si)
     :display [name]    die Ansicht wechseln: read, md, html, article
-    :help              die Liste der Befehle
-    :quit              beenden
+    :linklist          alle Links mit Nummern; Enter springt zu einem
+    :fields            alle Eingabefelder mit Nummern; Enter springt zu einem
+    :fv [wort]         Filteransicht: nur passende Zeilen, drei Zeilen Umgebung
+    :fvr [muster]      dasselbe mit einem regulären Ausdruck, :fvf unscharf
+    :fc <n>            wie viele Zeilen Umgebung die Filteransicht zeigt
+    :fzs [wort]        unscharfe Suche im Dokument
+    :s <zeile>         zu einer Zeilennummer springen; ohne Zahl die Position
+    :raw               den Quelltext zeigen (auch R)
+    :status            die letzten Meldungen als Liste (auch :sl)
+    :pandoc [full]     ob pandoc da ist und welche Formate es liest
+    :cdp [on|off]      die Seite mit dem Headless-Browser lesen oder zurück
+    :help              die Liste der Befehle (auch h)
+    :quit              beenden (auch q)
 
-Ohne Dateinamen nehmen saveHtml, savePdf, saveDocx und saveEpub den Titel der Seite.
+Ohne Dateinamen nehmen saveHtml, savePdf, saveDocx und saveEpub den Titel der
+Seite, saveImage den Namen aus der Bildadresse.
 
-## Formulare
+### Puffer
 
-Textfelder, Passwortfelder, Kästchen, Auswahlknöpfe, Auswahllisten und Knöpfe
-werden gelesen und ausgefüllt; Enter auf einem Feld fragt den Wert ab und sendet
-das Formular. Eine Auswahlliste fragt den Text der Wahl, eine Mehrfachauswahl
-fragt Zahlen mit Komma (`1,3`) und zeigt danach alle gewählten Werte in der
-Zeile. Ein Dateifeld fragt einen Pfad auf diesem Rechner und schickt die Datei
-als multipart mit.
+Ein Puffer ist eine Seite, und es können mehrere offen sein.
+
+    :ls                die Puffer als Liste (auch :buffers)
+    :b <nr|name>       zu einem Puffer wechseln; :bn und :bp blättern weiter
+    :onew <adresse>    eine Seite in einem neuen Puffer laden
+    :share [off]       diesen Puffer für andere Sitzungen freigeben
+
+### Shell-Puffer und Editor
+
+`:sh <befehl>` legt einen Puffer an, in dem ein Befehl läuft; seine Ausgabe ist
+die Seite. Darin führt `:!<befehl>` aus, `:jobs` zeigt Angehaltenes und `:fg`
+holt es zurück.
+
+Im Editor schreibt `:w <datei>` den Text, `:w >>datei` hängt an, `:w !befehl`
+schickt den Puffer an einen Befehl (er läuft wirklich), `:new` öffnet einen
+leeren Textpuffer, und `:pa` hängt einen Registerinhalt an eine Datei.
 
 ## Ansichten
 
@@ -82,33 +153,103 @@ laden, und `:display` allein schaltet der Reihe nach weiter:
 Ohne Bildschirm druckt `--plain --display <name>` dieselben Ansichten als Text,
 `--plain --read` ist die Kurzform für `--display article`.
 
-Was in der Artikelansicht gilt: die Auswahl kommt aus dem Seiteninhalt (ein
-Port von Mozillas Readability), und eine Notbremse gehört dazu. Bleibt weniger
-als vierzig Prozent der Wörter der Seite übrig, gilt die Auswahl als Fehlgriff
-und die ganze Seite bleibt stehen - der Bildschirm sagt dann, dass die
-Extraktion zu wenig behalten hat ("extraction kept too little of the page"). Eine Seite, die fast nur aus
-Navigation besteht, hat so immer die Navigation als "Artikel"; Menge ist keine
-Richtigkeit. `:display read` bringt die ganze Seite zurück, weil die Ansicht nur
-die Anzeige betrifft und das HTML der Seite unberührt bleibt.
+Die Auswahl für die Artikelansicht kommt aus dem Seiteninhalt (ein Port von
+Mozillas Readability), und eine Notbremse gehört dazu. Bleibt weniger als
+vierzig Prozent der Wörter der Seite übrig, gilt die Auswahl als Fehlgriff und
+die ganze Seite bleibt stehen; der Bildschirm sagt dann, dass die Extraktion zu
+wenig behalten hat ("extraction kept too little of the page"). Eine Seite, die
+fast nur aus Navigation besteht, hat so immer die Navigation als Artikel, denn
+Menge ist keine Richtigkeit. `:display read` bringt die ganze Seite zurück,
+weil die Ansicht nur die Anzeige betrifft und das HTML der Seite unberührt
+bleibt.
 
 Formeln werden in den Textansichten zu LaTeX (`$\sqrt{\frac{1}{2}}$` statt
-`σ2=9+1+8`), weil eine Formel als Zeichenkette keine Formel mehr ist; eine
+`σ2=9+1+8`), weil eine Formel als Zeichenkette keine Formel mehr ist. Eine
 Tabelle, die breiter ist als das Fenster, wird senkrecht gesetzt, ein Feld je
 Zeile mit dem Spaltennamen davor.
 
+## Formulare
+
+Textfelder, Passwortfelder, Kästchen, Auswahlknöpfe, Auswahllisten und Knöpfe
+werden gelesen und ausgefüllt; Enter auf einem Feld fragt den Wert ab und sendet
+das Formular. Eine Auswahlliste fragt den Text der Wahl, eine Mehrfachauswahl
+fragt Zahlen mit Komma (`1,3`) und zeigt danach alle gewählten Werte in der
+Zeile. Ein Dateifeld fragt einen Pfad auf diesem Rechner und schickt die Datei
+als multipart mit.
+
+## Scans lesen
+
+Ein Scan, also ein Bild oder ein PDF ohne Textschicht, wird gelesen wie eine
+Seite. Die OCR-Modelle holt einmalig
+
+    st --fetch-ocr-models
+
+Sie liegen im Profil und werden beim Holen geprüft, zusammen rund 31 MB; die
+Schriftsammlung für Dokumente (17,8 MB) kommt beim ersten Dokument mit Schrift
+dazu. Danach
+liest der Browser ein Bild als Eingabe, und `o` liest den Text im Bild unter dem
+Cursor; bei einem Scan mit mehreren Seiten liest `r` die nächsten. Gelesene
+Seiten bleiben im Cache, ein zweiter Besuch kostet nichts
+(`--ocr-cache=false` schaltet das ab).
+
+Aus einem Scan ein durchsuchbares PDF machen:
+
+    stocr scan.png scan.pdf
+    stocr --dpi 300 --pages 1-5 scan.pdf teil.pdf
+    stocr --visible scan.png pruefen.pdf     # Text sichtbar, zur Kontrolle
+
+Die Textschicht liegt unsichtbar über dem Bild, mit eingebetteter Schrift und
+ToUnicode; `pdftotext` findet sie. Ohne Modelle bricht das Programm mit einer
+klaren Meldung ab, statt ein leeres PDF zu schreiben.
+
+## Dokumente schreiben und umwandeln
+
+Im Browser sichern `:savePdf`, `:saveDocx`, `:saveEpub` und `:saveHtml` die
+Seite. Dieselben Wege gibt es als Befehl für Dateien auf der Platte:
+
+    st any2html [-o datei] dokument      PDF, EPUB, DOCX, RTF, Markdown, HTML -> HTML
+    st any2pdf  [-o datei] [--ua] [--bare] [--tag=false] [--lang xx] dokument
+    st any2md   [-o datei] dokument      dieselben Eingaben -> Markdown
+
+Das Eingabeformat wird an den Bytes erkannt, der Name ist nur ein Hinweis: eine
+Datei `buch.epub`, die in Wahrheit ein PDF ist, wird als PDF gelesen. Für
+Formate, die suntoad selbst nicht liest (ODT, DOC, LaTeX, Org, CSV), springt
+pandoc ein, wenn es installiert ist; `st --pandoc` sagt, was gefunden wurde,
+`--no-pandoc` schaltet es ab.
+
+Das getaggte PDF direkt aus HTML:
+
+    html2pdf --file testdata/probe.html --out probe.pdf
+    html2pdf --file testdata/probe.html --out leer.pdf --tag=false
+
+Die Sprache für /Lang kommt aus dem `lang`-Attribut, sonst aus einem `<meta>`,
+sonst aus `Content-Language` der Antwort, sonst aus `--lang <tag>` (das auch als
+Accept-Language mitgeht). Ist keine bekannt, wird PDF/UA nicht behauptet, und
+die CLI sagt warum. Eine Seite aus dem Netz baut `--url <adresse>`; dann holt die
+Engine Skripte und Bilder selbst über http, was von einer Datei aus nicht geht
+(siehe `docs/messungen.md`, suntoad-0u7). `--tag=false` ist die Gegenprobe:
+dasselbe Dokument ohne Strukturbaum.
+
+Formulare: eine Seite mit Eingabefeldern ergibt ein ausfüllbares PDF. Die Felder
+stehen als /AcroForm im Dokument, mit Namen, Label und Wert, und jedes Feld
+zeichnet sich selbst (`/AP`): den Wert als Text in einer eingebetteten Schrift,
+ein Kästchen mit Häkchen in beiden Zuständen. Damit besteht die Formularseite
+PDF/UA-1 (`scripts/verify-ua.sh`). Die CLI meldet `controls=` (Felder auf der
+Seite) und `fields=` (davon im PDF geschrieben; Submit-Knöpfe zählen nicht mit).
+
 ## Der zweite Renderer: Obscura über CDP
 
-`suntoad` hat zwei Wege zu einer Seite. Vorgabe ist die eigene Engine: sie holt
+suntoad hat zwei Wege zu einer Seite. Vorgabe ist die eigene Engine: sie holt
 die Seite, setzt sie selbst und braucht keinen Browser. Auf Anfrage liest ein
 echter Browser die Seite (`--cdp` auf der Kommandozeile, `:cdp` im Bildschirm);
 das braucht Obscura (oder Chrome) auf einem CDP-Endpunkt und wird nicht von
-selbst gestartet, wenn etwas anderes auf dem Endpunkt läuft:
+selbst gestartet, wenn dort schon etwas läuft:
 
     st --cdp https://todomvc.com/examples/react/     # Seite mit JavaScript
-    st --cdp --pdf seite.pdf <adresse>                # dasselbe als getaggtes PDF
+    st --cdp --pdf seite.pdf <adresse>               # dasselbe als getaggtes PDF
 
 Der CDP-Weg liest das lebende DOM, nachdem die Skripte gelaufen sind; deshalb
-ist er der einzige, der eine React-Seite vollständig zeigt. Er ist zugleich die
+ist er der einzige, der eine React-Seite vollständig zeigt. Zugleich ist er die
 Gegenkontrolle für die Dokumentausgabe: `--pdf` baut in beiden Wegen dasselbe
 PDF (Vergleich in `docs/messungen.md`).
 
@@ -118,10 +259,27 @@ Geschwindigkeit, gemessen 2026-12-01 (100 Spalten, Obscura schon gestartet):
     Wikipedia           Engine 3,1 s     CDP 3,6 s
     earthsky.org        Engine 19,6 s    CDP 6,7 s
 
-Leichte Seiten: die Engine. Volle Seiten: der Browser, weil er schon gerendert
-hat und nur noch das DOM gelesen wird.
+Leichte Seiten liest die Engine schneller. Volle Seiten gewinnt der Browser,
+weil er schon gerendert hat und nur noch das DOM gelesen wird.
 
-Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
+## Gespeicherte Gespräche
+
+Der Browser zeigt Unterhaltungen aus Agent-Werkzeugen an, die ihre Sitzungen
+speichern (hermes, claude, lait):
+
+    st --ai hermes              # was da ist
+    st --ai claude:<id>         # eine bestimmte Sitzung
+
+Im Bildschirm zeigt `:sessions` die Liste, `:live hermes` beginnt ein neues
+Gespräch in einem eigenen Puffer, und `:continue` hängt sich an das Gespräch im
+aktuellen Puffer. In einem Gespräch brauchen die Befehle dieses Browsers ein
+`!` davor, weil die Zeile sonst als Nachricht gilt; `:focus` blendet alles außer
+dem Gespräch aus.
+
+## Profile
+
+Cookies, Verlauf und Seitenspeicher liegen im Profil, dort wo das System
+Anwendungsdaten erwartet:
 
     Linux .... $XDG_STATE_HOME/suntoad/<name>/, sonst ~/.local/state/suntoad/<name>/
     macOS .... ~/Library/Application Support/suntoad/<name>/
@@ -129,32 +287,22 @@ Das Profil liegt dort, wo das System Anwendungsdaten erwartet:
 
 `SUNTOAD_STATE_HOME` überschreibt den Ort auf jedem System. Im Profil liegen
 drei Dateien: `cookies.json`, `history.json` und `storage.json` mit dem
-localStorage je Origin. Cookies
-gehen über den Jar der Sitzung; den Speicher der Seiten liest der Browser nach
-dem Laden aus und schreibt ihn beim nächsten Aufruf als Skript an den Anfang
-der Seite, weil die Engine ihn nur innerhalb eines Dokuments hält.
-    go run ./cmd/st testdata/probe.html
-    go run ./cmd/st --plain testdata/probe.html   # nur Text, kein Vollbild
+localStorage je Origin. Cookies gehen über den Jar der Sitzung; den Speicher der
+Seiten liest der Browser nach dem Laden aus und schreibt ihn beim nächsten
+Aufruf als Skript an den Anfang der Seite, weil die Engine ihn nur innerhalb
+eines Dokuments hält.
 
-Tasten, wie in einer NVDA-Leseansicht:
+## Voraussetzungen
 
-    j k, Pfeile          Zeile abwärts, aufwärts
-    Leertaste, b         Seite abwärts, aufwärts
-    gg, G                Anfang, Ende
-    h, H                 nächste, vorherige Überschrift
-    1 bis 6              nächste Überschrift dieser Stufe
-    ! bis &              vorherige Überschrift dieser Stufe (Shift+1..6)
-    l, L                 nächste, vorherige Liste
-    e, E                 nächstes, vorheriges Eingabefeld
-    Tab, Shift+Tab       nächster, vorheriger Link
-    Enter                Link folgen oder Feld bearbeiten (und abschicken;
-                         bei Feldern ohne Formular gibt die Taste der Seite
-                         das Enter, das sie erwartet)
-    S                    Formular mit den dastehenden Werten abschicken
-    B, F                 zurück, vor
-    /, ?                 vorwärts, rückwärts suchen
-    n, N                 nächster Treffer, voriger Treffer
-    q                    beendet
+- Go 1.27.4. Steht die installierte Toolchain darunter, lädt `GOTOOLCHAIN=auto`
+  sie beim ersten Bau nach.
+- Für die Prüfungen eines PDF: pdfinfo, pdftotext und pdffonts aus poppler,
+  qpdf, und veraPDF per podman (`scripts/verify-ua.sh`).
+- Für Scans: die OCR-Modelle aus `st --fetch-ocr-models`.
+- Für Fremdformate: pandoc, wenn es sie lesen soll. Ohne pandoc bleiben ODT,
+  DOC, LaTeX, Org und CSV außen vor; alles andere liest suntoad selbst.
+- Gebaut und geprüft ist Linux/amd64; der Windows-Build läuft ebenfalls durch
+  (GOOS=windows). macOS ist im Code bedacht, aber nicht geprüft.
 
 ## Bauen und prüfen
 
@@ -170,70 +318,11 @@ Tasten, wie in einer NVDA-Leseansicht:
 `scripts/build.sh` macht dasselbe für die drei Binaries in das Wurzelverzeichnis
 und ruft den Patch selbst auf; `scripts/install.sh` legt sie in den PATH.
 
-`GOTOOLCHAIN=auto` ist nötig, weil die gepinnte Engine Go 1.27.4 verlangt;
-die installierte Toolchain wird beim ersten Bau nachgeladen.
-
-Getaggtes PDF aus einer Datei:
-
-    go run ./cmd/html2pdf --file testdata/probe.html --out /tmp/probe.pdf
-    go run ./cmd/html2pdf --file testdata/probe.html --out /tmp/leer.pdf --tag=false
-
-Die Sprache für /Lang kommt aus dem `lang`-Attribut, sonst aus einem `<meta>`,
-sonst aus `Content-Language` der Antwort, sonst aus `--lang <tag>` (das auch als
-Accept-Language mitgeht). Ist keine bekannt, wird PDF/UA nicht behauptet, und
-die CLI sagt warum.
-
-Eine Seite aus dem Netz baut `--url <adresse>`; dann holt die Engine Skripte und
-Bilder selbst über http, was von einer Datei aus nicht geht (siehe
-`docs/messungen.md`, suntoad-0u7).
-
-`--tag=false` ist die Gegenprobe: dasselbe Dokument ohne Strukturbaum.
-
-Formulare: eine Seite mit Eingabefeldern ergibt ein ausfüllbares PDF - die
-Felder stehen als /AcroForm im Dokument, mit Namen, Label und Wert, und jedes
-Feld zeichnet sich selbst (`/AP`): der Wert als Text in einer eingebetteten
-Schrift, ein Kästchen mit Häkchen in beiden Zuständen. Damit besteht die
-Formularseite PDF/UA-1 (`scripts/verify-ua.sh`). Die CLI
-meldet `controls=` (Felder auf der Seite) und `fields=` (davon im PDF
-geschrieben; Submit-Knöpfe zählen nicht mit).
-
-Bauen: `go build ./...` setzt voraus, dass der pdfkit-Patch sitzt (suntoad-54q,
-docs/design/pdf-forms.md). Nach einem frischen Modul-Cache einmal laufen lassen:
-
-    go mod download
-    scripts/apply-pdfkit-patch.sh
-
-Der Patch liegt in `docs/design/patches/` und wird auf den Modul-Cache
-angewendet, nicht auf eine Kopie im Repo (dieselbe Regel wie in akmesh).
-
-Ohne ihn fehlt `pdfkit.NewRawDict`, und der Build sagt das beim Übersetzen.
-
-Der Browser selbst: `st [--ua AGENT] URL` - der User-Agent ist der einzige
-Schalter, den die Seite zu sehen bekommt. Im Betrieb sichert `:saveImage DATEI`
-(auch `:si`) das Bild unter dem Cursor; ohne Dateinamen nimmt es den Namen aus
-der Bildadresse, ein Verzeichnis als Ziel legt es dort ab.
-
-`--ua` behauptet PDF/UA-1 (XMP-Strom mit pdfuaid:part 1) und wird ohne `--tag`
-verweigert. Ob die Behauptung stimmt, sagt nicht das Programm, sondern veraPDF -
-ohne Java, als Container:
-
-    podman pull ghcr.io/verapdf/cli:latest
-    scripts/verify-ua.sh          # baut Probe und Figur, prüft beide mit ua1
-
-Probe, Figur und testdata/headings.html bestehen. Auf echten Seiten fällt der
-Anspruch an der Überschriftenfolge (Regel 7.4.2-1), solange man sie nicht
-umbenennt - dafür gibt es `--normalize-headings`:
-
-    html2pdf --file seite.html --out seite.pdf --ua --normalize-headings
-
-Ohne `--normalize-headings` bleibt das PDF bei der Gliederung der Seite, so wie sie
-geschrieben ist. Sprachangaben wie `lang="de_DE"` sind ebenfalls kein gültiges
-Language-Tag (Regel 7.2-29); `--normalize-lang` schreibt sie als `de-DE`.
-Beides zusammen lässt eine echte Wikipedia-Seite durch die Prüfung kommen:
-
-    html2pdf --file seite.html --out seite.pdf --ua --normalize-lang --normalize-headings
-
-PDF/UA ist eine Option und nicht der Standard.
+Der Patch ist nötig, weil die Formularfelder Zugang zum Objektmodell von pdfkit
+brauchen (`pdfkit.NewRawDict`, suntoad-54q, `docs/design/pdf-forms.md`). Er liegt
+in `docs/design/patches/` und wird auf den Modul-Cache angewendet, nicht auf eine
+Kopie im Repo; die NOTICE nennt die Änderung. Fehlt er, sagt der Übersetzer
+`undefined: pdfkit.NewRawDict`.
 
 Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 
@@ -241,13 +330,46 @@ Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 
 ## Prüfen, dass das PDF wirklich getaggt ist
 
-    pdfinfo /tmp/probe.pdf                         # Title, "Tagged: yes"
-    pdftotext /tmp/probe.pdf -                      # Text vorhanden
-    pdffonts /tmp/probe.pdf                         # eingebettet, uni=yes
-    qpdf --qdf --object-streams=disable /tmp/probe.pdf /tmp/out.pdf
-    grep -ao "/S /[A-Za-z0-9]*" /tmp/out.pdf | sort | uniq -c
-    grep -a "/Lang\|/Title\|/DisplayDocTitle" /tmp/out.pdf
-    grep -a "/Subtype /Link\|/OBJR\|/Contents" /tmp/out.pdf   # Link klickbar
+Ob die Behauptung PDF/UA stimmt, prüft veraPDF, ohne Java, als Container:
+
+    podman pull ghcr.io/verapdf/cli:latest
+    scripts/verify-ua.sh          # baut Probe und Figur, prüft beide mit ua1
+
+Probe, Figur und testdata/headings.html bestehen. Auf echten Seiten fällt der
+Anspruch an der Überschriftenfolge (Regel 7.4.2-1), solange man sie nicht
+umbenennt; dafür gibt es `--normalize-headings`. Sprachangaben wie `lang="de_DE"`
+sind ebenfalls kein gültiges Language-Tag (Regel 7.2-29); `--normalize-lang`
+schreibt sie als `de-DE`. Beides zusammen lässt eine echte Wikipedia-Seite
+durch die Prüfung kommen:
+
+    html2pdf --file seite.html --out seite.pdf --ua --normalize-lang --normalize-headings
+
+Ohne `--normalize-headings` bleibt das PDF bei der Gliederung der Seite, so wie
+sie geschrieben ist. PDF/UA ist eine Option und nicht der Standard.
+
+Ohne veraPDF, mit den Werkzeugen von poppler und qpdf:
+
+    pdfinfo probe.pdf                         # Title, "Tagged: yes"
+    pdftotext probe.pdf -                     # Text vorhanden
+    pdffonts probe.pdf                        # eingebettet, uni=yes
+    qpdf --qdf --object-streams=disable probe.pdf out.pdf
+    grep -ao "/S /[A-Za-z0-9]*" out.pdf | sort | uniq -c
+    grep -a "/Lang\|/Title\|/DisplayDocTitle" out.pdf
+    grep -a "/Subtype /Link\|/OBJR\|/Contents" out.pdf   # Link klickbar
+
+## Grenzen
+
+- Der Ein-Wort-Umbruch: die Engine ignoriert `unicode-range` in `@font-face`.
+  Dokumentiert, nicht behoben (`docs/design/engine-linewrap.md`).
+- Die Leseansicht der Engine verliert japanischen Text (suntoad-h9u); der
+  CDP-Weg zeigt ihn.
+- PDF/UA ist nur so weit belegt, wie veraPDF zustimmt. Formularfelder fehlen in
+  der Textschicht.
+- Ein Absatz über eine Seitengrenze steht als zwei P-Elemente im Baum.
+- Die Artikelansicht urteilt über Menge, nicht über Richtigkeit.
+- OCR braucht die Modelle, und die Güte an echten Scans ist nur historisch
+  gemessen; die Testbilder dafür sind aus dem Repo entfernt.
+- Der CDP-Weg braucht Obscura oder Chrome auf einem Endpunkt.
 
 ## Was das Projekt nicht ist
 
@@ -258,5 +380,5 @@ Repo, ein Fremd-Baum daneben ist nicht nötig.
 ## Lizenz
 
 BSD-3-Clause, siehe LICENSE. Die Abhängigkeiten stehen unter eigenen Lizenzen
-(Engine und PDF-Bibliothek BSD-3-Clause, goldmark MIT); vor jeder neuen
-Abhängigkeit wird die Lizenz geprüft, siehe AGENTS.md.
+(Engine und PDF-Bibliothek BSD-3-Clause, goldmark MIT); NOTICE nennt die
+Pflichten, AGENTS.md die Prüfung vor jeder neuen Abhängigkeit.
