@@ -130,13 +130,19 @@ func (a *app) buildKeymap() *keymap.Keymap {
 
 	// Ctrl+Enter sends the noted inline comments as one message, without the
 	// input line (suntoad-15k). Nothing noted means nothing sent.
-	bind(keymap.Key{Code: keymap.KeyEnter, Mod: keymap.ModCtrl}, func() {
+	// A terminal that reports Ctrl+Enter as a line feed (WSL and the Windows
+	// Terminal do) reaches st as Ctrl+J; the reader means the same key, so
+	// both spellings send (measured 2026-12-03, reported again by Martin
+	// 2026-12-07: the comment was noted, Ctrl+Enter did nothing).
+	sendNotes := func() {
 		if len(a.commentEdited) == 0 {
 			a.msg = "no comments to send"
 			return
 		}
 		a.sendComments()
-	})
+	}
+	bind(keymap.Key{Code: keymap.KeyEnter, Mod: keymap.ModCtrl}, sendNotes)
+	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'j', Mod: keymap.ModCtrl}, sendNotes)
 
 	bind(keymap.Rune(':'), a.commandPrompt)
 	// / and ? search the word literally, \ and | as a regular expression.

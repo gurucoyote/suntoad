@@ -283,3 +283,26 @@ func TestCtrlEnterSendsTheNotedComments(t *testing.T) {
 		t.Fatal("the noted edits survived the send")
 	}
 }
+
+// TestCtrlJSendsTheNotedCommentsToo: in WSL and the Windows Terminal Ctrl+Enter
+// arrives as a line feed, which tcell reports as Ctrl+J. A reader pressing
+// Ctrl+Enter to send the comments must not get silence (Martin, 07.12.).
+func TestCtrlJSendsTheNotedCommentsToo(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.dispatch(tcell.NewEventKey(tcell.KeyRune, 'j', tcell.ModCtrl))
+	if a.msg != "no comments to send" {
+		t.Fatalf("Ctrl+J without comments said %q", a.msg)
+	}
+
+	a = newTestApp(t, textLines(2))
+	a.live = &liveState{}
+	a.commentOrig = map[int]string{0: "one\ntwo"}
+	a.commentEdited = map[int]string{0: "one\nmy note\ntwo"}
+	a.dispatch(tcell.NewEventKey(tcell.KeyRune, 'j', tcell.ModCtrl))
+	if a.msg != "the connection is not ready yet" {
+		t.Fatalf("Ctrl+J with comments said %q", a.msg)
+	}
+	if len(a.commentEdited) != 0 || len(a.commentOrig) != 0 {
+		t.Fatal("the noted edits survived the Ctrl+J send")
+	}
+}

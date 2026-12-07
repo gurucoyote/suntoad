@@ -26,7 +26,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 - Agenten-Modus über ACP: `st --ai live:hermes|lait|claude`, auch über ssh
   (`harness@user@host`). Freigabedialog mit Scopes in `<profil>/permissions.json`,
   Sitzungswähler für Claude/hermes/lait, Fortsetzen, Inline-Kommentare (i/o,
-  Strg+Enter), Bildzeilen mit Pfad und Größe (nie automatisch beschrieben),
+  Speichern mit Strg+D, Strg+Enter oder Esc, Senden mit Strg+Enter oder Strg+J),
+  Bildzeilen mit Pfad und Größe (nie automatisch beschrieben),
   `:focus` blendet Denken und Werkzeuge aus. Doku: docs/acp-live.md.
 - MCP: st gibt dem Agenten beim `session/new` einen eigenen Server mit den
   Werkzeugen `buffer_list`, `page_read`, `page_links`, `open`, `click`, `back`
@@ -45,6 +46,15 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 - 2026-12-05, c500816: Inline-Kommentare fertig - Cursor an der versprochenen
   Stelle, Hilfeseite nennt i/o und Strg+Enter, Tastaturweg mit Test und
   Rotbeweis. suntoad-15k zu.
+- 2026-12-07: Martins Dogfood-Befund zu den Inline-Kommentaren behoben. Zwei
+  Fehler: (1) die Kommentarzeile schloss nach Speichern und Abbruch nicht
+  (`ps.Reset()` fehlte), der Eingabeblock blieb stehen - Speichern und Verwerfen
+  sahen gleich aus; (2) Strg+Enter im Lesemodus sendet nur als Enter+Strg, in
+  WSL kommt es aber als Strg+J an, also blieb das Senden stumm. Jetzt: Zeile
+  schließt immer, Esc speichert (vims Weg aus dem Einfügen), Strg+C verwirft
+  mit Meldung, Strg+J sendet wie Strg+Enter. Belegt in cmd/st/keys_test.go und
+  im tmux mit einem Fake-Agenten (Speichern per Strg+D und Esc, Senden per
+  Strg+J, Verwerfen per Strg+C, je mit der Prompt-Spur als Beleg).
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,

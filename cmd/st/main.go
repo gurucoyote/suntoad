@@ -1375,9 +1375,15 @@ func (a *app) runPrompt() (string, bool) {
 		if key.Key() == tcell.KeyCtrlC {
 			return "", false
 		}
+		// A comment edit sits on top of a block and Esc is how a vim reader
+		// leaves an insert mode: it keeps what was typed instead of throwing
+		// it away. Ctrl-C is the cancel that discards it (Martin, 07.12.).
+		if key.Key() == tcell.KeyEscape && a.commentBlock >= 0 {
+			return string(a.ps.Buf), true
+		}
 		// While a comment is being edited, Ctrl+Enter finishes the edit and
 		// stores it; it does not send (suntoad-15k).
-		if key.Key() == tcell.KeyEnter && key.Modifiers() == tcell.ModCtrl && a.commentBlock >= 0 {
+		if key.Key() == tcell.KeyEnter && key.Modifiers()&tcell.ModCtrl != 0 && a.commentBlock >= 0 {
 			return string(a.ps.Buf), true
 		}
 		res := a.ps.HandleEvent(input.FromTcell(key))

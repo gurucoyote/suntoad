@@ -118,6 +118,18 @@ Wenn `lait` nicht im PATH liegt:
   ESC[27;5;13~): beim Start wird modifyOtherKeys Level 1 auf /dev/tty
   angefragt, ein einzelnes "[" wird 40 ms gehalten. Belegt im tmux mit 0x0d,
   0x0a und beiden Escape-Formen.
+- Inline-Kommentare (suntoad-15k): `i` oeffnet den Block unter dem Cursor in
+  der Eingabezeile (Cursor nach dem ersten Zeichen), `o` eine neue Zeile
+  darunter. Enter macht eine weitere Zeile, Strg+D und Strg+Enter speichern,
+  Esc speichert ebenfalls (in einem Programm aus vims Familie ist Esc der Weg
+  aus dem Einfuegen und darf Getipptes nicht wegwerfen), Strg+C verwirft.
+  Danach schliesst die Zeile wieder - bis 07.12. blieb der Eingabeblock nach
+  Speichern und Abbruch stehen, und ein Leser konnte die beiden nicht
+  unterscheiden. Ein zweites Strg+Enter im Lesemodus sendet alle Kommentare;
+  weil es in WSL als Strg+J ankommt, sendet Strg+J jetzt genauso (vorher blieb
+  es stumm, der Kommentar war gemerkt und ging nie hinaus). Belegt im tmux mit
+  einem Fake-Agenten: Speichern per Strg+D und per Esc, Senden per Strg+J,
+  Verwerfen per Strg+C.
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,

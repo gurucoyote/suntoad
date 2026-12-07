@@ -160,6 +160,10 @@ func (a *app) startCommentEdit(after bool) {
 	a.commentOrig[blk] = text
 	a.commentBlock = blk
 	a.ps.Start(prompt.PromptCommand, "", nil)
+	// The line must close again when the prompt returns, or the input block
+	// keeps standing on the screen after the edit is stored or cancelled and
+	// the reader cannot tell whether the mode ended (Martin, 07.12.).
+	defer a.ps.Reset()
 	a.ps.Multi = true
 	value, cursor := commentStartValue(text, after)
 	a.ps.SetValue(value)
@@ -169,7 +173,12 @@ func (a *app) startCommentEdit(after bool) {
 		a.commentEdited[blk] = edited
 		a.msg = "comment noted on block " + fmt.Sprint(blk+1) + " - Ctrl+Enter sends all comments"
 	} else {
-		delete(a.commentOrig, blk)
+		// Ctrl-C threw the edit away. An earlier note on the same block keeps
+		// its original, or its diff would have nothing to compare against.
+		if _, kept := a.commentEdited[blk]; !kept {
+			delete(a.commentOrig, blk)
+		}
+		a.msg = "comment discarded"
 	}
 	a.commentBlock = -1
 }
