@@ -120,16 +120,17 @@ Wenn `lait` nicht im PATH liegt:
   0x0a und beiden Escape-Formen.
 - Inline-Kommentare (suntoad-15k): `i` oeffnet den Block unter dem Cursor in
   der Eingabezeile (Cursor nach dem ersten Zeichen), `o` eine neue Zeile
-  darunter. Enter macht eine weitere Zeile, Strg+D und Strg+Enter speichern,
-  Esc speichert ebenfalls (in einem Programm aus vims Familie ist Esc der Weg
-  aus dem Einfuegen und darf Getipptes nicht wegwerfen), Strg+C verwirft.
-  Danach schliesst die Zeile wieder - bis 07.12. blieb der Eingabeblock nach
-  Speichern und Abbruch stehen, und ein Leser konnte die beiden nicht
-  unterscheiden. Ein zweites Strg+Enter im Lesemodus sendet alle Kommentare;
-  weil es in WSL als Strg+J ankommt, sendet Strg+J jetzt genauso (vorher blieb
-  es stumm, der Kommentar war gemerkt und ging nie hinaus). Belegt im tmux mit
-  einem Fake-Agenten: Speichern per Strg+D und per Esc, Senden per Strg+J,
-  Verwerfen per Strg+C.
+  darunter. Enter macht eine weitere Zeile, Strg+D, Strg+Enter und Esc
+  speichern; danach schliesst die Zeile wieder. Mit angehaengtem Agenten geht
+  der Kommentar sofort hinaus - ein einziges Strg+Enter, kein zweites
+  (Martins Befund, 07.12.: die erste Bestaetigung merkte nur, die zweite
+  sendete). Strg+C verwirft mit "comment discarded". Geht das Senden nicht
+  (Agent arbeitet noch, Verbindung baut auf), bleibt der Kommentar gemerkt,
+  die Statuszeile sagt "comment kept", und Strg+Enter oder Strg+J senden ihn
+  spaeter - in WSL kommt Strg+Enter als Strg+J an, deshalb beide Tasten.
+  Belegt in cmd/st/comment_test.go und keys_test.go und im tmux mit einem
+  Fake-Agenten: ein Strg+D nach dem Tippen schickte den Kommentar in einem
+  Zug hinaus.
 - Mehrere Gespraeche gleichzeitig, eines je Puffer (`:live <harness>`); ein
   Hintergrund-Agent schreibt in seinen eigenen Puffer.
 - Je Harness ein Ziel: lokal oder ueber ssh (`harness@[user@]host`), BatchMode,

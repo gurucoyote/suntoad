@@ -170,8 +170,7 @@ func (a *app) startCommentEdit(after bool) {
 	a.ps.Cursor = cursor
 	edited, ok := a.runPrompt()
 	if ok {
-		a.commentEdited[blk] = edited
-		a.msg = "comment noted on block " + fmt.Sprint(blk+1) + " - Ctrl+Enter sends all comments"
+		a.noteComment(blk, edited)
 	} else {
 		// Ctrl-C threw the edit away. An earlier note on the same block keeps
 		// its original, or its diff would have nothing to compare against.
@@ -183,23 +182,44 @@ func (a *app) startCommentEdit(after bool) {
 	a.commentBlock = -1
 }
 
+// noteComment stores one edit and, with an agent attached, sends it at once:
+// the reader wrote the note to say something now, and a second Ctrl+Enter on
+// top of the first was not what he expects (Martin, 07.12.). Nothing is lost
+// when the send cannot go out - the note stays and Ctrl+Enter sends it later.
+func (a *app) noteComment(blk int, edited string) {
+	a.commentEdited[blk] = edited
+	if a.live != nil {
+		a.sendComments()
+		return
+	}
+	a.msg = "comment noted on block " + fmt.Sprint(blk+1) + " - Ctrl+Enter sends all comments"
+}
+
 // sendComments compiles every noted edit and sends it as one message. Nothing
-// added means nothing sent, and the maps are cleared either way.
-func (a *app) sendComments() {
+// added means nothing sent. The notes are cleared only when the message really
+// went out, so a comment is never lost to a busy agent or a connection that is
+// still coming up (Martin, 07.12.).
+func (a *app) sendComments() bool {
 	if len(a.commentEdited) == 0 {
 		a.msg = "no comments to send"
-		return
+		return false
 	}
 	edits := make([]commentEdit, 0, len(a.commentEdited))
 	for blk, edited := range a.commentEdited {
 		edits = append(edits, commentEdit{block: blk, orig: a.commentOrig[blk], edited: edited})
 	}
-	a.commentOrig = nil
-	a.commentEdited = nil
 	msg := buildCommentMessage(edits)
 	if msg == "" {
+		a.commentOrig = nil
+		a.commentEdited = nil
 		a.msg = "no additions - nothing sent"
-		return
+		return false
 	}
-	a.liveSend(msg)
+	if !a.liveSend(msg) {
+		a.msg += " (comment kept)"
+		return false
+	}
+	a.commentOrig = nil
+	a.commentEdited = nil
+	return true
 }

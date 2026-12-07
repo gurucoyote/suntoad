@@ -26,7 +26,7 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 - Agenten-Modus über ACP: `st --ai live:hermes|lait|claude`, auch über ssh
   (`harness@user@host`). Freigabedialog mit Scopes in `<profil>/permissions.json`,
   Sitzungswähler für Claude/hermes/lait, Fortsetzen, Inline-Kommentare (i/o,
-  Speichern mit Strg+D, Strg+Enter oder Esc, Senden mit Strg+Enter oder Strg+J),
+  ein Strg+D, Strg+Enter oder Esc merkt und schickt den Kommentar sofort),
   Bildzeilen mit Pfad und Größe (nie automatisch beschrieben),
   `:focus` blendet Denken und Werkzeuge aus. Doku: docs/acp-live.md.
 - MCP: st gibt dem Agenten beim `session/new` einen eigenen Server mit den
@@ -55,6 +55,15 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   mit Meldung, Strg+J sendet wie Strg+Enter. Belegt in cmd/st/keys_test.go und
   im tmux mit einem Fake-Agenten (Speichern per Strg+D und Esc, Senden per
   Strg+J, Verwerfen per Strg+C, je mit der Prompt-Spur als Beleg).
+- 2026-12-07, 19:45: Zweiter Dogfood-Befund. Ein Kommentar brauchte zwei
+  Strg+Enter (erst merken, dann senden); erwartet ist einer. Jetzt merkt und
+  schickt eine Bestaetigung (Strg+D, Strg+Enter, Esc) in einem Zug, sobald ein
+  Agent haengt (noteComment). Damit ein verlorener Kommentar nicht mehr
+  verschwindet, raeumt sendComments die Notizen erst, wenn liveSend wirklich
+  hinausging; sonst bleibt der Kommentar gemerkt und die Statuszeile sagt
+  "(comment kept)". liveSend meldet dafuer Erfolg oder Grund. Belegt:
+  comment_test.go (TestOneStoreSendsWithAnAgent), keys_test.go, tmux-Lauf:
+  ein Strg+D nach dem Tippen schickte den Kommentar sofort.
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,

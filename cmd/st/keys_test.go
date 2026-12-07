@@ -275,12 +275,13 @@ func TestCtrlEnterSendsTheNotedComments(t *testing.T) {
 	a.commentEdited = map[int]string{0: "one\nmy note\ntwo"}
 	a.dispatch(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModCtrl))
 	// A live connection with no client behind it answers, so the status
-	// proves the send was attempted; the noted edits are gone either way.
-	if a.msg != "the connection is not ready yet" {
+	// proves the send was attempted. The note stays: since 07.12. a comment
+	// is only dropped once the message really went out.
+	if a.msg != "the connection is not ready yet (comment kept)" {
 		t.Fatalf("Ctrl+Enter with comments said %q", a.msg)
 	}
-	if len(a.commentEdited) != 0 || len(a.commentOrig) != 0 {
-		t.Fatal("the noted edits survived the send")
+	if len(a.commentEdited) != 1 || len(a.commentOrig) != 1 {
+		t.Fatal("the noted edit was lost on a failed send")
 	}
 }
 
@@ -299,10 +300,10 @@ func TestCtrlJSendsTheNotedCommentsToo(t *testing.T) {
 	a.commentOrig = map[int]string{0: "one\ntwo"}
 	a.commentEdited = map[int]string{0: "one\nmy note\ntwo"}
 	a.dispatch(tcell.NewEventKey(tcell.KeyRune, 'j', tcell.ModCtrl))
-	if a.msg != "the connection is not ready yet" {
+	if a.msg != "the connection is not ready yet (comment kept)" {
 		t.Fatalf("Ctrl+J with comments said %q", a.msg)
 	}
-	if len(a.commentEdited) != 0 || len(a.commentOrig) != 0 {
-		t.Fatal("the noted edits survived the Ctrl+J send")
+	if len(a.commentEdited) != 1 || len(a.commentOrig) != 1 {
+		t.Fatal("the noted edit was lost on a failed Ctrl+J send")
 	}
 }

@@ -717,10 +717,12 @@ func (a *app) liveRedraw() {
 	a.view.EnsureBounds()
 }
 
-// liveSend sends a message to the agent.
-func (a *app) liveSend(text string) {
+// liveSend sends a message to the agent. It answers whether the message went
+// out: on a busy agent or a connection that is not up yet, the caller keeps
+// what it was going to send instead of losing it.
+func (a *app) liveSend(text string) bool {
 	if a.live == nil {
-		return
+		return false
 	}
 	a.live.mu.Lock()
 	cl, sid, busy := a.live.cl, a.live.sid, a.live.busy
@@ -731,11 +733,11 @@ func (a *app) liveSend(text string) {
 	a.live.mu.Unlock()
 	if cl == nil || sid == "" {
 		a.msg = "the connection is not ready yet"
-		return
+		return false
 	}
 	if busy {
 		a.msg = "the agent is still working, wait for the end of the turn"
-		return
+		return false
 	}
 	a.ai.sess.Blocks = append(a.ai.sess.Blocks,
 		transcript.Block{Kind: transcript.KindUser, Text: text, Time: time.Now()})
@@ -773,6 +775,7 @@ func (a *app) liveSend(text string) {
 			a.liveStatus("fertig")
 		}
 	}()
+	return true
 }
 
 // storedAgentView says the buffer shows a stored conversation that no agent is

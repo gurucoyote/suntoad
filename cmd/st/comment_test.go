@@ -79,3 +79,28 @@ func TestBuildMessageSkipsSilentEdits(t *testing.T) {
 		t.Errorf("deletion-only message = %q, want empty", empty)
 	}
 }
+
+// TestOneStoreSendsWithAnAgent: the reader writes his note and presses Ctrl+Enter
+// once; with an agent attached it goes out at once, without a second press. A
+// send that cannot happen keeps the note and says so (Martin, 07.12.).
+func TestOneStoreSendsWithAnAgent(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	a.commentOrig = map[int]string{}
+	a.commentEdited = map[int]string{}
+	a.noteComment(0, "one\nmy note")
+	if !strings.Contains(a.msg, "comment noted on block 1") {
+		t.Fatalf("without an agent the note said %q", a.msg)
+	}
+	if len(a.commentEdited) != 1 {
+		t.Fatal("the note was not kept without an agent")
+	}
+
+	a.live = &liveState{} // attached, but no connection yet
+	a.noteComment(0, "one\nmy note")
+	if !strings.Contains(a.msg, "comment kept") {
+		t.Fatalf("a failed send said %q", a.msg)
+	}
+	if len(a.commentEdited) != 1 {
+		t.Fatal("the note was lost when the send failed")
+	}
+}
