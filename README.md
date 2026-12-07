@@ -22,7 +22,7 @@ holt eine Seite, legt sie auf die Terminalbreite aus und zeigt den Text, mit
 Links zum Folgen und Verlauf zurück.
 
 - Erster Artefakt, gemessen: siehe `docs/messungen.md`.
-- Vier Ansichten (`read`, `md`, `html`, `artikel`) und ein zweiter Renderer
+- Vier Ansichten (`read`, `md`, `html`, `article`) und ein zweiter Renderer
   (Obscura über CDP, auf Anfrage): siehe unten.
 - Dokumente bauen alle Wege über eine Naht (`internal/doc`, `internal/docout`):
   `docs/design/ui-schichten.md`.
@@ -51,7 +51,7 @@ Befehle nach einem Doppelpunkt:
     :savePdf <datei>   ein getaggtes PDF sichern
     :saveDocx <datei>  ein Word-Dokument sichern, mit Bildern und Schriften
     :saveEpub <datei>  ein EPUB-Buch sichern, mit Bildern, Schriften und Inhalt
-    :display [name]    die Ansicht wechseln: read, md, html, artikel
+    :display [name]    die Ansicht wechseln: read, md, html, article
     :help              die Liste der Befehle
     :quit              beenden
 
@@ -75,12 +75,12 @@ laden, und `:display` allein schaltet der Reihe nach weiter:
     md         Markdown: Überschriften mit #, Listen mit -, Links als [Text](Ziel),
                Tabellen als GFM-Tabellen, Fußnoten als Markdown-Fußnoten
     html       das HTML der Seite, wie es ankommt
-    artikel    nur der Artikel, ohne Menü, Cookie-Banner und Fußzeile
+    article    nur der Artikel, ohne Menü, Cookie-Banner und Fußzeile
 
     st --plain --display md https://de.wikipedia.org/wiki/Feuilleton
 
 Ohne Bildschirm druckt `--plain --display <name>` dieselben Ansichten als Text,
-`--plain --read` ist die Kurzform für `--display artikel`.
+`--plain --read` ist die Kurzform für `--display article`.
 
 Was in der Artikelansicht gilt: die Auswahl kommt aus dem Seiteninhalt (ein
 Port von Mozillas Readability), und eine Notbremse gehört dazu. Bleibt weniger
