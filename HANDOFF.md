@@ -56,6 +56,19 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Ansicht jetzt `article` (der Code nahm seit suntoad-bw9 kein `artikel` mehr);
   drei Testreste mit kaputten Namen und probe-schreiben.txt aus dem
   Wurzelverzeichnis entfernt; HANDOFF neu geschnitten.
+- 2026-12-07: privater Bezug aus Ticket 2g7.7 und History entfernt (Weg B,
+  Martins Entscheidung): der Pfad eines Dokuments aus einem anderen Projekt und
+  dessen Titel standen in JSONL, docs/design/rtf2html.md, docs/messungen.md und
+  internal/rtfhtml/rtfhtml_test.go. Jetzt neutral ("einem DOCX aus einem anderen
+  Projekt", "Ein Probedokument"). Die History wurde mit
+  `git filter-repo --replace-text --replace-message` umgeschrieben: alle 3758
+  Objekte geprüft, 0 Treffer; ein durch die Ersetzung leer gewordener Commit
+  fiel weg, alle Hashes sind neu, .git von 41 auf 24 MB. Sicherung:
+  /root/suntoad-bundles/vor-history-rewrite-2026-12-07.bundle.
+
+Martins Entscheidungen zur Veröffentlichung (2026-12-07): die Tickets in
+`.beads/` bleiben versioniert, `gc@testbild.tv` und der Name Guru Coyote bleiben
+in der History, die drei Karten in `testdata/cards/` müssen raus.
 
 ## Offene Tickets
 
