@@ -21,12 +21,12 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"suntoad/fetch"
-	"suntoad/internal/footnotes"
-	"suntoad/internal/htmlmd"
-	"suntoad/internal/mathml"
-	"suntoad/internal/ui/width"
-	"suntoad/nav"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/footnotes"
+	"github.com/gurucoyote/suntoad/internal/htmlmd"
+	"github.com/gurucoyote/suntoad/internal/mathml"
+	"github.com/gurucoyote/suntoad/internal/ui/width"
+	"github.com/gurucoyote/suntoad/nav"
 )
 
 // Display is one of the views a page can be shown in.

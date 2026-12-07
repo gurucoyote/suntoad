@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestClickFieldTogglesCheckbox is the acceptance of suntoad-ihr.7: the engine

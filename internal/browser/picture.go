@@ -19,11 +19,11 @@ import (
 	"os"
 	"strings"
 
-	"suntoad/fetch"
-	"suntoad/internal/ocr/blocks"
-	"suntoad/internal/ocr/engine"
-	"suntoad/internal/ocr/imgx"
-	ocrmodels "suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/engine"
+	"github.com/gurucoyote/suntoad/internal/ocr/imgx"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
 )
 
 // PictureText reads the text in one picture and gives it back as HTML. addr is

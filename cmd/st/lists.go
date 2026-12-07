@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // linkItem is one link of a page, numbered from 1 in reading order.

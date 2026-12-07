@@ -3,7 +3,7 @@ package prompt
 import (
 	"testing"
 
-	"suntoad/internal/ui/input"
+	"github.com/gurucoyote/suntoad/internal/ui/input"
 )
 
 // TestOnlyTheCommandLineIsMultiLine: after a command line the flag used to stay

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
 )
 
 // TestLinkTargetSurvivesTheRoundTrip: the address of a link is not on the

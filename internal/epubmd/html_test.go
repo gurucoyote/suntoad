@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/epub"
-	"suntoad/internal/mdhtml"
+	"github.com/gurucoyote/suntoad/internal/epub"
+	"github.com/gurucoyote/suntoad/internal/mdhtml"
 )
 
 // bookOf writes an EPUB through this repository's own writer (internal/epub),

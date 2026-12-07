@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
-	"suntoad/internal/ocrtest"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/ocrtest"
 )
 
 // TestPictureTextReadsAPicture: the words in an image arrive as HTML paragraphs,

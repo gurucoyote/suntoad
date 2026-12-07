@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"suntoad/internal/acp"
-	"suntoad/internal/perm"
+	"github.com/gurucoyote/suntoad/internal/acp"
+	"github.com/gurucoyote/suntoad/internal/perm"
 )
 
 // hermeticRequest is the option set hermes sends for a dangerous command

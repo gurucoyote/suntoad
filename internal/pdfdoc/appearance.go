@@ -11,7 +11,7 @@ import (
 	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // fieldPadding is the gap between the box and its text, in points.

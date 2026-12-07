@@ -5,7 +5,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	uiwidth "suntoad/internal/ui/width"
+	uiwidth "github.com/gurucoyote/suntoad/internal/ui/width"
 )
 
 // RenderScreen draws the viewer using a tcell screen and positions the cursor.

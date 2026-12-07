@@ -9,8 +9,8 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/fetch"
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // blocksOf lays out an HTML string and gives the text layer's blocks.

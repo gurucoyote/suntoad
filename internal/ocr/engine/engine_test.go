@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/ocr/cv"
-	"suntoad/internal/ocr/imgx"
-	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/ocrtest"
+	"github.com/gurucoyote/suntoad/internal/ocr/cv"
+	"github.com/gurucoyote/suntoad/internal/ocr/imgx"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/internal/ocrtest"
 )
 
 // modelDir returns the folder holding det_small.onnx, rec_small.onnx and

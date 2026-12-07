@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestLoadReportsItsPhases: loading, laying out and the summary each appear once,

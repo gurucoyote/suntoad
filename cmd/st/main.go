@@ -24,19 +24,19 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/fetch"
-	"suntoad/internal/browser"
-	"suntoad/internal/docread"
-	"suntoad/internal/mcp"
-	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/perm"
-	"suntoad/internal/sessions"
-	"suntoad/internal/ui/input"
-	"suntoad/internal/ui/prompt"
-	"suntoad/internal/viewer"
-	"suntoad/keymap"
-	"suntoad/nav"
-	"suntoad/profile"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/docread"
+	"github.com/gurucoyote/suntoad/internal/mcp"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/internal/perm"
+	"github.com/gurucoyote/suntoad/internal/sessions"
+	"github.com/gurucoyote/suntoad/internal/ui/input"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/keymap"
+	"github.com/gurucoyote/suntoad/nav"
+	"github.com/gurucoyote/suntoad/profile"
 )
 
 // hasFlag reports whether a -name or --name switch stands in args, so a

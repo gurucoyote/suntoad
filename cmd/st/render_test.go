@@ -11,8 +11,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // TestInitialWay: our own browser is the way, always. The headless one is asked

@@ -20,7 +20,7 @@ import (
 	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // fieldFontSize is what a field's text is set in, in points.

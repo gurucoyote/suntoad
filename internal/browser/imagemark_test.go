@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // pngBytes is a 4x2 red picture, small enough to inline as a data URL.

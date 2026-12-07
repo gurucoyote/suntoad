@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
 )
 
 // probePDF builds a real PDF from the probe document: the test must not carry a

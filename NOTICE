@@ -3,26 +3,74 @@ Copyright 2026 Guru Coyote
 
 suntoad is distributed under the BSD-3-Clause licence (see LICENSE).
 
-It includes third-party software. The entries below name the modules whose
-licence asks for a notice to travel with them, or whose obligations go beyond
-keeping the copyright line.
+It includes third-party software. The entries below name every module whose
+licence asks for a notice, a copyright line, or a statement about source
+availability. The licence texts themselves are not copied here: whoever hands
+out a binary has to add them (AGENTS.md, "Lizenzprüfung bei Abhängigkeiten").
 
-ingot
+Apache License, Version 2.0
+    Obligations: the licence text travels with any binary, the module's NOTICE
+    file travels with it, and a modification has to be marked. None of the
+    modules below is modified.
+
+    github.com/ebitengine/purego v0.11.3
+    github.com/gdamore/encoding v1.0.1
+    github.com/gdamore/tcell/v2 v2.9.0
+        Copyright the tcell authors; AUTHORS lists Garrett D'Amore,
+        Zachary Yedidia, Junegunn Choi and Staysail Systems, Inc.
+    github.com/go-images/jpeg2000 v0.14.0
+        NOTICE: "This product includes software developed by AJ Roetker
+        (https://github.com/ajroetker/go-jpeg2000), licensed under the Apache
+        License, Version 2.0."
+    github.com/go-simd/highway v0.0.14
+        NOTICE: a fork of go-highway, "Copyright the go-highway authors
+        (AJ Roetker and contributors)".
+    github.com/google/pprof v0.0.0-20240727154555-813a5fbdbec8
+    github.com/tannevaled/gobig2 v0.2.0
+        NOTICE: "Copyright 2026 Devon Krisman".
+    github.com/tetratelabs/wazero v1.12.0
+        NOTICE: "Copyright 2020-2023 wazero authors".
+
+    ingot
     github.com/giraffesyo/ingot v0.1.1
-    Apache License, Version 2.0
-    Used unmodified as a library: the pure Go ONNX runtime behind the OCR
-    engine in internal/ocr. Used by `internal/ocr/engine` only.
+        The pure Go ONNX runtime behind the OCR engine (internal/ocr/engine).
+        NOTICE: "ingot, Copyright 2026 Michael McQuade". Used unmodified as
+        published; if that ever changes, the patch belongs in
+        docs/design/patches/ and the modification is named here.
 
-        ingot
-        Copyright 2026 Michael McQuade
+Mozilla Public License 2.0
+    github.com/breml/rootcerts v0.3.7
+        File-level copyleft: the MPL applies to the files of that module only,
+        not to suntoad. The source is the published module; nothing in it is
+        modified. Whoever hands out a binary has to point to that source.
 
-Files that ship ingot code or a link to it have to carry this notice with them,
-together with the Apache-2.0 licence text and a note of any modification.
-suntoad does not modify ingot; the module comes from the module cache as
-published. If a future change patches it, the patch belongs in
-docs/design/patches/ and the modification has to be named here.
+Apache-2.0 and MIT together
+    gopkg.in/yaml.v3 v3.0.1 (MIT, with files ported from libyaml under the
+    Apache licence; NOTICE: "Copyright 2011-2016 Canonical Ltd.").
+
+BSD-3-Clause and Apache-2.0 together
+    github.com/klauspost/compress v1.20.2 (the Go port is BSD-3-Clause,
+    "Copyright (c) 2012 The Go Authors"; the rest is Apache-2.0,
+    "Copyright (c) 2019 Klaus Post").
+
+Patched module
+    github.com/go-pdfkit/* (pdfkit) v0.26.0, BSD-3-Clause.
+    Modified: docs/design/patches/pdfkit-0.26.0-raw-objects.patch adds raw
+    object access (NewRawDict, RawRef, RawObject, AddRawObject) so that
+    AcroForm fields can be written; the patch is applied to the module cache by
+    scripts/apply-pdfkit-patch.sh, never to a copy in this repository. The
+    licence stays BSD-3-Clause; the copyright line travels with the module.
+
+Copied code from our own projects
+    internal/render/cdp holds the CDP transport copied from kuhl
+    (github.com/gurucoyote/kuhl, BSD-3-Clause, Copyright 2026 Guru Coyote);
+    internal/viewer, internal/ui/width, internal/ui/input, internal/ui/prompt
+    and internal/ui/wordbreak come from vannevar. COPIES.txt names the files
+    and the hashes; scripts/cdp-sync.sh keeps the kuhl copy in step.
 
 The remaining modules are BSD-3-Clause or MIT and need their copyright line
-kept: github.com/go-pdfkit/* (pdfkit), github.com/go-webengine/engine,
-github.com/gdamore/tcell, github.com/yuin/goldmark, github.com/go-opentype/*,
-github.com/mattn/go-runewidth, golang.org/x/text.
+kept: github.com/go-pdfkit/* (the unpatched parts), github.com/go-webengine/*,
+github.com/yuin/goldmark, github.com/go-opentype/*, github.com/mattn/go-runewidth,
+github.com/srwiley/rasterx, github.com/andybalholm/cascadia,
+github.com/dsnet/compress, github.com/go-shiori/dom, github.com/refraction-networking/utls,
+golang.org/x/*, and the go-gfx, go-images, go-macos and go-widgets families.

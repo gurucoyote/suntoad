@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/transcript"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/transcript"
 )
 
 // treeSession builds a session with two turns: an older one with a tool call,

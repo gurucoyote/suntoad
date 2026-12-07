@@ -12,11 +12,11 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/acp"
-	"suntoad/internal/browser"
-	"suntoad/internal/mcp"
-	"suntoad/internal/perm"
-	"suntoad/internal/transcript"
+	"github.com/gurucoyote/suntoad/internal/acp"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/mcp"
+	"github.com/gurucoyote/suntoad/internal/perm"
+	"github.com/gurucoyote/suntoad/internal/transcript"
 )
 
 // eventLive wakes the key loop when the agent has sent something. The agent

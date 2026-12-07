@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"suntoad/internal/doc"
-	"suntoad/internal/docout"
+	"github.com/gurucoyote/suntoad/internal/doc"
+	"github.com/gurucoyote/suntoad/internal/docout"
 )
 
 // savePDF builds a tagged PDF from the page on screen. The source is the live

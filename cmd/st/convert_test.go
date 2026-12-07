@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/pdfmd"
+	"github.com/gurucoyote/suntoad/internal/pdfmd"
 )
 
 // TestSplitFlags: the file may come before or after -o. A person writes

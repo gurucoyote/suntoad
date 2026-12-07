@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"suntoad/internal/docread"
+	"github.com/gurucoyote/suntoad/internal/docread"
 )
 
 // Document is what a writer needs.

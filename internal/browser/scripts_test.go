@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestScriptsRunInTheLayout settles a question by measurement, because it was

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/fetch"
-	"suntoad/internal/browser"
-	"suntoad/internal/doc"
-	"suntoad/internal/docout"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/doc"
+	"github.com/gurucoyote/suntoad/internal/docout"
 )
 
 // writePDF is the headless path to a tagged PDF: an address in, a document out,

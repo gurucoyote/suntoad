@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/acp"
-	"suntoad/internal/transcript"
-	"suntoad/profile"
+	"github.com/gurucoyote/suntoad/internal/acp"
+	"github.com/gurucoyote/suntoad/internal/transcript"
+	"github.com/gurucoyote/suntoad/profile"
 )
 
 // TestSaveImageStoresOnce: a picture the agent sends is stored where a reader

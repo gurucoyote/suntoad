@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // rtfFile writes a small word processor document: one heading, one paragraph

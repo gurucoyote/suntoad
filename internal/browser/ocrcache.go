@@ -17,8 +17,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"suntoad/internal/ocr/blocks"
-	"suntoad/profile"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/profile"
 )
 
 // NoOCRCache switches the page cache off. cmd/st sets it from --ocr-cache=false;

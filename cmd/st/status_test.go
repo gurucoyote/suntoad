@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // TestStatusRowSaysOnlyWhatChanged: the last row is empty unless there is a

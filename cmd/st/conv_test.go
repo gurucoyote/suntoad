@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // TestPutPageKeepsTheConversation: every rebuild of an agent page used to

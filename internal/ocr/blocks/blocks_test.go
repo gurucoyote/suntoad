@@ -4,9 +4,9 @@ import (
 	"image"
 	"testing"
 
-	"suntoad/internal/ocr/cv"
-	"suntoad/internal/ocr/engine"
-	"suntoad/internal/ocr/imgx"
+	"github.com/gurucoyote/suntoad/internal/ocr/cv"
+	"github.com/gurucoyote/suntoad/internal/ocr/engine"
+	"github.com/gurucoyote/suntoad/internal/ocr/imgx"
 )
 
 // markerPage returns a white page with a black mark in the top-left corner, so

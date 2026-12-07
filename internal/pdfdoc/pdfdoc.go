@@ -20,8 +20,8 @@ import (
 	"github.com/go-webengine/engine/dom"
 	"github.com/go-webengine/engine/pdfcanvas"
 
-	"suntoad/fetch"
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // Stats counts what PaintVector drew.

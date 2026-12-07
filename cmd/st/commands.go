@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/docx"
-	"suntoad/internal/epub"
-	"suntoad/internal/pdfdoc"
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/docx"
+	"github.com/gurucoyote/suntoad/internal/epub"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // command runs a line typed after ':'. It is deliberately small: open, the

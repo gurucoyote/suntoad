@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // TestTitleTextNamesMarkProgramSessionAndPath: "<marke> st <sitzung> <pfad>",

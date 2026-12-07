@@ -23,13 +23,13 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/fetch"
-	"suntoad/internal/docread"
-	"suntoad/internal/mdhtml"
-	"suntoad/internal/urltext"
-	"suntoad/nav"
-	"suntoad/profile"
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/docread"
+	"github.com/gurucoyote/suntoad/internal/mdhtml"
+	"github.com/gurucoyote/suntoad/internal/urltext"
+	"github.com/gurucoyote/suntoad/nav"
+	"github.com/gurucoyote/suntoad/profile"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // pxPerCol is how wide one terminal column is in device pixels, and

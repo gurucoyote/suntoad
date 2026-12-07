@@ -23,11 +23,11 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/fetch"
-	"suntoad/internal/doc"
-	"suntoad/internal/docx"
-	"suntoad/internal/pdfdoc"
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/doc"
+	"github.com/gurucoyote/suntoad/internal/docx"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // Result says what was written, in the words the status line shows.

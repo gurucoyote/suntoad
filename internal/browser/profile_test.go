@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
-	"suntoad/profile"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/profile"
 )
 
 // TestProfileCarriesLocalStorageBetweenLoads is the acceptance of the profile's

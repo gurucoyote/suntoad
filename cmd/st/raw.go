@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // srcView is a text file's source on screen: the lines as the file has them,

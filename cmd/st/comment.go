@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
 )
 
 // commentEdit is one block the visitor touched inline: the original text and

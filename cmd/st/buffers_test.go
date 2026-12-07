@@ -9,8 +9,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/fetch"
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // TestSwitchKeepsCursorPerBuffer: each buffer keeps its own line, and the page
@@ -97,7 +97,11 @@ func TestChangedOnDisk(t *testing.T) {
 // new buffer and leaves the first one where it was (suntoad-5ah.4). The target
 // is a local file, so nothing goes to the network.
 func TestFollowNewOpensASecondBuffer(t *testing.T) {
-	target := "file:///root/suntoad/testdata/form.html"
+	abs, err := filepath.Abs("../../testdata/form.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := "file://" + filepath.ToSlash(abs)
 	lines := []browser.Line{{
 		Text:  "datei",
 		Links: []browser.LinkRef{{Col: 0, Text: "datei", Href: target}},

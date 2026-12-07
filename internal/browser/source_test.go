@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestSplitSourceRoundTrip: every line end stays as it was, so writing the

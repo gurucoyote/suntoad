@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"suntoad/internal/ocr/pdfpage"
+	"github.com/gurucoyote/suntoad/internal/ocr/pdfpage"
 )
 
 // TestPictureSurvivesTheRoundTrip is the check that the page really is the

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // cdpBuffer is one page held open in the reading screen: its lines, its place,

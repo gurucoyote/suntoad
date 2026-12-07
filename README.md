@@ -158,10 +158,17 @@ Tasten, wie in einer NVDA-Leseansicht:
 
 ## Bauen und prüfen
 
+    git clone https://github.com/gurucoyote/suntoad
+    cd suntoad
+    go mod download
+    scripts/apply-pdfkit-patch.sh
     export GOTOOLCHAIN=auto
     go build ./...
     go test ./...
     go vet ./...
+
+`scripts/build.sh` macht dasselbe für die drei Binaries in das Wurzelverzeichnis
+und ruft den Patch selbst auf; `scripts/install.sh` legt sie in den PATH.
 
 `GOTOOLCHAIN=auto` ist nötig, weil die gepinnte Engine Go 1.27.4 verlangt;
 die installierte Toolchain wird beim ersten Bau nachgeladen.
@@ -193,7 +200,11 @@ geschrieben; Submit-Knöpfe zählen nicht mit).
 Bauen: `go build ./...` setzt voraus, dass der pdfkit-Patch sitzt (suntoad-54q,
 docs/design/pdf-forms.md). Nach einem frischen Modul-Cache einmal laufen lassen:
 
+    go mod download
     scripts/apply-pdfkit-patch.sh
+
+Der Patch liegt in `docs/design/patches/` und wird auf den Modul-Cache
+angewendet, nicht auf eine Kopie im Repo (dieselbe Regel wie in akmesh).
 
 Ohne ihn fehlt `pdfkit.NewRawDict`, und der Build sagt das beim Übersetzen.
 
@@ -240,9 +251,9 @@ Textschicht prüfen (Zeilen, Blöcke, Überschriften, Links, Seitenschnitte):
 
 ## Was das Projekt nicht ist
 
-Kein Fork von go-webengine. Die Engine liegt als Fremd-Repo unter
-`/root/3rd/engine` und wird über `replace` gepinnt; unsere Arbeit liegt in
-diesem Repo.
+Kein Fork von go-webengine. Die Engine ist eine Abhängigkeit wie jede andere,
+in `go.mod` auf eine Version gepinnt (v0.49.1); unsere Arbeit liegt in diesem
+Repo, ein Fremd-Baum daneben ist nicht nötig.
 
 ## Lizenz
 

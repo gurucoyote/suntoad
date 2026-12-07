@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-opentype/opentype"
 
-	"suntoad/internal/webfonts"
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 func buildFormPDF(t *testing.T) string {

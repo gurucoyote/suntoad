@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/ocrtest"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/internal/ocrtest"
 )
 
 // TestParsePages: the range is what a person types, and a range that does not

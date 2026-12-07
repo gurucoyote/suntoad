@@ -3,7 +3,7 @@ package browser
 import (
 	"testing"
 
-	"suntoad/nav"
+	"github.com/gurucoyote/suntoad/nav"
 )
 
 // TestNavIndexFindsWhatTheKeysJumpTo is the acceptance of suntoad-chm on the

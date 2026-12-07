@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestFormFieldsAreFoundAndPlaced is the acceptance of suntoad-ihr.4 for the

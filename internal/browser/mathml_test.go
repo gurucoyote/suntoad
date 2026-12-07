@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 func mathPage(t *testing.T) (*Page, *fetch.Session) {

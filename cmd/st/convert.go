@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/doc"
-	"suntoad/internal/docout"
-	"suntoad/internal/docread"
-	"suntoad/internal/htmlmd"
-	"suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/internal/doc"
+	"github.com/gurucoyote/suntoad/internal/docout"
+	"github.com/gurucoyote/suntoad/internal/docread"
+	"github.com/gurucoyote/suntoad/internal/htmlmd"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
 )
 
 // convertCommand runs a conversion subcommand and reports whether the words on

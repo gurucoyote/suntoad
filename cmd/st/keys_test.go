@@ -7,10 +7,10 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/viewer"
-	"suntoad/keymap"
-	"suntoad/nav"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/keymap"
+	"github.com/gurucoyote/suntoad/nav"
 )
 
 // newTestApp is the smallest app the key table needs: a view with lines and a

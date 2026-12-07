@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/internal/sessions"
+	"github.com/gurucoyote/suntoad/internal/sessions"
 )
 
 // TestRunningSessionIsMarked: the conversation that is live here must not look

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"image"
 
-	"suntoad/internal/ocr/cv"
+	"github.com/gurucoyote/suntoad/internal/ocr/cv"
 
 	"github.com/giraffesyo/ingot/models/ocr"
 )

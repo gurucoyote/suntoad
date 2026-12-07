@@ -17,10 +17,10 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/internal/docxhtml"
-	"suntoad/internal/epubmd"
-	"suntoad/internal/pdfmd"
-	"suntoad/internal/rtfhtml"
+	"github.com/gurucoyote/suntoad/internal/docxhtml"
+	"github.com/gurucoyote/suntoad/internal/epubmd"
+	"github.com/gurucoyote/suntoad/internal/pdfmd"
+	"github.com/gurucoyote/suntoad/internal/rtfhtml"
 )
 
 // docTitle is the title of a converted document: the one its HTML names.

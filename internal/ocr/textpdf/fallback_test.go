@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/ocr/blocks"
-	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // askFor reads the face of a script out of the model folder, like stocr does,

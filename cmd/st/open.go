@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // dirEntry is one row of a dialog: a directory or a file the row opens.

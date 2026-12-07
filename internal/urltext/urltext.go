@@ -17,7 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"suntoad/internal/ui/width"
+	"github.com/gurucoyote/suntoad/internal/ui/width"
 )
 
 // Decode turns percent-encoded UTF-8 back into characters: "%E6%97%A5" becomes

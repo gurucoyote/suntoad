@@ -15,12 +15,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"suntoad/internal/docxhtml"
-	"suntoad/internal/epubmd"
-	"suntoad/internal/mdhtml"
-	"suntoad/internal/pdfmd"
-	"suntoad/internal/rtfhtml"
-	"suntoad/internal/transcript"
+	"github.com/gurucoyote/suntoad/internal/docxhtml"
+	"github.com/gurucoyote/suntoad/internal/epubmd"
+	"github.com/gurucoyote/suntoad/internal/mdhtml"
+	"github.com/gurucoyote/suntoad/internal/pdfmd"
+	"github.com/gurucoyote/suntoad/internal/rtfhtml"
+	"github.com/gurucoyote/suntoad/internal/transcript"
 )
 
 // Format is what a document is, as far as its bytes tell.

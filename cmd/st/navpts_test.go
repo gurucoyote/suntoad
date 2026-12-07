@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"suntoad/internal/browser"
-	"suntoad/nav"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/nav"
 )
 
 func TestBuiltPageHeadingsAreNavPoints(t *testing.T) {

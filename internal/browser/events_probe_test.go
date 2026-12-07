@@ -12,8 +12,8 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/fetch"
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 func findID(n *dom.Node, id string) *dom.Node {

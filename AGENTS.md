@@ -103,12 +103,12 @@ keeps a one-line trace to this repository. The prose that led there stays in
 
 Drei Abhängigkeiten, alle bewusst:
 
-- `github.com/go-webengine/engine` (BSD-3-Clause), the layout engine. It is a
-  foreign repository at `/root/3rd/engine`, pinned by `replace` to that path,
-  not by version. It is three months old, one contributor, 0.x versions: the
+- `github.com/go-webengine/engine` (BSD-3-Clause), the layout engine, pinned by
+  version (v0.49.1 in `go.mod`; no `replace`, so a foreign checkout builds
+  without a sibling directory). It is young, one contributor, 0.x versions: the
   plan is to keep our own code behind a narrow interface so the engine can be
-  swapped. Never patch the engine in place without saying so; a change there
-  is lost on the next clone.
+  swapped. Never patch the engine in place; a change there belongs in
+  `docs/design/patches/` and in the NOTICE.
 - `github.com/go-pdfkit/pdfkit` (BSD-3-Clause), the PDF writer with the
   structure tree. Aus derselben Familie und mit derselben Lizenz:
   `go-pdfkit/reader` und `go-pdfkit/render` (der Rasterer fuer gescannte
@@ -172,13 +172,21 @@ in the commit message where it came from.
 `GOTOOLCHAIN=auto` is required: the engine pins Go 1.27.4, the installed
 toolchain is older and gets fetched on first use.
 
+The module path is `github.com/gurucoyote/suntoad`; the engine comes from the
+module proxy, not from a sibling directory.
+
 The build also needs suntoad's pdfkit patch, which opens the object model for
 AcroForm (docs/design/pdf-forms.md). After a fresh module cache:
 
+    go mod download
     scripts/apply-pdfkit-patch.sh
 
-It is idempotent and `--check` only reports. Without it the build fails with
-`undefined: pdfkit.NewRawDict`.
+It is idempotent and `--check` only reports; `scripts/build.sh` calls it, and so
+does the CI (.github/workflows/build.yaml). The patch and the rule behind it are
+described in `docs/design/patches/README.md` (same practice as akmesh: the patch
+lives in the repository, the module cache is what gets patched, and NOTICE names
+the modification). Without it the build fails with `undefined:
+pdfkit.NewRawDict`.
 
 A PDF is only "tagged" when a probe says so. The acceptance is in
 `docs/messungen.md`; a test that passes because tagging is always on proves
@@ -218,8 +226,8 @@ Tickets are kept with bd in `.beads/`, prefix `suntoad`, config has
     bd export -o .beads/issues.jsonl
 
 `--sandbox` does not write the JSONL, so every call uses `--no-daemon` and
-the JSONL is exported and staged before a commit. No remote git operations:
-no push, no pull, no clone of our own remotes.
+the JSONL is exported and staged before a commit. Git operations against the
+remote are manual: push only when Martin asks, never by default.
 
 ## Sprache
 
@@ -251,8 +259,9 @@ Wurzelverzeichnis" above says why.
 
 ## Session completion
 
-This repository is local-only. There is no remote: no push, no pull, no
-clone. A session ends when:
+This repository lives at github.com/gurucoyote/suntoad. Pushing is a manual
+step: only when Martin asks for it, never as part of a session. Reading from the
+remote is fine. A session ends when:
 
 1. `go build ./...`, `go vet ./...`, `go test ./...` are green.
 2. `bd export -o .beads/issues.jsonl --no-daemon` ran and `.beads/issues.jsonl`

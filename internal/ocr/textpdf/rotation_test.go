@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
 )
 
 // TestRotatedLinesAreWrittenWhereTheyAre is the regression of a bug that cost

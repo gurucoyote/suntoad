@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestFieldWithoutFormIsDrivenByItsScript is the acceptance of suntoad-kqj:

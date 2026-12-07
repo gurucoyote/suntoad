@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/docread"
-	"suntoad/internal/transcript"
-	"suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/docread"
+	"github.com/gurucoyote/suntoad/internal/transcript"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // The conversation as a tree of foldable nodes.

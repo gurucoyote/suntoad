@@ -1,9 +1,9 @@
 package main
 
 import (
+	"github.com/gurucoyote/suntoad/keymap"
+	"github.com/gurucoyote/suntoad/nav"
 	"strings"
-	"suntoad/keymap"
-	"suntoad/nav"
 	"time"
 )
 

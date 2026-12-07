@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // lineShape counts how a page breaks into lines: lines, words, and lines that

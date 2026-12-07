@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/internal/acp"
-	"suntoad/internal/browser"
-	"suntoad/internal/perm"
+	"github.com/gurucoyote/suntoad/internal/acp"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/perm"
 )
 
 // The permission question: one page, the agent's own answers as numbered lines,

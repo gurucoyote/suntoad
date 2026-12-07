@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // fakeRenderer counts that it was asked: the loading path must go through the

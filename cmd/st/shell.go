@@ -17,9 +17,9 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/fetch"
-	"suntoad/internal/browser"
-	"suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
 )
 
 // shellRenderer runs one command line and turns stdout and stderr into lines.

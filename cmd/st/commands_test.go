@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // TestSplitCommand is the shape of a colon line: the command word, then the

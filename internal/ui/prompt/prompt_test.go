@@ -3,7 +3,7 @@ package prompt
 import (
 	"testing"
 
-	"suntoad/internal/ui/input"
+	"github.com/gurucoyote/suntoad/internal/ui/input"
 )
 
 func TestPromptHistoryNavigation(t *testing.T) {

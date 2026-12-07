@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // buildDOCX writes the smallest Word document that carries a heading, a

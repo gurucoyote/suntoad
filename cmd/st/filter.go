@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
 )
 
 // searchMode is how a term is compared with a line: as a word, as a regular

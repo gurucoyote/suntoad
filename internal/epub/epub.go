@@ -33,7 +33,7 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // ImageLoader returns the bytes behind an image address.

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // register is the one place a yanked text waits for a paste (suntoad-5ah.9).

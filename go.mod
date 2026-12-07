@@ -1,8 +1,9 @@
-module suntoad
+module github.com/gurucoyote/suntoad
 
 go 1.27.4
 
 require (
+	codeberg.org/readeck/go-readability/v2 v2.1.1
 	github.com/gdamore/tcell/v2 v2.9.0
 	github.com/giraffesyo/ingot v0.1.1
 	github.com/go-opentype/fonts v0.14.0
@@ -10,15 +11,16 @@ require (
 	github.com/go-pdfkit/pdfkit v0.26.0
 	github.com/go-pdfkit/reader v0.20.0
 	github.com/go-pdfkit/render v0.70.0
-	github.com/go-webengine/engine v0.0.0
+	github.com/go-webengine/engine v0.49.1
 	github.com/mattn/go-runewidth v0.0.16
 	github.com/yuin/goldmark v1.8.7
+	golang.org/x/image v0.47.0
+	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
 )
 
 require (
-	codeberg.org/readeck/go-readability/v2 v2.1.1 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/andybalholm/cascadia v1.3.3 // indirect
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de // indirect
@@ -56,12 +58,5 @@ require (
 	github.com/tannevaled/gobig2 v0.2.0 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/image v0.47.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
-
-// The layout engine is a foreign repository, pinned by path, not by version:
-// it changes under us and is not ours to fork. Risk and the reason are in
-// AGENTS.md, "Abhängigkeiten".
-replace github.com/go-webengine/engine => ../3rd/engine

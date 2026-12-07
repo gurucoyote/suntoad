@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // The two rare form cases, end to end: a select that takes several choices and an

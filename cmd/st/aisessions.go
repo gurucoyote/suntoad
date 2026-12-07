@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/sessions"
-	"suntoad/internal/transcript"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/sessions"
+	"github.com/gurucoyote/suntoad/internal/transcript"
 )
 
 // picker is the session list: one line per stored conversation, Enter opens

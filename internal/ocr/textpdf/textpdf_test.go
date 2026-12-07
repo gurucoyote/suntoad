@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
 )
 
 // page is a white sheet with two known line boxes, so the test does not depend

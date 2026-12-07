@@ -17,9 +17,9 @@ import (
 	"fmt"
 	"net/url"
 
-	"suntoad/fetch"
-	"suntoad/internal/mathml"
-	"suntoad/internal/readable"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/mathml"
+	"github.com/gurucoyote/suntoad/internal/readable"
 )
 
 // Readable switches the page to the article view: only the extracted article is

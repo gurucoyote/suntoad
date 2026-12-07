@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // TestFontsAreEmbedded is the acceptance: the font programs travel with the

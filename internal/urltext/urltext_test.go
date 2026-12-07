@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/ui/width"
+	"github.com/gurucoyote/suntoad/internal/ui/width"
 )
 
 // TestDecodeTurnsJapaneseBackIntoCharacters: the case from the Japanese

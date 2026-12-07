@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/doc"
+	"github.com/gurucoyote/suntoad/internal/doc"
 )
 
 // TestPDFWritesATaggedFile: a small page becomes a PDF with the structure of the

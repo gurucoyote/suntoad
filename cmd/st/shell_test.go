@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // shellText is the page as one string, for the tests.

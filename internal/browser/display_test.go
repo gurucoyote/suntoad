@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // lineTexts are the texts of a page's lines, one per line.

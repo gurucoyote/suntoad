@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 func load(t *testing.T, target string, cols int) *Page {

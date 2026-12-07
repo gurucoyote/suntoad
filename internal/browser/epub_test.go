@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
-	"suntoad/internal/epub"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/epub"
 )
 
 // TestEPUBIsReadAsAPage: a book is a ZIP of XHTML chapters, so the browser lays

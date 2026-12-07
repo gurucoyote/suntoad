@@ -7,7 +7,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // readerWithBuffers builds a reading screen whose :onew opens fakes.

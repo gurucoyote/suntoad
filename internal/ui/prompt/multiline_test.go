@@ -3,7 +3,7 @@ package prompt
 import (
 	"testing"
 
-	"suntoad/internal/ui/input"
+	"github.com/gurucoyote/suntoad/internal/ui/input"
 )
 
 // TestMultiEnterMakesALineAndCtrlDSends: in the multi-line prompt Enter is a

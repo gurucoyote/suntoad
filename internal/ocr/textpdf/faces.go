@@ -21,7 +21,7 @@ import (
 	"github.com/go-opentype/opentype"
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // face is one loaded font program with what is needed to use it: the writer's

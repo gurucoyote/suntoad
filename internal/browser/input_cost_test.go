@@ -11,7 +11,7 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 const inputPage = `<!doctype html><html lang="de"><head><title>Eingabe</title></head>

@@ -89,6 +89,34 @@ Bytes PNG und 0 Treffer der Texte in allen 3772 Objekten, Commit-Zahl 379,
 `.git` 21,9 MB. Sicherung vorher:
 /root/suntoad-bundles/vor-karten-geschichte-2026-12-07.bundle.
 
+## Veröffentlichungsstand (2026-12-07)
+
+Entschieden und gebaut, nach dem Vorbild von akmesh und kuhl:
+
+- Modulpfad `github.com/gurucoyote/suntoad`, Owner gurucoyote wie dort. Alle
+  Importe umgestellt (146 Dateien), Engine jetzt `v0.49.1` aus dem Proxy,
+  `replace` auf `../3rd/engine` entfernt - ein fremder Klon braucht keinen
+  Nachbarbaum.
+- CI: `.github/workflows/build.yaml` wie akmeshs build.yaml - gofmt mit Diff,
+  Patch-Schritt (`go mod download`, dann `scripts/apply-pdfkit-patch.sh`), vet,
+  Tests mit pdftotext, dann eine Matrix linux/amd64, linux/arm64,
+  windows/amd64 mit Artefakten.
+- Push nur auf Zuruf. Steht so in AGENTS.md (vorher: "local-only, keine
+  Remotes") und im Tickets-Abschnitt.
+- pdfkit-Patch nach akmesh-Regel: `docs/design/patches/README.md` erklärt
+  Grundlage, Wirkung und Marker; `scripts/build.sh` ruft das Skript selbst auf;
+  die NOTICE nennt die Modifikation.
+- NOTICE vollständig: acht Apache-2.0-Module mit ihren NOTICE-Zeilen (purego,
+  encoding, tcell, jpeg2000, highway, pprof, gobig2, wazero), ingot, yaml.v3
+  (MIT+Apache), klauspost/compress (BSD+Apache), rootcerts (MPL-2.0), die
+  kuhl-Kopie im CDP-Transport und die vannevar-Kopien der UI.
+- LICENSE trägt "All rights reserved." wie akmesh.
+- Drei absolute /root-Pfade in Tests sind relativ geworden (cmd/st/open_test,
+  cmd/st/buffers_test, textlayer_test); der akmesh-shell-Pfad bleibt mit Skip.
+
+Noch offen: erster Push (auf Zuruf), ein Frisch-Clone-Beweis im Container ohne
+lokalen Modulcache, und ob danach ein Release-Tag gesetzt wird.
+
 ## Offene Tickets
 
 Stand 2026-12-07 (bd list):
@@ -125,8 +153,9 @@ Engine und PDF
   (braucht Netz für zwei Schriftdateien).
 - Die Engine-Leseansicht verliert japanischen Text (suntoad-h9u); der CDP-Weg
   zeigt ihn.
-- Die Engine ist ein Fremd-Repo unter /root/3rd/engine, per replace gepinnt;
-  Änderungen dort sind beim nächsten Klon verloren.
+- Die Engine ist seit dem 2026-12-07 eine Abhängigkeit wie jede andere, in
+  `go.mod` auf v0.49.1 gepinnt (kein `replace` mehr). Gepatcht wird sie nicht;
+  der einzige gepatchte Fremdcode ist pdfkit (`docs/design/patches/`).
 - "Getaggt" ist belegt, "PDF/UA-konform" nur mit fremdem Zeugen
   (`scripts/verify-ua.sh`, podman). Ohne bekannte Sprache wird PDF/UA nicht
   behauptet. Formularfelder fehlen in der Textschicht.

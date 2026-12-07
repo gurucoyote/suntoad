@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,11 @@ func layoutFile(t *testing.T, path string) *Doc {
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
-	return layout(t, string(b), "file:///root/suntoad/testdata/")
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		t.Fatalf("abs %s: %v", path, err)
+	}
+	return layout(t, string(b), "file://"+filepath.ToSlash(filepath.Dir(abs))+"/")
 }
 
 // TestProbeTextIsCompleteAndInOrder is the promise of the layer, not a

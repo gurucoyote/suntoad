@@ -10,9 +10,9 @@ import (
 	"os"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 
-	"suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
 )
 
 func main() {

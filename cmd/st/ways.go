@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/fetch"
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // renderer is one way of getting HTML into lines.

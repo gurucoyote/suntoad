@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // probeLines builds a source page whose line i carries "zeile i" and lets one

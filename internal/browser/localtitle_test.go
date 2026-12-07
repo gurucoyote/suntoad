@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestLocalPageHasItsTitle: a local file carries the name in <title> like a

@@ -8,8 +8,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // TestLineSelectionYankAndFile: V selects lines, y puts them in the register,

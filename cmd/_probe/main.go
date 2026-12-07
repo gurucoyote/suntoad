@@ -15,7 +15,7 @@ import (
 	"github.com/go-webengine/engine/dom"
 	"github.com/go-webengine/engine/paint"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 type probe struct {

@@ -4,7 +4,7 @@ import (
 	"github.com/go-pdfkit/pdfkit"
 	"github.com/go-webengine/engine/pdfcanvas"
 
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // pageTarget is one painted page: what an annotation is added to, and the band

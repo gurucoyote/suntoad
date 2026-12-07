@@ -7,7 +7,7 @@ import (
 	"github.com/go-webengine/engine/css"
 	"github.com/go-webengine/engine/paint"
 
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // sheet draws one page of a laid-out document: every coordinate is shifted up

@@ -11,9 +11,9 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/ui/input"
-	uiwidth "suntoad/internal/ui/width"
-	"suntoad/internal/ui/wordbreak"
+	"github.com/gurucoyote/suntoad/internal/ui/input"
+	uiwidth "github.com/gurucoyote/suntoad/internal/ui/width"
+	"github.com/gurucoyote/suntoad/internal/ui/wordbreak"
 )
 
 // Kind is what the line is asking for. It only matters to the caller: the

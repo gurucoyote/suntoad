@@ -26,10 +26,10 @@ import (
 	"image"
 	"strings"
 
-	"suntoad/internal/ocr/blocks"
-	"suntoad/internal/ocr/engine"
-	"suntoad/internal/ocr/imgx"
-	"suntoad/internal/ocr/pdfpage"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/engine"
+	"github.com/gurucoyote/suntoad/internal/ocr/imgx"
+	"github.com/gurucoyote/suntoad/internal/ocr/pdfpage"
 )
 
 // ocrDPI is the resolution a page is rastered at before it is read. 300 is what

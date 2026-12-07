@@ -9,7 +9,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // newTestReader builds a reading screen on a simulated terminal around a fake

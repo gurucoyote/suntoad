@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/pdfmd"
+	"github.com/gurucoyote/suntoad/internal/pdfmd"
 )
 
 // runWith calls the same function main calls and gives back its exit code and

@@ -24,8 +24,8 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/webfonts"
-	"suntoad/profile"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/profile"
 )
 
 // File is one file OCR needs: what it is called on disk, where it comes from,

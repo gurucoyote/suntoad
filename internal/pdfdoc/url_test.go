@@ -23,7 +23,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 const urlPage = `<!doctype html><html lang="de"><head><meta charset="utf-8">

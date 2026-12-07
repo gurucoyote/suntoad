@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // trailEntry is one place the reading screen has been.

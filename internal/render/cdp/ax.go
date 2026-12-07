@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/internal/ui/width"
-	"suntoad/internal/urltext"
+	"github.com/gurucoyote/suntoad/internal/ui/width"
+	"github.com/gurucoyote/suntoad/internal/urltext"
 )
 
 // Line is one line of the page as the renderer read it: the text of one line

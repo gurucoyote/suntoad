@@ -12,6 +12,12 @@ set -e
 cd "$(dirname "$0")/.."
 export GOTOOLCHAIN=auto
 
+# pdfkit needs the patch from docs/design/patches before it compiles
+# (pdfkit.NewRawDict). The cache is writable by the user; the script is
+# idempotent and stops the build if the patch neither applies nor is present.
+go mod download
+./scripts/apply-pdfkit-patch.sh
+
 for cmd in st html2pdf stocr; do
 	go build -o "$cmd" "./cmd/$cmd"
 done

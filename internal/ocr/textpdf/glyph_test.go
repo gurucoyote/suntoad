@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
 )
 
 // pdfText reads a written PDF back with poppler, the reader a screenreader user

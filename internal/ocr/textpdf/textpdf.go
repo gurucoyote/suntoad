@@ -22,7 +22,7 @@ import (
 
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
 )
 
 // Options says how the page is made.

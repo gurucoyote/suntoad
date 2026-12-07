@@ -3,7 +3,7 @@ package editor
 import (
 	"strings"
 
-	"suntoad/internal/ui/wordbreak"
+	"github.com/gurucoyote/suntoad/internal/ui/wordbreak"
 )
 
 // Undo history limits. A snapshot copies every line, so both the number of

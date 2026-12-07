@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // cdpSession is one page read through the DevTools Protocol, together with the

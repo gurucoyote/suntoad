@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/editor"
-	"suntoad/keymap"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/editor"
+	"github.com/gurucoyote/suntoad/keymap"
 )
 
 // editSession is the edit mode of the buffer in front: the line editor over the

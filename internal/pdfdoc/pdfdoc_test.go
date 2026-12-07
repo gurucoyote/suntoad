@@ -11,7 +11,7 @@ import (
 
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // buildForTest writes the PDF of probe.html and returns it as text. The

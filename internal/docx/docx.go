@@ -37,7 +37,7 @@ import (
 	"strconv"
 	"strings"
 
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // Doc collects the body of a document and the parts that go with it.

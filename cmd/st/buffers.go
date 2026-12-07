@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/browser"
 )
 
 // buffer is one document in this session: the page, where the cursor was, and

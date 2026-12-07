@@ -1,0 +1,129 @@
+# Everything that proves the source: formatting, the module patch, vet, the
+# tests, and the three binaries the project ships.
+#
+# The layout is the akmesh one: one workflow, a source job and a build matrix,
+# the same entry points a person uses. go.mod no longer replaces the engine, so
+# no sibling checkout is needed; the only preparation a bare checkout lacks is
+# the pdfkit patch (docs/design/patches), which the build itself applies.
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+  # The same link mode as a release: static, so an artefact from CI and a
+  # download behave the same on a foreign system.
+  CGO_ENABLED: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: gofmt, vet, tests (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "not gofmt'ed:"
+            echo "$unformatted"
+            for f in $unformatted; do gofmt -d "$f" | head -40; done
+            exit 1
+          fi
+
+      # The build patches one module in the module cache (pdfkit, see
+      # docs/design/patches). A bare checkout lacks it and go vet says
+      # "undefined: pdfkit.NewRawDict". The script is the one scripts/build.sh
+      # calls, so the check sees the code the binary is built from.
+      - name: patch the module cache
+        run: |
+          go mod download
+          ./scripts/apply-pdfkit-patch.sh
+
+      - name: go vet
+        run: go vet ./...
+
+      # pdftotext reads back what stocr wrote; the ubuntu image ships it, the
+      # install keeps the step honest if that changes.
+      - name: pdftotext
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      # The OCR tests skip themselves without the model files
+      # (SUNTOAD_OCR_MODELS), so a bare runner is enough.
+      - name: go test
+        run: go test -count=1 ./...
+
+      - name: go version
+        run: go version
+
+  binaries:
+    name: build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            ext: ""
+          - goos: linux
+            goarch: arm64
+            ext: ""
+          - goos: windows
+            goarch: amd64
+            ext: .exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: patch the module cache
+        run: |
+          go mod download
+          ./scripts/apply-pdfkit-patch.sh
+
+      - name: build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          for cmd in st html2pdf stocr; do
+            go build -trimpath -o "$cmd${{ matrix.ext }}" "./cmd/$cmd"
+          done
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: suntoad-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            st
+            st.exe
+            html2pdf
+            html2pdf.exe
+            stocr
+            stocr.exe
+          if-no-files-found: warn
+          retention-days: 7

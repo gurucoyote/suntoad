@@ -20,13 +20,13 @@ import (
 	"strings"
 	"time"
 
-	"suntoad/internal/ocr/blocks"
-	"suntoad/internal/ocr/engine"
-	"suntoad/internal/ocr/imgx"
-	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/ocr/pdfpage"
-	"suntoad/internal/ocr/textpdf"
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/ocr/blocks"
+	"github.com/gurucoyote/suntoad/internal/ocr/engine"
+	"github.com/gurucoyote/suntoad/internal/ocr/imgx"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/internal/ocr/pdfpage"
+	"github.com/gurucoyote/suntoad/internal/ocr/textpdf"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 func main() {

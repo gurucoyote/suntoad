@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/readable"
+	"github.com/gurucoyote/suntoad/internal/readable"
 )
 
 // TestArticleViewKeepsTheTextAndGoesBack: the article view lays out the

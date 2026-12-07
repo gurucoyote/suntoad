@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
-	"suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
 )
 
 // TestPDFFileIsReadAsAPage: a PDF is not a page of text, so until now `st

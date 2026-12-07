@@ -11,10 +11,10 @@ import (
 
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/fetch"
-	ocrmodels "suntoad/internal/ocr/models"
-	"suntoad/internal/ocrtest"
-	"suntoad/internal/pdfdoc"
+	"github.com/gurucoyote/suntoad/fetch"
+	ocrmodels "github.com/gurucoyote/suntoad/internal/ocr/models"
+	"github.com/gurucoyote/suntoad/internal/ocrtest"
+	"github.com/gurucoyote/suntoad/internal/pdfdoc"
 )
 
 // scannedPDF builds a PDF that has no text at all: one page, one picture. That

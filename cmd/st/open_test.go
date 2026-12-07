@@ -8,7 +8,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/fetch"
+	"github.com/gurucoyote/suntoad/fetch"
 )
 
 // TestFuzzySubsequence: the query letters have to appear in order, case does
@@ -109,7 +109,7 @@ func TestShowOpenDirListsAndDescends(t *testing.T) {
 func TestOpenDialogOpensAFile(t *testing.T) {
 	a := newTestApp(t, textLines(2))
 	a.sess = fetch.New()
-	a.showOpenDir("/root/suntoad/testdata")
+	a.showOpenDir("../../testdata")
 
 	want := -1
 	for i, l := range a.page.Lines {
@@ -138,7 +138,7 @@ func TestOpenDialogOpensAFile(t *testing.T) {
 func TestEscapeClosesADialog(t *testing.T) {
 	a := newTestApp(t, textLines(4))
 	before := a.page
-	a.showOpenDir("/root/suntoad/testdata")
+	a.showOpenDir("../../testdata")
 	if a.page == before {
 		t.Fatal("the dialog did not open")
 	}

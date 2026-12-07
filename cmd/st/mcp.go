@@ -8,8 +8,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/mcp"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/mcp"
 )
 
 // eventMCP carries one MCP tool call to the display loop. The screen belongs

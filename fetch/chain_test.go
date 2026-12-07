@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // TestFetchedPageBecomesText is the chain the browser stands on, end to end on

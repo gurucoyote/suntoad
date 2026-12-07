@@ -23,7 +23,7 @@ import (
 
 	"github.com/go-pdfkit/pdfkit"
 
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // Field flags (ISO 32000-1, Table 227), the ones this writer sets.

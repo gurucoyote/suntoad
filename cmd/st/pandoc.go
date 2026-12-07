@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"suntoad/internal/docread"
+	"github.com/gurucoyote/suntoad/internal/docread"
 )
 
 // pandocReport is what "st --pandoc" prints: one line at a time, because a

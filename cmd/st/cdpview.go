@@ -9,10 +9,10 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/render/cdp"
-	"suntoad/internal/ui/input"
-	"suntoad/internal/ui/prompt"
-	"suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/ui/input"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // cdpReader shows a page read through CDP on screen. It is the reading screen:

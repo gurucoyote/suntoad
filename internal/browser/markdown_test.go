@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"suntoad/fetch"
-	"suntoad/nav"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/nav"
 )
 
 const sampleMD = `---

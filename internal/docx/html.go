@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/internal/webfonts"
+	"github.com/gurucoyote/suntoad/internal/webfonts"
 )
 
 // FromHTML writes the .docx of an HTML document. This is the main path: a page

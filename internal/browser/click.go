@@ -10,9 +10,9 @@ import (
 	"github.com/go-webengine/engine"
 	"github.com/go-webengine/engine/dom"
 
-	"suntoad/fetch"
-	"suntoad/nav"
-	"suntoad/textlayer"
+	"github.com/gurucoyote/suntoad/fetch"
+	"github.com/gurucoyote/suntoad/nav"
+	"github.com/gurucoyote/suntoad/textlayer"
 )
 
 // withLive builds the page again from its own HTML, lets one script pass

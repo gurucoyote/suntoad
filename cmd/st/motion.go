@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"suntoad/keymap"
+	"github.com/gurucoyote/suntoad/keymap"
 )
 
 // findCharInLine is f and t: move to the next r in the line, or one column

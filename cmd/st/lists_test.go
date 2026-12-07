@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"suntoad/internal/browser"
-	"suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // pageText joins the lines of a page, for assertions on what it shows.

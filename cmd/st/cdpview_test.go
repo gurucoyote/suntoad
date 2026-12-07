@@ -7,7 +7,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"suntoad/internal/render/cdp"
+	"github.com/gurucoyote/suntoad/internal/render/cdp"
 )
 
 // typedField is one SetText call.
