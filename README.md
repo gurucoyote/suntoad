@@ -272,9 +272,9 @@ speichern (hermes, claude, lait):
 
 Im Bildschirm zeigt `:sessions` die Liste, `:live hermes` beginnt ein neues
 Gespräch in einem eigenen Puffer, und `:continue` hängt sich an das Gespräch im
-aktuellen Puffer. In einem Gespräch brauchen die Befehle dieses Browsers ein
-`!` davor, weil die Zeile sonst als Nachricht gilt; `:focus` blendet alles außer
-dem Gespräch aus.
+aktuellen Puffer. `:` ist dabei immer die Befehlszeile, auch im Gespräch. Eine
+Nachricht schreibst du als Kommentar in die Antwort (i oder o auf dem Block) oder
+mit `:msg <text>`; `:focus` blendet alles außer dem Gespräch aus.
 
 ## Profile
 

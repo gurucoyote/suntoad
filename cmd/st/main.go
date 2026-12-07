@@ -877,7 +877,7 @@ func (a *app) dispatch(ev *tcell.EventKey) {
 	}
 	k := toKey(ev)
 	// A key the reader presses himself ends the following: he is reading now,
-	// not waiting for the answer. ':' starts the next message and keeps it.
+	// not waiting for the answer. ':' opens the command line and keeps it.
 	if a.live != nil && !a.ps.Active && !(k.Code == keymap.KeyRune && k.Rune == ':') {
 		a.live.mu.Lock()
 		a.live.follow = false
@@ -1338,10 +1338,20 @@ func (a *app) ask(kind prompt.Kind, prefix string, hist []string) (string, bool)
 	v, ok := a.runPrompt()
 	if ok && kind == prompt.PromptCommand {
 		// Commands are one line: a newline typed into the multi-line prompt
-		// separates words, not commands.
-		v = strings.Join(strings.Fields(v), " ")
+		// separates words, not commands. A message keeps its lines, because
+		// it is prose and :msg carries it unchanged.
+		if !isMessageLine(v) {
+			v = strings.Join(strings.Fields(v), " ")
+		}
 	}
 	return v, ok
+}
+
+// isMessageLine says the typed line is ":msg ..." (or ":message"), whose text
+// keeps its line breaks.
+func isMessageLine(line string) bool {
+	name, _ := splitCommand(line)
+	return name == "msg" || name == "message"
 }
 
 // askValue is the input line for a form field: it opens with the value the
@@ -1403,7 +1413,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
+	"msg", "new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }

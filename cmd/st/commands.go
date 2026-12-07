@@ -32,25 +32,6 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	if line == "" {
 		return false, nil
 	}
-	// In a live conversation ':' is the message to the agent; a leading '!'
-	// keeps the browser's own commands reachable (suntoad-ai-live).
-	if a.live != nil && !strings.HasPrefix(line, "!") {
-		// ":focus" is the one command that works without the '!': Martin asks
-		// for it by that name, and a message that is exactly this word is far
-		// less likely than the wish for a quiet page (Martin, 04.12.).
-		if name, rest := splitCommand(line); name == "focus" {
-			a.setFocus(rest)
-			return false, nil
-		}
-		a.liveSend(line)
-		return false, nil
-	}
-	if a.live != nil {
-		line = strings.TrimSpace(strings.TrimPrefix(line, "!"))
-		if line == "" {
-			return false, nil
-		}
-	}
 	name, rest := splitCommand(line)
 	// The way a buffer reads is decided before the rest: it is a property of
 	// the buffer, not a jump out of the program (suntoad-y29).
@@ -108,6 +89,21 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	case "continue":
 		a.continueSession(a.pageWidth())
+		return false, nil
+	case "msg", "message":
+		// A message to the agent, outside the inline comments. ':' is the
+		// command line everywhere, also in a conversation (Martin, 07.12.:
+		// the old rule, ":" is the message, made the '!' prefix necessary
+		// and surprised the reader).
+		if a.live == nil {
+			a.msg = "no agent here - :live <harness> starts one, :continue attaches"
+			return false, nil
+		}
+		if rest == "" {
+			a.msg = "what should the agent get? :msg <text>"
+			return false, nil
+		}
+		a.liveSend(rest)
 		return false, nil
 	case "q", "quit":
 		// While editing, :q leaves the editor and keeps the browser running.
@@ -258,15 +254,6 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	case "h", "help", "?":
 		a.setPage(helpPage())
-		return false, nil
-	}
-	// A reader who sits in a stored conversation types the message, not a
-	// command - ":" opens the command line there, and the message mode only
-	// exists in a running conversation. Say which one is missing instead of
-	// "unknown command" (measured: Martin, 03.12.). The line fits the status
-	// row: a help text that is cut off helps nobody.
-	if a.storedAgentView() {
-		a.msg = "Message? No agent is running here - :continue attaches one"
 		return false, nil
 	}
 	// No command by that name: an address on its own is enough, so ":example.com"
@@ -619,7 +606,9 @@ func helpPage() *browser.Page {
 		":display [read|md|html|article]  switch the view; bare it cycles",
 		":status          the last status messages as a list (also: sl)",
 		":focus [on|off]  in a conversation: show only the conversation or all blocks;",
-		"                  bare it toggles. Other commands in a conversation need '!' first",
+		"                  bare it toggles",
+		":msg <text>      in a conversation: send a message to the agent; writing a",
+		"                  comment (i or o on a block) is the usual way",
 		"in a conversation: i comments on the block under the cursor, o comments below it;",
 		"                 Enter makes a new line, Ctrl+D, Ctrl+Enter or Esc stores the note and",
 		"                 sends it at once; Ctrl+C discards. A note that could not go out stays",

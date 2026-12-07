@@ -778,12 +778,6 @@ func (a *app) liveSend(text string) bool {
 	return true
 }
 
-// storedAgentView says the buffer shows a stored conversation that no agent is
-// attached to yet: there ':' is a command, and a message has nowhere to go.
-func (a *app) storedAgentView() bool {
-	return a.live == nil && a.ai != nil && a.ai.id != ""
-}
-
 // liveHarness reads --ai live:hermes; it answers "" for every other form.
 func liveHarness(opt string) string {
 	if !strings.HasPrefix(opt, "live") {

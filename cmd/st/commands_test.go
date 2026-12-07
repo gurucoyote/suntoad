@@ -170,21 +170,62 @@ func contains(s, sub string) bool {
 	return false
 }
 
-// TestStoredSessionSaysWhyTheMessageDoesNotGo: in a stored conversation ':' is
-// a command, and the message mode only exists once an agent is attached. A
-// reader who types his message there must be told which one is missing, not
-// "unknown command" (measured by Martin, 03.12.).
-func TestStoredSessionSaysWhyTheMessageDoesNotGo(t *testing.T) {
+// TestColonIsTheCommandLineInAConversation: ':' opens the command line
+// everywhere, also while an agent is attached. A word that is no command is
+// reported as one instead of going to the agent, and :help opens the list
+// (Martin, 07.12.: the '!' prefix is gone).
+func TestColonIsTheCommandLineInAConversation(t *testing.T) {
 	a := newTestApp(t, textLines(2))
-	a.ai = &aiView{id: "local-56", harness: "hermes"}
+	a.live = &liveState{}
 	if _, err := a.command(context.Background(), "hallo, mach weiter"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(a.msg, "unknown command") {
-		t.Fatalf("alte Meldung: %q", a.msg)
+	if !strings.Contains(a.msg, "unknown command") {
+		t.Fatalf("msg = %q", a.msg)
 	}
-	if !strings.Contains(a.msg, "continue") {
-		t.Fatalf("Hinweis fehlt: %q", a.msg)
+	if _, err := a.command(context.Background(), "help"); err != nil {
+		t.Fatal(err)
+	}
+	if a.page == nil || len(a.page.Lines) == 0 {
+		t.Fatal("help hat keine Seite gesetzt")
+	}
+}
+
+// TestMsgSendsTheMessage: with an agent attached :msg sends what follows,
+// keeping the text as it is typed. Without one it names the way to get one,
+// and without text it asks for some (Martin, 07.12.).
+func TestMsgSendsTheMessage(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	if _, err := a.command(context.Background(), "msg hallo"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(a.msg, "no agent here") {
+		t.Fatalf("without an agent msg = %q", a.msg)
+	}
+
+	a.live = &liveState{} // attached, no connection yet
+	if _, err := a.command(context.Background(), "msg hallo du"); err != nil {
+		t.Fatal(err)
+	}
+	if a.msg != "the connection is not ready yet" {
+		t.Fatalf("msg with an agent = %q, want the send attempt", a.msg)
+	}
+	if _, err := a.command(context.Background(), "msg"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(a.msg, ":msg <text>") {
+		t.Fatalf("bare msg = %q", a.msg)
+	}
+}
+
+// TestMessageLinesKeepTheirBreaks: :msg is prose, so a line break typed into
+// the multi-line command line stays; a command line is still joined.
+func TestMessageLinesKeepTheirBreaks(t *testing.T) {
+	if !isMessageLine("msg zeile eins\nzeile zwei") {
+		t.Error("a :msg line was not recognised")
+	}
+	if isMessageLine("help") || isMessageLine("msgo") {
+		t.Error("a command was taken for a message")
 	}
 }
 

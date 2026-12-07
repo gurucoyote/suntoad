@@ -27,7 +27,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   (`harness@user@host`). Freigabedialog mit Scopes in `<profil>/permissions.json`,
   Sitzungswähler für Claude/hermes/lait, Fortsetzen, Inline-Kommentare (i/o,
   ein Strg+D, Strg+Enter oder Esc merkt und schickt den Kommentar sofort),
-  Bildzeilen mit Pfad und Größe (nie automatisch beschrieben),
+  Nachrichten sonst per `:msg <text>`; `:` ist auch im Gespräch die
+  Befehlszeile. Bildzeilen mit Pfad und Größe (nie automatisch beschrieben),
   `:focus` blendet Denken und Werkzeuge aus. Doku: docs/acp-live.md.
 - MCP: st gibt dem Agenten beim `session/new` einen eigenen Server mit den
   Werkzeugen `buffer_list`, `page_read`, `page_links`, `open`, `click`, `back`
@@ -64,6 +65,21 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   "(comment kept)". liveSend meldet dafuer Erfolg oder Grund. Belegt:
   comment_test.go (TestOneStoreSendsWithAnAgent), keys_test.go, tmux-Lauf:
   ein Strg+D nach dem Tippen schickte den Kommentar sofort.
+- 2026-12-07, 19:55: Martins Entscheidung zur Eingabe im Gespraech. `:` ist
+  ueberall in st die Befehlszeile, auch im Gespraech; das "!" davor faellt
+  weg. Nachrichten gehen per Inline-Kommentar oder per `:msg <text>`.
+  `:msg` behaelt Zeilenumbrueche (ask() faltet nur echte Befehlszeilen),
+  ohne Agenten sagt es, dass `:live` einen startet und `:continue` anhaengt.
+  storedAgentView und der Hinweis "Message? No agent is running here" sind
+  entfallen. Belegt: commands_test.go (unbekannter Befehl statt Nachricht,
+  :help im Gespraech, :msg sendet und meldet den Grund, isMessageLine) und
+  ein tmux-Lauf mit dem Fake-Agenten: ":hallo du" wurde als unbekannter
+  Befehl gemeldet, ":msg hallo du" ging hinaus, ein zweizeiliges ":msg"
+  kam mit Zeilenumbruch an.
+  Offen: README.md traegt meine Aenderung am Gespraechs-Absatz im
+  Arbeitsbaum, daneben die Aenderung aus der zweiten Sitzung (Engine als
+  fremdes Modul, joshua als Bazaarat-Figur); beide noch nicht committet,
+  damit fremde Arbeit nicht in diesem Commit landet.
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,

@@ -103,13 +103,19 @@ Wenn `lait` nicht im PATH liegt:
   laufenden Zug ab (session/cancel), wartet kurz, schliesst dann die Verbindung
   und beendet den Prozess. Gemessen: nach Q Q ist kein Agentenprozess uebrig.
 - Eine gespeicherte Sitzung zu oeffnen heisst sie fortzusetzen: Enter haengt
-  den Agenten gleich an (hermes und lait aus ihrer Datenbank, kostenlos), und
-  ":" ist von der ersten Taste an die Nachricht (Martins Entscheidung, 03.12.).
+  den Agenten gleich an (hermes und lait aus ihrer Datenbank, kostenlos).
   Wer nur lesen will, blaettert, ohne zu schreiben; das Gespraech laeuft dann
   ohne Zug. Nur bei Sitzungen aus Dateien (Claude) bleibt das Anhaengen ein
   eigener Schritt, weil `session/load` dort den Verlauf einspielt.
-- Der Hinweis "Nachricht? Hier laeuft kein Agent - :fortsetzen haengt ihn an"
-  bleibt fuer diesen Datei-Fall stehen.
+- `:` ist ueberall in st die Befehlszeile, auch in einem Gespraech. Eine
+  Nachricht geht per Kommentar (`i`/`o`, der uebliche Weg) oder per
+  `:msg <text>` hinaus; `:msg` nimmt den Text mit Zeilenumbruechen, ein
+  Mehrzeiler verliert sie also nicht. Ohne angehaengten Agenten sagt `:msg`,
+  dass `:live <harness>` einen startet und `:continue` anhaengt. Die alte
+  Regel (":" ist die Nachricht, Befehle brauchen ein "!" davor) ist am
+  07.12. auf Martins Entscheidung gefallen: das Ausrufezeichen war
+  verwirrend, und mit den Inline-Kommentaren braucht es den Nachrichtenweg
+  ueber ":" nicht mehr.
 - Abschicken im Eingabefeld: Strg+D und Strg+Enter. In WSL und im Windows
   Terminal kommt Strg+Enter als Zeilenvorschub (Ctrl+J) an, nicht als
   Escape-Sequenz - Enter sendet CR, Strg+Enter LF (so macht es lait, und dort
