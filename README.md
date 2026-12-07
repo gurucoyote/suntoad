@@ -1,13 +1,13 @@
 # suntoad
 
-Ein terminal-basierter Browser auf einer eigenen, in Go geschriebenen
-Web-Engine. Ziel ist ein Browser, den ein Screenreader-Nutzer wirklich
+Ein terminal-basierter Browser auf einer in Go geschriebenen Web-Engine,
+die als fremdes Modul dazukommt (github.com/go-webengine/engine). Ziel ist
+ein Browser, den ein Screenreader-Nutzer wirklich
 bedienen kann: Text zuerst, Tasten wie bei w3m oder lynx, und genug Können
 für echte Seiten, nicht nur für eine Beispielseite.
 
-Bis zum 22.11.2026 hieß das Projekt joshua; der Name kam aus WarGames (1983):
-der Rechner heißt WOPR, Joshua ist der Name, den Falken ihm gab. Alte
-Commit-Texte tragen ihn noch, der Code nicht mehr.
+Bis zum 22.11.2026 hieß das Projekt joshua; der Name ist der einer Figur aus
+Martins Welt Bazaarat. Alte Commit-Texte tragen ihn noch, der Code nicht mehr.
 
 ## Stand
 

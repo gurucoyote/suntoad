@@ -18,9 +18,9 @@ Two things belong to the project, in this order:
 
 Anything that only serves one of these two belongs elsewhere.
 
-The project was called joshua until 2026-11-22; that name came from WarGames
-(1983) - the machine is WOPR, Joshua is the name Falken gave it. Old commit
-messages still carry it.
+The project was called joshua until 2026-11-22; the name is that of a
+character in Martin's fictional world Bazaarat. Old commit messages still
+carry it.
 
 ## Where it comes from
 
