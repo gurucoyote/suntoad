@@ -258,6 +258,13 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	}
 	// No command by that name: an address on its own is enough, so ":example.com"
 	// works the way ":open example.com" does.
+	if strings.HasPrefix(name, "!") {
+		// The '!' belonged to the old rule ("': is the message', so commands
+		// needed one). A reader with that habit gets a pointer instead of
+		// "unknown command" (Martin, 07.12.).
+		a.msg = "no '!' needed - :" + strings.TrimPrefix(name, "!") + " runs the command"
+		return false, nil
+	}
 	if looksLikeAddress(line) {
 		return false, a.openCommand(ctx, line)
 	}

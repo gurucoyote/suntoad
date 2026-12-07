@@ -189,6 +189,13 @@ func TestColonIsTheCommandLineInAConversation(t *testing.T) {
 	if a.page == nil || len(a.page.Lines) == 0 {
 		t.Fatal("help hat keine Seite gesetzt")
 	}
+	// The old '!' habit gets a pointer, not "unknown command".
+	if _, err := a.command(context.Background(), "!help"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(a.msg, "no '!' needed") {
+		t.Fatalf(":!help said %q", a.msg)
+	}
 }
 
 // TestMsgSendsTheMessage: with an agent attached :msg sends what follows,
