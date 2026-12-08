@@ -96,7 +96,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   nachreichen. Ein generischer Server (help/run wie roderiks agent_help und
   agent_run) braucht dafuer eine feste Adresse in hermes' Konfiguration,
   also einen dauerhaft laufenden Endpunkt. Martins Richtung vom 07.12.,
-  20:14; Entwurf noch nicht geschrieben, nichts gebaut.
+  20:14; Entwurf in `docs/design/mcp-laufzeit.md` (08.12.), nichts gebaut
+  (suntoad-p9f).
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,
@@ -303,7 +304,7 @@ früheren Läufe waren leer.
 - `docs/messungen.md`: alle Messzahlen mit dem Befehl, der sie erzeugt hat.
 - `docs/design/`: tagged-pdf, renderer, terminal-browser, artikelansicht,
   ui-schichten, pdf-forms, rtf2html, engine-linewrap, convert-commands,
-  pandoc, mcp-browser, ui-aus-vannevar, ocr.
+  pandoc, mcp-browser, mcp-laufzeit, ui-aus-vannevar, ocr.
 - `docs/acp-live.md`: ACP-Server und ihre Fähigkeiten.
 - `docs/handoff-archiv.md`: die Chronik bis 2026-12-05.
 - Tickets: bd in `.beads/`, Präfix `suntoad`, immer `--no-daemon`; vor dem
