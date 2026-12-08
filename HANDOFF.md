@@ -105,9 +105,11 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   prueft mit `--check`, dass die Datei zum Baum passt; der Release-Workflow
   (akmesh sibling-release) packt LICENSE, NOTICE, README und
   THIRD_PARTY_NOTICES.md ins Archiv, damit die Pflichten aus NOTICE erfuellt
-  sind. Es gibt noch keinen Tag im Repository: der Tag ist die Version (st hat
-  keine eigene), der erste waere v0.1.0. Offen bis zum Release: Push (die
-  heutigen Commits hat die CI nie gesehen) und die Tag-Entscheidung.
+  sind. Release v0.1.0 ist am 08.12. gesetzt und veroeffentlicht (erster Tag;
+  der Tag ist die Version, st hat keine eigene): drei Archive fuer
+  linux/amd64, linux/arm64 und windows/amd64 plus SHA256SUMS, mit LICENSE,
+  NOTICE, README und THIRD_PARTY_NOTICES.md darin (im Tarball geprueft).
+  Naechster Tag: v0.1.1 oder v0.2.0.
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,
