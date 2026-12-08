@@ -6,10 +6,15 @@ von roderik aufsetzen müssen... einen generischen tool server, der auf list,
 run, help etc reagiert, aber erst mal keine feste tools liste hat. nur so
 können wir die eigentlich verfügbaren tools zur laufzeit verändern"
 
-Dieses Dokument ist der Entwurf dazu. Es baut auf `docs/design/mcp-browser.md`
-auf (dort: Werkzeuge, Freigabe, Warteschlange in der Anzeige) und ersetzt
-dessen Anbindung: nicht mehr der Editor gibt die Werkzeugliste mit, sondern ein
-Eintrag in hermes' eigener Konfiguration.
+Martin, 08.12., zur ersten Fassung: "wir wollen die hermes configuration evtl
+nicht modifizieren. das gilt ja auch genauso für lait und remote claude."
+Damit fällt der Eintrag in hermes' config.yaml weg. Die Bindung bleibt der Weg,
+den st heute schon geht - ein Eintrag in der Werkzeugliste beim `session/new`,
+nur mit besserem Transport und zwei Werkzeugen statt sechs.
+
+Dieses Dokument baut auf `docs/design/mcp-browser.md` auf (Werkzeuge,
+Freigabe, Warteschlange in der Anzeige) und ersetzt dessen Werkzeugliste und
+Transport.
 
 ## Warum überhaupt
 
@@ -26,30 +31,45 @@ Zwei Befunde vom 07.12., beide belegt:
    `session/new`. Was st kann, ändert sich aber mit jedem Befehl, den wir
    bauen.
 
-Der Punkt, der beides zugleich löst, ist nicht die Form der Werkzeuge, sondern
-der Ort der Bindung: hermes liest `mcp_servers` aus seiner config.yaml
-(`tools/mcp/config.py`), Einträge entweder mit `command` (stdio) oder mit `url`
-(HTTP). Diese Server gelten für jede Sitzung, unabhängig davon, wer sie
-gestartet hat. `hermes mcp` verwaltet sie.
+Gelöst wird hier der zweite Punkt: die Oberfläche soll zur Laufzeit wachsen
+können. Der erste bleibt eine Regel von hermes und wird nicht umgangen.
+
+## Die Bindung bleibt, wie sie ist
+
+Kein Eintrag in einer fremden Konfiguration. st gibt den Server weiterhin beim
+`session/new` mit - und beim `session/resume` einer Sitzung, die selbst aus st
+kommt. Das nimmt hermes an; am 08.12. an einer ACP-Sitzung belegt, auch mit
+einem stdio-Eintrag.
+
+Zwei Änderungen am Eintrag selbst:
+
+    mcpServers: [{
+      "name": "suntoad",
+      "command": "/pfad/zu/st",
+      "args": ["--mcp-bridge"],
+      "env": []
+    }]
+
+- **stdio statt HTTP.** Bisher startet st einen HTTP-Server auf einem
+  Zufallsport mit Zufallstoken. Mit `command` startet hermes die Brücke selbst
+  und spricht über stdin/stdout. Kein Port, kein Token, nichts, was in einer
+  Datei mitgelesen werden kann. hermes kann das (`McpServerStdio` im
+  ACP-Adapter).
+- **Der alte Einwand fällt.** mcp-browser.md sagte, ein Unterprozess müsste
+  erst einen Kanal zurück in die Anzeige bauen, das sei mehr Arbeit als der
+  HTTP-Server. Der Kanal ist ein Unix-Socket, und den brauchen wir ohnehin,
+  damit die Brücke das richtige Fenster findet.
+
+Für lait und remote claude gilt derselbe Eintrag, sofern der jeweilige
+ACP-Server stdio-Server in `mcpServers` annimmt. Das ist je Harness einmal zu
+prüfen, keine Codeänderung in st.
 
 ## Bauform
 
-Ein Eintrag in der Konfiguration, zwei Werkzeuge, die Oberfläche dahinter frei.
+Ein stdio-Server, zwei Werkzeuge, die Oberfläche dahinter frei.
 
-    mcp_servers:
-      suntoad:
-        command: st
-        args: ["--mcp-bridge"]
-
-`st --mcp-bridge` ist ein stdio-MCP-Server, den hermes selbst startet. Er ist
-nur eine Brücke: er kennt keine Browserzustände, sondern findet die laufenden
-st-Instanzen und reicht die Aufrufe weiter.
-
-Warum stdio und nicht HTTP mit fester Adresse: bei stdio gibt es keinen Port
-und keinen Token in der Konfiguration, den jemand mitlesen könnte. hermes
-startet den Prozess, spricht mit ihm über stdin/stdout und beendet ihn wieder.
-Was bleibt, ist die Frage, welches Fenster gemeint ist - und die beantwortet
-eine Datei, kein Netz.
+`st --mcp-bridge` kennt keine Browserzustände. Er findet die laufenden
+st-Instanzen und reicht Aufrufe weiter.
 
 ### Die Registrierung
 
@@ -115,19 +135,22 @@ Diese Liste steht an einer Stelle im Code, nicht verteilt.
 
 Gelöst:
 
-- Alte Sitzungen bekommen die Werkzeuge, weil sie aus der Konfiguration kommen
-  und nicht vom Editor. Fortsetzen in einem neuen hermes-Prozess heißt: die
-  Werkzeuge sind da.
 - Die verfügbaren Befehle dürfen sich zur Laufzeit ändern: `help` liest die
   Registry bei jedem Aufruf, `run` führt aus, was gerade da ist. Kein neues
-  `tools/list`, keine neue Verbindung.
+  `tools/list`, keine neue Verbindung, keine sechs Werkzeuge, die bei jedem
+  `session/new` mitwandern.
+- Kein Port und kein Token mehr; eine Werkzeugliste, die man lesen kann,
+  verrät nichts.
 
-Nicht gelöst:
+Nicht gelöst, und mit Absicht nicht umgangen:
 
-- Eine Sitzung, die schon läuft, während wir den Server einrichten, sieht ihn
-  erst beim nächsten Start. Das ist die Grenze jeder Konfiguration.
-- Der Eintrag in config.yaml ist statisch (ein Befehl, kein Port). Das ist
-  gewollt: das Dynamische liegt hinter `help`/`run`, nicht in der Adresse.
+- Sitzungen, die nicht aus st stammen (CLI, andere Werkzeuge), und deren
+  Fortsetzen, bekommen die Werkzeuge nicht. Das ist hermes' Regel; sie zu
+  umgehen hieße, seine Konfiguration zu ändern, und das will Martin nicht.
+  Solche Sitzungen laufen weiter ohne die Browser-Werkzeuge (`cd0fb02`).
+- Eine Sitzung, die schon läuft, sieht geänderte Werkzeuge erst, wenn `help`
+  das nächste Mal gefragt wird - das ist genau der Punkt, und mehr braucht es
+  nicht.
 - Zwei Fenster, ein Agent: `run` muss das Fenster nennen. Ein Agent, der das
   nicht tut, bekommt die Liste und muss sich entscheiden - das ist besser als
   ein stiller Zugriff auf das falsche Fenster.
@@ -156,10 +179,11 @@ zwei Schreiber auf denselben Puffern.
    gegen eine Testseite; ein Passwortfeld taucht nicht auf.
 3. Unbekannter Befehl und gesperrter Befehl: Vorschläge beziehungsweise
    Ablehnung mit Grund, und der Puffer bleibt, wie er ist.
-4. Ein Lauf mit hermes: Eintrag in config.yaml, neue Sitzung, `help` in der
-   Werkzeugliste sichtbar, `run page_read` liefert die geteilte Seite.
-5. Erst dann der Lauf mit Martin: alte Sitzung vom 5.12. fortsetzen und dort
-   `page_read` benutzen - das ist der Beweis, um den es ging.
+4. Ein Lauf mit hermes: neue Sitzung aus st, `help` in der Werkzeugliste
+   sichtbar, `run page_read` liefert die geteilte Seite - ohne jede Änderung an
+   hermes' Konfiguration.
+5. Dasselbe mit lait und remote claude, sofern sie stdio-Einträge annehmen.
+6. Erst dann der Lauf mit Martin: geteilte Seite, Agent liest.
 
 ## Etappen
 
@@ -171,24 +195,26 @@ zwei Schreiber auf denselben Puffern.
 3. Registry: die sechs heutigen Werkzeuge werden Befehle, `help` gibt sie aus,
    `run` führt sie aus, `line` nimmt die Befehlszeile. Beweis: alle sechs über
    `run`, dazu ein gesperrter Befehl.
-4. Eintrag in hermes' config.yaml (`hermes mcp` oder von Hand) und der Lauf in
-   einer alten Sitzung. Beweis: Martin setzt das Gespräch vom 5.12. fort und
-   liest die Seite über das Werkzeug.
-5. Aufräumen: der alte HTTP-Weg (Editor-Policy) bleibt für den Normalfall
-   bestehen oder fällt - diese Entscheidung erst nach Schritt 4.
+4. Der stdio-Eintrag statt des HTTP-Eintrags beim `session/new` und
+   `session/resume`. Beweis: neue Sitzung aus st, Werkzeug benutzt, ohne
+   Konfigurationsänderung.
+5. Aufräumen: der alte HTTP-Server in `internal/mcp` fällt weg, wenn stdio
+   steht (er wird dann nur noch von `Entry()` und den Tests gebraucht).
 
 ## Entschieden und offen
 
-Entschieden (Martin, 07.12.):
+Entschieden:
 
-- Generischer Server mit help/run statt fester Werkzeugliste.
-- Vorbild ist roderiks `agent_help`/`agent_run`.
+- Generischer Server mit help/run statt fester Werkzeugliste (Martin, 07.12.).
+- Vorbild ist roderiks `agent_help`/`agent_run` (Martin, 07.12.).
+- Keine Änderung an der Konfiguration von hermes, lait oder claude; die Liste
+  reist weiter mit dem `session/new` (Martin, 08.12.).
 
 Offen:
 
-- Ob der alte HTTP-Server mit Editor-Policy danach noch gebraucht wird, oder ob
-  ein Weg genügt (wahrscheinlich genügt einer, aber erst nach dem Beweis).
 - Ob `run` auch das Fenster wechseln darf (`window` als Ziel) oder ob das ein
   eigener Befehl wird.
 - Wo die Sperrliste lebt: in st oder in der Brücke. In st, weil dort die
   Befehle ausgeführt werden - aber die Brücke kann früher ablehnen.
+- Ob der HTTP-Weg als Rückfallebene bleibt, falls ein Harness keine
+  stdio-Einträge annimmt.

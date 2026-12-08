@@ -94,10 +94,9 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   von Martin in der echten Sitzung (die vom 5.12. liess sich fortsetzen).
   Folge fuer spaeter: einer bestehenden Sitzung lassen sich keine Werkzeuge
   nachreichen. Ein generischer Server (help/run wie roderiks agent_help und
-  agent_run) braucht dafuer eine feste Adresse in hermes' Konfiguration,
-  also einen dauerhaft laufenden Endpunkt. Martins Richtung vom 07.12.,
-  20:14; Entwurf in `docs/design/mcp-laufzeit.md` (08.12.), nichts gebaut
-  (suntoad-p9f).
+  agent_run) bleibt deshalb beim Eintrag im `session/new` - stdio statt HTTP,
+  ohne Port und Token, ohne Aenderung an fremder Konfiguration. Entwurf in
+  `docs/design/mcp-laufzeit.md` (08.12.), nichts gebaut (suntoad-p9f).
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,
