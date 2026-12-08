@@ -24,7 +24,7 @@ jobs:
       tag: ${{ inputs.version }}
       name: suntoad
       commands: st html2pdf stocr
-      description: 'LaTeX without TeX: tagged PDF from Markdown and HTML'
+      description: 'st: a w3m-style terminal browser built to be read by a screenreader, with tagged PDF, OCR and document conversion alongside'
       licence: BSD-3-Clause
       # suntoad has no version variable of its own; the tag is the version.
       pre_build: |
