@@ -6,6 +6,13 @@ on:
   push:
     tags:
       - 'v*'
+  # A tag can be pushed before this workflow exists, or a build can fail and be
+  # retried: the same workflow publishes a tag that is already there.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag to publish (must exist, e.g. v0.1.0)'
+        required: true
 
 permissions:
   contents: write
@@ -14,6 +21,7 @@ jobs:
   release:
     uses: gurucoyote/akmesh/.github/workflows/sibling-release.yaml@main
     with:
+      tag: ${{ inputs.version }}
       name: suntoad
       commands: st html2pdf stocr
       description: 'LaTeX without TeX: tagged PDF from Markdown and HTML'
