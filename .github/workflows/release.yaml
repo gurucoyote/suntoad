@@ -1,0 +1,24 @@
+# A tag becomes a release, packaged by akmesh's shared workflow: three commands
+# in one archive, the same names and checksum file as every other download.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: gurucoyote/akmesh/.github/workflows/sibling-release.yaml@main
+    with:
+      name: suntoad
+      commands: st html2pdf stocr
+      description: 'LaTeX without TeX: tagged PDF from Markdown and HTML'
+      licence: BSD-3-Clause
+      # suntoad has no version variable of its own; the tag is the version.
+      pre_build: |
+        go mod download
+        ./scripts/apply-pdfkit-patch.sh
