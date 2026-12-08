@@ -5,8 +5,10 @@ suntoad is distributed under the BSD-3-Clause licence (see LICENSE).
 
 It includes third-party software. The entries below name every module whose
 licence asks for a notice, a copyright line, or a statement about source
-availability. The licence texts themselves are not copied here: whoever hands
-out a binary has to add them (AGENTS.md, "Lizenzprüfung bei Abhängigkeiten").
+availability. The licence texts themselves travel with the binaries we hand
+out: they are generated into THIRD_PARTY_NOTICES.md by
+`scripts/third-party-notices.py`, and the release workflow adds that file to
+every archive (AGENTS.md, "Lizenzprüfung bei Abhängigkeiten").
 
 Apache License, Version 2.0
     Obligations: the licence text travels with any binary, the module's NOTICE

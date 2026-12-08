@@ -98,6 +98,16 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   agent_run) bleibt deshalb beim Eintrag im `session/new` - stdio statt HTTP,
   ohne Port und Token, ohne Aenderung an fremder Konfiguration. Entwurf in
   `docs/design/mcp-laufzeit.md` (08.12.), nichts gebaut (suntoad-p9f).
+- 2026-12-08, 11:30: Release-Vorbereitung. `THIRD_PARTY_NOTICES.md` wird von
+  `scripts/third-party-notices.py` aus dem Modulcache erzeugt: 51 Module in
+  st/html2pdf/stocr, 35 verschiedene Lizenztexte, dazu die NOTICE-Dateien der
+  Apache-Module (ingot, wazero, go-big2, go-images, highway, yaml). Die CI
+  prueft mit `--check`, dass die Datei zum Baum passt; der Release-Workflow
+  (akmesh sibling-release) packt LICENSE, NOTICE, README und
+  THIRD_PARTY_NOTICES.md ins Archiv, damit die Pflichten aus NOTICE erfuellt
+  sind. Es gibt noch keinen Tag im Repository: der Tag ist die Version (st hat
+  keine eigene), der erste waere v0.1.0. Offen bis zum Release: Push (die
+  heutigen Commits hat die CI nie gesehen) und die Tag-Entscheidung.
 - 2026-12-06, cedb3d8: der CDP-Transport (ws.go, client.go) ist eine byte-gleiche
   Kopie mit kuhl; COPIES.txt hält sha256, `scripts/cdp-sync.sh check|pull|push`,
   `TestCopiesAreMarked` schlägt bei Drift an. Bewusst kein gemeinsames Modul,

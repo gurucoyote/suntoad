@@ -58,6 +58,12 @@ jobs:
           go mod download
           ./scripts/apply-pdfkit-patch.sh
 
+      # A binary handed out must carry the licence texts of every module in it;
+      # the file is generated, so this catches a dependency that changed without
+      # the notices being rebuilt (scripts/third-party-notices.py).
+      - name: third-party notices are current
+        run: python3 scripts/third-party-notices.py --check
+
       - name: go vet
         run: go vet ./...
 

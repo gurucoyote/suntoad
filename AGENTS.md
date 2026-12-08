@@ -152,9 +152,12 @@ Drei Fragen, in dieser Reihenfolge:
    die Lizenz des Ganzen.
 
 Der Befund (Modul, Lizenz, Pflichten) gehört in den Commit-Text oder ins
-Ticket. Die Lizenztexte selbst werden nicht kopiert, solange wir kein Binary
-weitergeben; wer suntoad später als fertiges Programm verteilt, muss sie
-beilegen.
+Ticket. Die Lizenztexte selbst stehen nicht im Quelltext, sondern in
+THIRD_PARTY_NOTICES.md, erzeugt von `scripts/third-party-notices.py` aus dem
+Modulcache (Text und Copyright je Modul, NOTICE-Dateien der Apache-Module
+dazu). Mit dem ersten Release liegen sie damit bei jedem Archiv, und die CI
+prüft mit `--check`, dass die Datei zum Baum passt. Ohne diese Datei kein
+Binary weitergeben.
 
 Code and solutions may be copied from `/root/akmesh` into this repository.
 Martin said so explicitly on 2026-11-19; it is his own project, not a foreign
