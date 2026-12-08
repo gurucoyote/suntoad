@@ -152,6 +152,22 @@ Nicht gebaut: Modellwahl, Plaene (`sessionUpdate plan` wird verworfen), und
 keine Bildbeschreibung von selbst - der Pfad steht da, das Deuten bleibt beim
 Leser.
 
+## Wenn die Werkzeuge nicht mitkommen
+
+hermes nimmt eine Werkzeugliste vom Editor nur fuer Sitzungen an, die selbst
+ueber ACP begannen (im Log: "an editor policy is only accepted from an ACP
+launch, not cli"). Wird eine aeltere Sitzung uebernommen, wiederholt st das
+Fortsetzen ohne die Liste und sagt in drei Zeilen, was los ist:
+
+    session continued without the tools st brings: this session did not start in st
+    an editor hands its tools only to a session it opened itself, so they cannot be attached here
+    start a new conversation (:live hermes) to have them; this one keeps its history
+
+Die Form ist Absicht (Martin, 08.12.): was passiert ist, warum, und der Ausweg.
+"Die Werkzeuge, die st mitbringt" statt der Namen der Browsertools, weil
+dieselbe Liste spaeter mehr traegt (docs/design/mcp-laufzeit.md). Belegt:
+TestRefusedToolsNotesNameCauseAndWayOut.
+
 ## Der naechste echte Client-Schritt
 
 Reihenfolge nach Nutzen fuer einen blinden Leser:

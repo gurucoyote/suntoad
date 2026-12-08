@@ -88,7 +88,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   ab, waehrend die Antwort nur "Internal error" nennt. rpcError liest jetzt
   data.details (acp.InvalidParams), und resume wiederholt den Aufruf einmal
   ohne die Server: die Sitzung behaelt ihre eigenen Werkzeuge, sts fehlen,
-  und die Statuszeile sagt es. Belegt: internal/acp/resume_test.go
+  und drei kurze Zeilen sagen Ursache, Bedeutung und Ausweg. Belegt:
+  internal/acp/resume_test.go
   (Fake-Agent am Draht: mit Servern invalid_params, ohne geht es durch),
   von Hand gegen hermes acp (source='cli': -32603 mit Servern, OK ohne) und
   von Martin in der echten Sitzung (die vom 5.12. liess sich fortsetzen).

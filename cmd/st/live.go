@@ -180,8 +180,8 @@ func (a *app) startLive(harness, resumeID string, cols int) {
 					a.noteTo(live, fmt.Sprintf("fortsetzen meldet: %v", err))
 					return
 				}
-				if note != "" {
-					a.noteTo(live, note)
+				for _, line := range note {
+					a.noteTo(live, line)
 				}
 				a.noteTo(live, "session continued")
 			}()
@@ -898,13 +898,26 @@ func (a *app) continueSession(cols int) {
 	a.startLive(target, a.ai.id, cols)
 }
 
+// refusedToolsNotes is what the reader hears when the agent refuses the tool
+// list of a session that did not start here: what happened, why, and the way
+// out, one short line each. It says "the tools st brings" rather than naming
+// the browser tools, because the same list will carry whatever suntoad adds
+// later (Martin, 08.12.).
+func refusedToolsNotes(harness string) []string {
+	return []string{
+		"session continued without the tools st brings: this session did not start in st",
+		"an editor hands its tools only to a session it opened itself, so they cannot be attached here",
+		fmt.Sprintf("start a new conversation (:live %s) to have them; this one keeps its history", harness),
+	}
+}
+
 // resume attaches to a stored session with whichever method the harness speaks.
 // hermes has resume (and answers with the live id), Claude has load.
-func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd string) (string, error) {
+func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd string) ([]string, error) {
 	servers := a.startMCP()
 	if strings.HasPrefix(harness, "hermes") {
 		live, err := cl.Resume(ctx, sid, cwd, servers)
-		note := ""
+		var notes []string
 		if err != nil && len(servers) > 0 && acp.InvalidParams(err) {
 			// hermes takes an editor MCP policy only for a session it opened from
 			// ACP itself; a session created by the CLI is refused as invalid
@@ -914,18 +927,18 @@ func (a *app) resume(ctx context.Context, cl *acp.Client, harness, sid, cwd stri
 			// (Martin, 07.12.).
 			live, err = cl.Resume(ctx, sid, cwd, nil)
 			if err == nil {
-				note = "session continued without the browser tools: it did not start in st"
+				notes = refusedToolsNotes(harness)
 			}
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		a.live.mu.Lock()
 		a.live.sid = live
 		a.live.mu.Unlock()
-		return note, nil
+		return notes, nil
 	}
-	return "", cl.Load(ctx, sid, cwd, servers)
+	return nil, cl.Load(ctx, sid, cwd, servers)
 }
 
 // liveName is what the buffer is called: the target as it was given.
