@@ -2133,3 +2133,25 @@ Blöcke (h > 3w); ein seitlicher Text in einem breiten Block wird also nicht
 gedreht. Auf den Karten trifft das nicht zu, die Banderole ist hochkant.
 Restfehler derselben Karten: "6i6er", "inzig, nicht / artig" (Titel zerfällt),
 "Řitze" mit falschem Hatschek.
+
+## Engine-Pin v0.51.0 (2026-12-14)
+
+Klon /root/3rd/engine von v0.49.0 auf v0.51.0 (cb07552) gezogen; die Engine
+selbst von v0.49.1 auf v0.51.0, dazwischen 11 Releases (v0.49.2 bis v0.51.0).
+Inhaltlich fuer uns: PDF-Canvas bettet grosse opake Rasterbilder als JPEG ein
+(v0.49.5), 429-Wiederholung auch beim Seiten-GET (v0.49.2), Go 1.27.5 und
+x/net v0.65.0 (v0.49.6), geschlossenes dialog versteckt (v0.49.8),
+ServiceWorker (v0.51.0). `go mod tidy` hebt nur bereits benutzte Module nach
+(Go 1.27.4 -> 1.27.5, regexp2 2.11.0 -> 2.13.3, x/net, x/crypto, x/sys,
+x/term, x/text), kein neues Modul. Pruefkette gruen: `go build ./...`,
+`go vet ./...`, `go test ./...`; `scripts/build.sh` gebaut.
+
+Nach dem Pin dieselbe Seite neu gemessen, wie in docs/design/engine-linewrap.md
+als Abnahme festgelegt:
+
+    ./st -plain -cols 100 https://vuejs.org/     -> 108 Zeilen, 214 Woerter, 56 einwortig
+
+Zweimal hintereinander derselbe Wert, wie vor dem Pin (engine-linewrap.md:
+111 Zeilen, 230 Woerter, 46 Ein-Wort-Zeilen bei 100 Spalten, Stand 25.11.;
+zuletzt gemessen 108/214/56). Die Engine-Grenze (unicode-range nicht
+modelliert) besteht unveraendert.

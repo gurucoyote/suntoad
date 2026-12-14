@@ -157,7 +157,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## 6. LICENSE - 1 module(s)
 
-- github.com/dlclark/regexp2/v2 v2.11.0: Copyright (c) Doug Clark
+- github.com/dlclark/regexp2/v2 v2.13.3: Copyright (c) Doug Clark
 
 ```
 The MIT License (MIT)
@@ -625,12 +625,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - github.com/go-images/gif v0.2.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
 - github.com/go-images/jpeg v0.3.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
 - github.com/go-images/png v0.2.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
-- golang.org/x/crypto v0.59.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
+- golang.org/x/crypto v0.61.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
 - golang.org/x/image v0.47.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
-- golang.org/x/net v0.63.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
-- golang.org/x/sys v0.50.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
-- golang.org/x/term v0.48.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
-- golang.org/x/text v0.44.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
+- golang.org/x/net v0.65.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
+- golang.org/x/sys v0.51.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
+- golang.org/x/term v0.49.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
+- golang.org/x/text v0.45.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
 
 ```
 Copyright 2009 The Go Authors.
@@ -983,7 +983,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## 25. LICENSE - 1 module(s)
 
-- github.com/go-webengine/engine v0.49.1: Copyright (c) the go-webengine/engine authors.
+- github.com/go-webengine/engine v0.51.0: Copyright (c) the go-webengine/engine authors.
 
 ```
 BSD 3-Clause License

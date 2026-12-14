@@ -1,6 +1,6 @@
 module github.com/gurucoyote/suntoad
 
-go 1.27.4
+go 1.27.5
 
 require (
 	codeberg.org/readeck/go-readability/v2 v2.1.1
@@ -11,13 +11,13 @@ require (
 	github.com/go-pdfkit/pdfkit v0.26.0
 	github.com/go-pdfkit/reader v0.20.0
 	github.com/go-pdfkit/render v0.70.0
-	github.com/go-webengine/engine v0.49.1
+	github.com/go-webengine/engine v0.51.0
 	github.com/mattn/go-runewidth v0.0.16
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/image v0.47.0
-	golang.org/x/net v0.63.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
+	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
 )
 
 require (
@@ -25,7 +25,7 @@ require (
 	github.com/andybalholm/cascadia v1.3.3 // indirect
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de // indirect
 	github.com/breml/rootcerts v0.3.7 // indirect
-	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
+	github.com/dlclark/regexp2/v2 v2.13.3 // indirect
 	github.com/dop251/goja v0.0.0-20261121162556-79d6ad37b976 // indirect
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
@@ -57,6 +57,6 @@ require (
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
 	github.com/tannevaled/gobig2 v0.2.0 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

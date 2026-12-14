@@ -241,7 +241,7 @@ Engine und PDF
 - Die Engine-Leseansicht verliert japanischen Text (suntoad-h9u); der CDP-Weg
   zeigt ihn.
 - Die Engine ist seit dem 2026-12-07 eine Abhängigkeit wie jede andere, in
-  `go.mod` auf v0.49.1 gepinnt (kein `replace` mehr). Gepatcht wird sie nicht;
+  `go.mod` auf v0.51.0 gepinnt (kein `replace` mehr). Gepatcht wird sie nicht;
   der einzige gepatchte Fremdcode ist pdfkit (`docs/design/patches/`).
 - "Getaggt" ist belegt, "PDF/UA-konform" nur mit fremdem Zeugen
   (`scripts/verify-ua.sh`, podman). Ohne bekannte Sprache wird PDF/UA nicht
