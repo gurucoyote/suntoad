@@ -221,6 +221,11 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Postfächer, Envelopes, Nachricht), statt wie bei anderen gebauten Seiten auf
   die Profil-Historie zu fallen. Test `TestMailStart` inklusive `reflow`;
   echte tmux-Probe `./st mail` zeigt `Mail: INBOX (...)` und die Envelopes.
+- Nachtrag 2026-12-15: Die Taste `n` für eine neue Mail ist entfernt (n bleibt
+  das normale n, der nächste Suchtreffer). `:new` in der Mail-Ansicht öffnet
+  die Vorlage für eine neue Mail; außerhalb der Mail-Ansicht bleibt `:new` der
+  leere Textpuffer (`cmd/st/commands.go`). Test `TestNewCommandOnEnvelopeList`
+  prüft beides.
 
 ## Aufgaben
 

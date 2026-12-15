@@ -244,6 +244,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		// :p is the previous page in this browser, so pasting to a file is :pa.
 		return false, a.pasteToFile(rest)
 	case "new":
+		if mv := a.mailHere(); mv != nil && strings.TrimSpace(rest) == "" {
+			a.startCompose(ctx, composeNew, mv.account, mv, nil)
+			return false, nil
+		}
 		a.newFile(rest)
 		return false, nil
 	case "raw", "source":
@@ -599,7 +603,7 @@ func helpPage() *browser.Page {
 		":raw             show the source of the file (also R)",
 		":w [file]        write (i starts editing); :w >>file appends,",
 		"                 :w !command pipes the buffer to a command (runs it!)",
-		":new [file]      new empty text buffer",
+		":new [file]      new empty text buffer; in the mail view: write a new mail",
 		":y [a-z] file    write the selection (V) to a file",
 		":pa [a-z] file   append a register to a file (p inserts it in the editor)",
 		":pandoc [full]   whether pandoc is there and which formats it reads",

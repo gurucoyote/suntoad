@@ -55,7 +55,7 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Anhang speichern, u/! Flags, r/a/q, Seitenblättern mit ] und [ suntoad-4lp,
   Suche /, Verschieben m, Löschen d mit y-Bestätigung suntoad-0f8, direkter
   Start `st mail [konto [postfach]]`),
-  Schreiben (`n`, `R`, `F`, `:send` mit Bestätigung). Abnahme: Testmail an das
+  Schreiben (`:new`, `R`, `F`, `:send` mit Bestätigung). Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
   himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im

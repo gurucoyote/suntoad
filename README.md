@@ -144,7 +144,7 @@ holt es zurück.
 
 Im Editor schreibt `:w <datei>` den Text, `:w >>datei` hängt an, `:w !befehl`
 schickt den Puffer an einen Befehl (er läuft wirklich), `:new` öffnet einen
-leeren Textpuffer, und `:pa` hängt einen Registerinhalt an eine Datei.
+leeren Textpuffer (in der Mail-Ansicht schreibt `:new` eine neue Mail), und `:pa` hängt einen Registerinhalt an eine Datei.
 
 ### Mail
 
@@ -166,7 +166,8 @@ internal/htmlmd als Text, keine fremden Abrufe; Anhangszeilen), `u` setzt oder
 entfernt gelesen, `!` markiert, `s` speichert den Anhang unter der Cursor-Zeile
 (bei genau einem Anhang ohne Cursor) nach Pfadabfrage und überschreibt nie,
 `B`, Esc und `q` gehen zur Envelope-Liste zurück; `m` und `d` gehen auch auf
-der offenen Nachricht und kehren danach zur Liste zurück. Schreiben: `n` neu, `R`
+der offenen Nachricht und kehren danach zur Liste zurück. Schreiben: `:new`
+(neue Mail in der Mail-Ansicht), `R`
 antworten, `F` weiterleiten öffnen eine Vorlage im Editor (From, To, Cc,
 Subject, Leerzeile, Text; `Re:`/`Fwd:` und Zitat); `:send` baut die
 RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:

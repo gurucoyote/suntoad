@@ -427,9 +427,6 @@ func (a *app) mailKey(k keymap.Key) bool {
 		}
 		a.startCompose(a.curCtx, composeForward, mv.account, mv, mv.msg)
 		return true
-	case 'n':
-		a.startCompose(a.curCtx, composeNew, mv.account, mv, nil)
-		return true
 	case ']':
 		if mv.level != mailEnvelopes {
 			return false

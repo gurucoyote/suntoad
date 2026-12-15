@@ -214,14 +214,21 @@ func TestMailSendAsksFirst(t *testing.T) {
 	}
 }
 
-// TestNewKeyOnEnvelopeList: n starts a new message for the account in view.
-func TestNewKeyOnEnvelopeList(t *testing.T) {
-	a, src := readApp(t)
-	_ = src
+// TestNewCommandOnEnvelopeList: :new starts a new message for the account in
+// view; the key n does nothing to the compose buffer (it stays the normal n,
+// the next search match).
+func TestNewCommandOnEnvelopeList(t *testing.T) {
+	a, _ := readApp(t)
 	bufsBefore := len(a.bufs)
 	press(a, 'n')
+	if len(a.bufs) != bufsBefore || a.bufs[a.cur].compose != nil {
+		t.Fatalf("n must not open compose, buffers %d -> %d", bufsBefore, len(a.bufs))
+	}
+	if done, err := a.command(context.Background(), "new"); done || err != nil {
+		t.Fatalf(":new in mail view: done %v err %v", done, err)
+	}
 	if len(a.bufs) != bufsBefore+1 {
-		t.Fatalf("n opened %d buffers", len(a.bufs)-bufsBefore)
+		t.Fatalf(":new opened %d buffers", len(a.bufs)-bufsBefore)
 	}
 	b := a.bufs[a.cur]
 	if b.compose == nil || b.compose.account != "work" {
@@ -230,5 +237,13 @@ func TestNewKeyOnEnvelopeList(t *testing.T) {
 	text := composeText(b, a.edit)
 	if !strings.Contains(text, "Subject: ") || strings.Contains(text, "Re:") {
 		t.Fatalf("new compose template:\n%s", text)
+	}
+	// Outside the mail view :new stays the empty text buffer.
+	other := newTestApp(t, textLines(1))
+	if done, err := other.command(context.Background(), "new"); done || err != nil {
+		t.Fatalf(":new outside mail: done %v err %v", done, err)
+	}
+	if other.bufs[other.cur].compose != nil {
+		t.Fatal(":new outside mail created a mail compose buffer")
 	}
 }
