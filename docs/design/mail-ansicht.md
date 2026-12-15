@@ -1,8 +1,9 @@
 # Mail-Ansicht in st: himalaya als Motor
 
-Stand: 2026-12-15. Entwurf und Plan, nichts davon ist gebaut. Anlass ist Martins
-Auftrag vom selben Tag: eine Ansicht in st, die sich wie mutt bedient; der
-eigentliche Mail-Client muss nicht Teil von suntoad sein, st bildet die UI.
+Stand: 2026-12-15, Abend. Gebaut, abgenommen und gemessen; das Dokument ist
+Plan und Messprotokoll. Anlass ist Martins Auftrag vom selben Tag: eine
+Ansicht in st, die sich wie mutt bedient; der eigentliche Mail-Client muss
+nicht Teil von suntoad sein, st bildet die UI.
 
 Tickets: Epic `suntoad-eb6` mit `suntoad-eb6.1` bis `.7`. Alles hier ist am
 Gerät gemessen, die Befehle und Ergebnisse stehen dabei.
@@ -22,9 +23,11 @@ Der Weg, der 2026-12-15 geprüft wurde:
   unverändert: `account list` zeigt vier Konten, eines davon als default;
   `account check --json` meldet IMAP und SMTP je `ok`.
 - `himalaya --version` in v3: `+gmail +imap +jmap +maildir +mbox +msgraph +pimdir +rustls-ring +sieve +smtp`.
-- Startkosten: `account list` 0,00 s; Gmail `mailbox list --json` 0,4 bis 0,5 s;
+- Startkosten: `account list` 0,00 s; Gmail `mailbox list --json` 0,4 bis 0,6 s;
   Gmail `envelope list -s 5 --json` 0,6 bis 1,6 s (inklusive Token-Abruf über
-  das Hilfsskript).
+  das Hilfsskript); `envelope list -s 50 --json` am 15.12. dreimal gemessen:
+  Gmail 2,29 bis 3,15 s, ein IMAP-Konto 0,33 bis 0,34 s; Gmail `message read`
+  0,72 bis 0,86 s.
 
 ## Was v3 gegenüber v2 ändert (MIGRATION.md, gelesen)
 
@@ -176,8 +179,21 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Testmail an das eigene Konto gesendet und in himalaya gesehen, Antwort mit
   Zitat gesendet und als `Re:` mit `>`-Zitat in himalaya gelesen.
   `go test ./...`, `go vet ./...`, `scripts/build.sh` grün.
+- suntoad-eb6.7 (2026-12-15): Abnahme an echten Konten. IMAP/SMTP-Konto
+  (default): Liste, Nachricht lesen, `!` flagged setzen und entfernen (mit
+  `himalaya envelope list --json` gegengeprüft), Testmail an das eigene Konto
+  gesendet (Statuszeile `sent=true`, Mail im INBOX von himalaya gesehen),
+  Antwort mit `R` als `Re:` mit `>`-Zitat gesendet und in himalaya gelesen.
+  Gmail-Konto: 50 Envelopes gelistet, Nachricht gelesen (Kopfblock), `!`
+  flagged gesetzt und entfernt, beides mit `himalaya envelope list -a gmail
+  --json` für dieselbe ID bestätigt; der Gmail-Adapter liefert `saved=false`
+  beim Senden (keine save-copy-Konfiguration). Keine Geheimnisse, Tokens oder
+  echten Adressen im Baum oder in Fixtures (Grep leer; Fixtures nur
+  example.org); `go test ./...`, `go vet ./...`, `scripts/build.sh` grün.
 
 ## Aufgaben
+
+Stand 2026-12-15: Aufgaben 1 bis 7 sind umgesetzt und abgenommen.
 
 1. (suntoad-eb6.1) himalaya auf v3.0.0 heben: Release `himalaya.x86_64-linux.tgz`
    laden, Binary nach `/usr/local/bin/himalaya`, die v2.1.0 vorher als
@@ -229,3 +245,13 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
 - Gmail-Einschränkungen des Backends: `answered`/`draft` keine Flags,
   Sortierung nur auf der geholten Seite, Suche ohne Prefix, `hasAttachment`
   im Listing `null`.
+- Seitenblättern fehlt in der UI: `:mbox` holt 50 Envelopes; sagt himalaya
+  `nextPage`, steht "(more pages)" da, aber kein Befehl holt die nächste Seite.
+- Suchen, Verschieben und Löschen liegen im Adapter (`Source.Envelopes` mit
+  Query, `Move`, `Delete`), haben aber noch keine Tasten oder Befehle im
+  Mail-Puffer.
+- Kein Signatur-Anhang beim Senden: `message send` bekommt die rohe
+  Nachricht, die Signatur aus der himalaya-Konfiguration wird nicht ergänzt.
+- Bewusst entfallen in v1: Anhang-Upload über die UI, Thread-Bäume,
+  Offline-Store, Hintergrund-Polling/IDLE, eigener IMAP/SMTP-Client in
+  suntoad (kleinkai-Code bleibt Vorlage, hängt dort an `bus.Message`).

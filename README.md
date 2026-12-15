@@ -111,6 +111,9 @@ Ein paar Schalter, die ein Leser braucht:
     :raw               den Quelltext zeigen (auch R)
     :status            die letzten Meldungen als Liste (auch :sl)
     :pandoc [full]     ob pandoc da ist und welche Formate es liest
+    :mail [konto]      Mail: Konten oder die Postfächer eines Kontos
+    :mbox [konto] <postfach>  die Envelopes eines Postfachs
+    :send              die Mail-Vorlage im Puffer senden (fragt vorher)
     :cdp [on|off]      die Seite mit dem Headless-Browser lesen oder zurück
     :help              die Liste der Befehle (auch h)
     :quit              beenden (auch q)
@@ -136,6 +139,28 @@ holt es zurück.
 Im Editor schreibt `:w <datei>` den Text, `:w >>datei` hängt an, `:w !befehl`
 schickt den Puffer an einen Befehl (er läuft wirklich), `:new` öffnet einen
 leeren Textpuffer, und `:pa` hängt einen Registerinhalt an eine Datei.
+
+### Mail
+
+Die Mail-Ansicht spricht himalaya als Motor an (`himalaya --json`, Binary aus
+`ST_HIMALAYA` oder PATH; Version 3); suntoad selbst spricht kein IMAP/SMTP.
+Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
+
+    :mail              die Konten aus der himalaya-Konfiguration
+    :mail <konto>      die Postfächer eines Kontos; Enter öffnet sie
+    :mbox INBOX        die Envelopes (50 je Seite) im Konto in Ansicht
+    :mbox <konto> <postfach>   beides genannt
+    r  neu laden       a  nächstes Konto       q  Mail-Puffer schließen
+
+In der Nachricht: Enter liest (Kopfblock, Text; reine HTML-Mail über
+internal/htmlmd als Text, keine fremden Abrufe; Anhangszeilen), `u` setzt oder
+entfernt gelesen, `!` markiert, `s` speichert den Anhang unter der Cursor-Zeile
+(bei genau einem Anhang ohne Cursor) nach Pfadabfrage und überschreibt nie,
+`B`, Esc und `q` gehen zur Envelope-Liste zurück. Schreiben: `n` neu, `R`
+antworten, `F` weiterleiten öffnen eine Vorlage im Editor (From, To, Cc,
+Subject, Leerzeile, Text; `Re:`/`Fwd:` und Zitat); `:send` baut die
+RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:
+docs/design/mail-ansicht.md.
 
 ## Ansichten
 

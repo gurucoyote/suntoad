@@ -35,10 +35,32 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   (internal/mcp, cmd/st/mcp.go). Nur Puffer mit `:share` antworten.
 - Shell-Puffer: PTY mit Jobs, Strg-Z und `:fg`, Live-Ansicht, Rohzeichen für
   laufende Programme; unter Windows über ConPTY, dort ohne Jobkontrolle.
+- Mail: mutt-artige Ansicht über himalaya als Unterprozess (`internal/mail` mit
+  Source-Naht und himalaya-v3-Adapter; `cmd/st/mail.go`, `mail_compose.go`).
+  `:mail`, `:mbox`, Enter lesen, u/! Flags, s Anhang, n/R/F und :send.
+  Abgenommen an einem IMAP/SMTP-Konto und am Gmail-Konto (Epic suntoad-eb6
+  mit .1 bis .7 zu). Doku: docs/design/mail-ansicht.md.
 - Screenreader-Arbeit ist fester Teil der Anzeige: stille Statuszeile, Eingabe
   ohne Volltext-Echo, zeilenweises Streaming, kurze Faltzeilen, Fenstertitel
   mit Zustandsmarke. Regeln und Messrezept: references/screenreader-terminal.md
   im Skill suntoad-development.
+
+## Mail-Ansicht (2026-12-15)
+
+- himalaya v3.0.0 ist der Motor, kein IMAP/SASL/SMTP-Code in suntoad; das
+  Gmail-Konto hängt über einen Token-Helfer außerhalb des Repos (Gmail-API).
+- Gebaut und abgenommen: `internal/mail` (Typen, Source-Schnittstelle,
+  himalaya-Adapter, Fake-Binary-Tests mit example.org-Fixtures, RFC-5322-Bau),
+  Mail-Puffer in `cmd/st` (`:mail`, `:mbox`, Enter lesen, Kopfblock, Text/HTML,
+  Anhang speichern, u/! Flags, r/a/q), Schreiben (`n`, `R`, `F`, `:send` mit
+  Bestätigung). Abnahme: Testmail an das eigene Konto und Antwort als `Re:` mit
+  Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
+  himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im
+  Baum.
+- Offen (eigene Tickets): suntoad-4lp (Seitenblättern über nextPage),
+  suntoad-0f8 (Suche/Verschieben/Löschen im Puffer), suntoad-5yj
+  (Thread-Darstellung). Bewusst nicht in v1: Anhang-Upload über die UI,
+  Offline-Store, Hintergrund-Polling, Signatur-Anhang beim Senden.
 
 ## Zuletzt fertig (5. bis 7.12.)
 
@@ -229,6 +251,9 @@ Stand 2026-12-07 (bd list):
 3. suntoad-6x6: NVDA-Durchgang des ganzen Bildschirms mit Martin.
 4. suntoad-pdk: Chrome als dritte Fassung, geprüft an den sechs Naht-Punkten
    (docs/design/renderer.md).
+5. Mail-Folgepunkte nach Bedarf: suntoad-4lp (Seitenblättern), suntoad-0f8
+   (Suche/Verschieben/Löschen), suntoad-5yj (Threads); Abnahme mit Martin an
+   seinen Konten steht noch aus.
 
 ## Was man nicht annehmen darf
 
