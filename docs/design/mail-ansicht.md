@@ -288,6 +288,13 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   danach `action=moved-to-trash` mit `message-not-found` nur für die ID;
   `account check -a gmail` bleibt ok. Kein Code geändert, keine echte Mail
   gelöscht.
+- Nachtrag 2026-12-16 (Links in Mails): Enter auf einer Nachricht prüft jetzt
+  zuerst `currentLink()`: ein Link aus dem HTML-Layout oder eine per
+  `plainLinks` gefundene http/https-URL in Textmails geht durch `a.open` wie
+  auf jeder Seite (Link-Zeilen werden mit `Links` an die BuiltPage gereicht);
+  erst danach greifen die Zeilen-Zuordnungen für Anhänge/Konten/Postfächer.
+  Tests `TestMailEnterOpensHTMLLink` und `TestMailEnterOpensPlainURL` mit
+  einem Test-Renderer, der kein Netz berührt.
 
 ## Aufgaben
 

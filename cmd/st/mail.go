@@ -656,6 +656,17 @@ func (a *app) showMail(mv *mailView, heading, url string, rows []string, targets
 
 // mailEnter is Enter on a mail page: a row goes one level deeper.
 func (a *app) mailEnter(ctx context.Context, mv *mailView) error {
+	// On an open message a link under the cursor opens like on any page:
+	// HTML mail carries its links from the layout, plain text URLs are found
+	// by plainLinks. Attachment rows still resolve through mv.rows below.
+	if mv.level == mailMessage {
+		if l := a.currentLink(); l != nil {
+			if err := a.open(ctx, l.Href); err != nil {
+				a.msg = err.Error()
+			}
+			return nil
+		}
+	}
 	row, ok := mv.rows[a.view.CursorRow]
 	if !ok {
 		a.msg = "no entry on this line"
@@ -771,7 +782,9 @@ func (a *app) renderMessage(ctx context.Context, mv *mailView) {
 					continue
 				}
 				for _, w := range wrap(src, cols) {
-					bodyLines = append(bodyLines, browser.Line{Text: w, Field: -1})
+					l := browser.Line{Text: w, Field: -1}
+					l.Links = plainLinks(w)
+					bodyLines = append(bodyLines, l)
 				}
 			}
 		}

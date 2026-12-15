@@ -67,7 +67,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Himalaya-Konto `[accounts.gmail]` hat eigene Ordner-Aliase (trash=TRASH,
   sent=SENT, drafts=DRAFT, inbox=INBOX), weil der globale Alias Papierkorb
   als Gmail-Label nicht existiert; belegt mit nicht existierender ID, keine
-  echte Mail gelöscht.
+  echte Mail gelöscht. Enter auf Links/URLs in einer Mail öffnet die Seite
+  (HTML-Links und http/https in Textmails).
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

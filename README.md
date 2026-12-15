@@ -182,7 +182,8 @@ hoch: Nachricht zur Liste, Liste oder Ordner zur Kontenliste, Kontenliste
 schließt den Mail-Puffer. Esc und :back führen von der Nachricht zur Liste
 zurück. Eine Envelope-Zeile beginnt
 mit Nummer, Absender und Betreff, dann folgen Datum und Marken ([unread],
-[attachment]). `/` und `?` sind die normale Buffersuche:
+[attachment]). Enter auf einem Link oder einer URL in der Nachricht öffnet die
+Seite im Browser (HTML-Links und http/https-URLs in Textmails; B führt zurück). `/` und `?` sind die normale Buffersuche:
 in der Envelope-Liste filtern sie die geladene Seite (Groß-/Kleinschreibung
 egal, `\` und `|` als Regex), ein leerer Ausdruck hebt den Filter auf; in der
 Nachricht springen sie wie gewohnt zum Treffer. `:search <text>` bleibt die

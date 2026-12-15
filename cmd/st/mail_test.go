@@ -558,6 +558,92 @@ func maxBlankRun(text string) int {
 	return best
 }
 
+// testRenderer answers every open with a built page and records the target;
+// no network is touched.
+type testRenderer struct {
+	got string
+}
+
+func (r *testRenderer) Name() string  { return "engine" }
+func (r *testRenderer) Label() string { return "engine" }
+func (r *testRenderer) Load(ctx context.Context, target, dir string, cols int, log func(string)) (*browser.Page, error) {
+	r.got = target
+	p := browser.BuiltPage("Ziel", []browser.Line{{Text: "geladene Seite", Field: -1}})
+	p.URL = target
+	return p, nil
+}
+
+// TestMailEnterOpensHTMLLink: Enter on a link line in an HTML message opens
+// the target in the browser instead of saying "no entry on this line".
+func TestMailEnterOpensHTMLLink(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	msg.Text = ""
+	msg.HTML = `<html><body><p><a href="https://example.org/page">hier klicken</a></p></body></html>`
+	src.messages["101"] = msg
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	r := &testRenderer{}
+	a.ways = map[string]renderer{"engine": r}
+	linkRow := -1
+	for i, l := range a.page.Lines {
+		if len(l.Links) > 0 {
+			if linkRow >= 0 {
+				t.Fatalf("more than one link line: %+v", a.page.Lines)
+			}
+			linkRow = i
+		}
+	}
+	if linkRow < 0 {
+		t.Fatalf("HTML link not attached to a line:\n%s", mailPageText(a))
+	}
+	a.view.CursorRow = linkRow
+	a.view.CursorCol = 0
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r.got != "https://example.org/page" {
+		t.Fatalf("opened %q (msg %q)", r.got, a.msg)
+	}
+	if a.page.URL != "https://example.org/page" || !strings.Contains(mailPageText(a), "geladene Seite") {
+		t.Fatalf("page after Enter: %q %q", a.page.URL, mailPageText(a))
+	}
+}
+
+// TestMailEnterOpensPlainURL: a URL in a text-only message is clickable too.
+func TestMailEnterOpensPlainURL(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	msg.Text = "siehe https://example.org/plain, danke."
+	src.messages["101"] = msg
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	r := &testRenderer{}
+	a.ways = map[string]renderer{"engine": r}
+	linkRow := -1
+	for i, l := range a.page.Lines {
+		if len(l.Links) > 0 {
+			linkRow = i
+			if l.Links[0].Href != "https://example.org/plain" {
+				t.Fatalf("href %q", l.Links[0].Href)
+			}
+		}
+	}
+	if linkRow < 0 {
+		t.Fatalf("plain URL not attached to a line:\n%s", mailPageText(a))
+	}
+	a.view.CursorRow = linkRow
+	a.view.CursorCol = 0
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r.got != "https://example.org/plain" {
+		t.Fatalf("opened %q (msg %q)", r.got, a.msg)
+	}
+}
+
 // TestMailFlagsToggle: :seen flips seen and :mark flips flagged on the server;
 // the answer shows on the status line and the page is drawn again.
 func TestMailFlagsToggle(t *testing.T) {
