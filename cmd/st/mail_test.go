@@ -12,6 +12,7 @@ import (
 
 	"github.com/gurucoyote/suntoad/internal/browser"
 	"github.com/gurucoyote/suntoad/internal/mail"
+	"github.com/gurucoyote/suntoad/keymap"
 )
 
 // fakeMailSource is a mail.Source with canned answers; only the methods the
@@ -29,6 +30,11 @@ type fakeMailSource struct {
 	sentRaw     []byte
 	tokenPages  map[string]mail.Page
 	tokenCalls  []string
+	searchPages map[string]mail.Page
+	movedTo     []string
+	deletedIDs  []string
+	moveErr     error
+	deleteErr   error
 	flagCalls   []string
 	calls       []string
 }
@@ -45,6 +51,14 @@ func (f *fakeMailSource) Mailboxes(_ context.Context, account string) ([]mail.Ma
 
 func (f *fakeMailSource) Envelopes(_ context.Context, account string, opts mail.ListOptions) (mail.Page, error) {
 	call := "envelopes:" + account + ":" + opts.Mailbox
+	if opts.Query != "" {
+		call = "search:" + account + ":" + opts.Mailbox + ":" + opts.Query
+		f.calls = append(f.calls, call)
+		if p, ok := f.searchPages[opts.Query]; ok {
+			return p, nil
+		}
+		return f.pages[account+"/"+opts.Mailbox], nil
+	}
 	if opts.PageToken != "" {
 		call += ":" + opts.PageToken
 		f.tokenCalls = append(f.tokenCalls, opts.PageToken)
@@ -91,6 +105,24 @@ func (f *fakeMailSource) Download(_ context.Context, account, mailbox, id, partI
 	}
 	n, err := w.Write(f.downloads[partID])
 	return int64(n), err
+}
+
+func (f *fakeMailSource) Move(_ context.Context, account, mailbox string, ids []string, to string) (int, error) {
+	f.calls = append(f.calls, "move:"+account+":"+mailbox+":"+strings.Join(ids, ",")+":"+to)
+	if f.moveErr != nil {
+		return 0, f.moveErr
+	}
+	f.movedTo = append(f.movedTo, to)
+	return len(ids), nil
+}
+
+func (f *fakeMailSource) Delete(_ context.Context, account, mailbox string, ids []string) (mail.DeleteResult, error) {
+	f.calls = append(f.calls, "delete:"+account+":"+mailbox+":"+strings.Join(ids, ","))
+	if f.deleteErr != nil {
+		return mail.DeleteResult{}, f.deleteErr
+	}
+	f.deletedIDs = append(f.deletedIDs, ids...)
+	return mail.DeleteResult{Action: "moved-to-trash", Count: len(ids), IDs: ids}, nil
 }
 
 // mailTestApp is the smallest app with one buffer whose page can become a mail
@@ -476,6 +508,113 @@ func TestMailBackFromMessage(t *testing.T) {
 	last := src.calls[len(src.calls)-1]
 	if !strings.HasPrefix(last, "envelopes:work:INBOX") {
 		t.Fatalf("last engine call %q", last)
+	}
+}
+
+// TestMailSearch: a query goes to Envelopes as Query, the title and status name
+// it, r reloads the same search and closing the search lists the mailbox again.
+func TestMailSearch(t *testing.T) {
+	src := testSource()
+	src.searchPages = map[string]mail.Page{
+		"from:alice": {Envelopes: []mail.Envelope{{ID: "201", Subject: "Found", From: []mail.Address{{Email: "alice@example.org"}}}}, Total: intPtr(1)},
+	}
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if err := a.mailSearch(ctx, mv, "from:alice"); err != nil {
+		t.Fatal(err)
+	}
+	if mv.query != "from:alice" || !strings.Contains(mailPageText(a), "Found") {
+		t.Fatalf("search result: query %q page %q", mv.query, mailPageText(a))
+	}
+	if !strings.Contains(a.page.Title, `search "from:alice" in INBOX (work)`) || !strings.Contains(a.msg, `1 matches for "from:alice"`) {
+		t.Fatalf("title %q status %q", a.page.Title, a.msg)
+	}
+	if !strings.Contains(a.msg, "/ search, m move, d delete") {
+		t.Fatalf("status lacks hints: %q", a.msg)
+	}
+	press(a, 'r')
+	last := src.calls[len(src.calls)-1]
+	if last != "search:work:INBOX:from:alice" {
+		t.Fatalf("r reloaded %q", last)
+	}
+	src.pages["work/INBOX"] = mail.Page{Envelopes: []mail.Envelope{{ID: "101", Subject: "Hello"}}}
+	if err := a.mailEnvelopes(ctx, mv, "work", "INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if mv.query != "" || !strings.Contains(mailPageText(a), "Hello") {
+		t.Fatalf("after clearing: query %q page %q", mv.query, mailPageText(a))
+	}
+}
+
+// TestMailMoveDelete: m and d ask with y/n, call Move/Delete with the selected
+// id, return to the list and say what happened.
+func TestMailMoveDelete(t *testing.T) {
+	src := testSource()
+	src.messages = map[string]mail.Message{"101": sampleMessage()}
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	a.view.CursorRow = 1
+	row, ok := a.mailSelectedRow(mv)
+	if !ok || row.id != "101" || row.subject != "Hello" {
+		t.Fatalf("selected row %+v ok %v", row, ok)
+	}
+	// n cancels, only y acts.
+	a.mailDeleteConfirm(mv, row)(keymap.Key{Code: keymap.KeyRune, Rune: 'n'})
+	if len(src.deletedIDs) != 0 || a.msg != "delete cancelled" {
+		t.Fatalf("n deleted or msg %q", a.msg)
+	}
+	a.curCtx = ctx
+	a.mailDeleteConfirm(mv, row)(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if len(src.deletedIDs) != 1 || src.deletedIDs[0] != "101" {
+		t.Fatalf("deleted %v", src.deletedIDs)
+	}
+	last := src.calls[len(src.calls)-1]
+	if last != "envelopes:work:INBOX" {
+		t.Fatalf("list not reloaded, last call %q", last)
+	}
+	if a.msg != "deleted 1 message(s) (moved-to-trash)" || mv.level != mailEnvelopes {
+		t.Fatalf("msg %q level %d", a.msg, mv.level)
+	}
+	a.mailMoveConfirm(mv, row, "Archive")(keymap.Key{Code: keymap.KeyRune, Rune: 'n'})
+	if len(src.movedTo) != 0 || a.msg != "move cancelled" {
+		t.Fatalf("n moved or msg %q", a.msg)
+	}
+	a.mailMoveConfirm(mv, row, "Archive")(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if len(src.movedTo) != 1 || src.movedTo[0] != "Archive" || a.msg != "moved 1 message(s) to Archive" {
+		t.Fatalf("moved %v msg %q", src.movedTo, a.msg)
+	}
+	// On the message level d acts on the open message and falls back to the list.
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailMessage {
+		t.Fatalf("not on message level, %d", mv.level)
+	}
+	row, ok = a.mailSelectedRow(mv)
+	if !ok || row.id != "101" {
+		t.Fatalf("message-level row %+v ok %v", row, ok)
+	}
+	a.mailMoveConfirm(mv, row, "Archive")(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if mv.level != mailEnvelopes {
+		t.Fatalf("move from message level left level %d", mv.level)
+	}
+	// Errors from the engine surface on the status line and keep the list.
+	src.deleteErr = fmt.Errorf("message-not-found")
+	if err := a.mailDeleteNow(ctx, mv, row); err == nil || !strings.Contains(err.Error(), "message-not-found") {
+		t.Fatalf("delete error %v", err)
+	}
+	a.confirm = a.mailDeleteConfirm(mv, row)
+	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if a.msg != "message-not-found" {
+		t.Fatalf("error not shown: %q", a.msg)
 	}
 }
 

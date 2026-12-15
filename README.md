@@ -152,12 +152,15 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
     :mbox <konto> <postfach>   beides genannt
     r  neu laden       a  nächstes Konto       q  Mail-Puffer schließen
     ]  nächste Seite   [  Seite davor
+    /  suchen (himalaya-Abfrage, leer beendet die Suche)
+    m  verschieben (fragt Zielpostfach und y)   d  löschen (fragt y)
 
 In der Nachricht: Enter liest (Kopfblock, Text; reine HTML-Mail über
 internal/htmlmd als Text, keine fremden Abrufe; Anhangszeilen), `u` setzt oder
 entfernt gelesen, `!` markiert, `s` speichert den Anhang unter der Cursor-Zeile
 (bei genau einem Anhang ohne Cursor) nach Pfadabfrage und überschreibt nie,
-`B`, Esc und `q` gehen zur Envelope-Liste zurück. Schreiben: `n` neu, `R`
+`B`, Esc und `q` gehen zur Envelope-Liste zurück; `m` und `d` gehen auch auf
+der offenen Nachricht und kehren danach zur Liste zurück. Schreiben: `n` neu, `R`
 antworten, `F` weiterleiten öffnen eine Vorlage im Editor (From, To, Cc,
 Subject, Leerzeile, Text; `Re:`/`Fwd:` und Zitat); `:send` baut die
 RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:

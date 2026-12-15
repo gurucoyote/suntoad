@@ -199,6 +199,20 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   wieder auf Seite 1. Am echten Konto read-only mit `PageSize: 2` geprüft:
   `nextPage` gesetzt, Seite 2 liefert andere IDs; Test `TestMailPaging` mit
   Fake-Quelle.
+- suntoad-0f8 (2026-12-15): Suchen, Verschieben, Löschen im Mail-Puffer. `/`
+  auf der Envelope-Liste fragt eine himalaya-Abfrage ab (leer beendet die
+  Suche, `:mbox` ebenso); das Ergebnis ist eine gewöhnliche Envelope-Liste mit
+  `ListOptions.Query`, die `r`, `]`/`[` und `B` behalten, Titel `Mail: search
+  "…" in …`, Status `N matches for …`. `m` fragt das Zielpostfach und zeigt
+  `move "<Betreff>" to <Ziel>? y confirms`, `d` zeigt `delete "<Betreff>"? y
+  confirms`; nur `y` handelt, jede andere Taste bricht ab. Nach Erfolg wird
+  die Liste neu geladen (aus der Nachricht zurück zur Liste; eine leere letzte
+  Seite geht eine Seite zurück), die Statuszeile nennt `moved N message(s) to
+  …` oder `deleted N message(s) (moved-to-trash)`; Fehler des Motors stehen
+  dort im Klartext. `m`/`d` wirken auf die Zeile unter dem Cursor oder auf die
+  offene Nachricht. Read-only am echten Konto geprüft: die Suche liefert die
+  erwarteten Treffer; Tests `TestMailSearch`, `TestMailMoveDelete`,
+  Adaptertests für Move/Delete bestehen weiter.
 
 ## Aufgaben
 
@@ -254,9 +268,6 @@ Stand 2026-12-15: Aufgaben 1 bis 7 sind umgesetzt und abgenommen.
 - Gmail-Einschränkungen des Backends: `answered`/`draft` keine Flags,
   Sortierung nur auf der geholten Seite, Suche ohne Prefix, `hasAttachment`
   im Listing `null`.
-- Suchen, Verschieben und Löschen liegen im Adapter (`Source.Envelopes` mit
-  Query, `Move`, `Delete`), haben aber noch keine Tasten oder Befehle im
-  Mail-Puffer.
 - Kein Signatur-Anhang beim Senden: `message send` bekommt die rohe
   Nachricht, die Signatur aus der himalaya-Konfiguration wird nicht ergänzt.
 - Bewusst entfallen in v1: Anhang-Upload über die UI, Thread-Bäume,

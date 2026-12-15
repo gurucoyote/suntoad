@@ -16,6 +16,7 @@ import (
 	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
 	"github.com/gurucoyote/suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/keymap"
 )
 
 type mailLevel int
@@ -35,6 +36,8 @@ type mailRow struct {
 	mailbox string
 	id      string
 	part    string
+	// subject is only for the confirmation text of move and delete.
+	subject string
 }
 
 // mailView is the state of the mail page in front: which account and mailbox
@@ -55,6 +58,9 @@ type mailView struct {
 	tokenHist []string
 	pageNum   int
 	nextPage  string
+	// query is the envelope search in front when non-empty (suntoad-0f8);
+	// r, paging and B keep it, :mbox clears it.
+	query string
 	// page is the page this view built; it ties the view to the buffer page.
 	page *browser.Page
 }
@@ -199,7 +205,19 @@ func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox 
 	mv.tokenHist = nil
 	mv.pageNum = 1
 	mv.pageToken = ""
+	mv.query = ""
 	return a.mailEnvelopesAt(ctx, mv, account, mailbox, "")
+}
+
+// mailSearch starts a himalaya envelope search on the mailbox in front; the
+// result is an ordinary envelope list that knows its query for reload, paging
+// and coming back from a message (suntoad-0f8).
+func (a *app) mailSearch(ctx context.Context, mv *mailView, query string) error {
+	mv.tokenHist = nil
+	mv.pageNum = 1
+	mv.pageToken = ""
+	mv.query = query
+	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, "")
 }
 
 // mailEnvelopesAt lists one page of a mailbox: token is the PageToken the
@@ -207,6 +225,7 @@ func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox 
 func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbox, token string) error {
 	page, err := mv.src.Envelopes(ctx, account, mail.ListOptions{
 		Mailbox:   mailbox,
+		Query:     mv.query,
 		PageSize:  mailPageSize,
 		PageToken: token,
 	})
@@ -218,7 +237,11 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 	targets := make([]mailRow, 0, len(page.Envelopes))
 	for _, env := range page.Envelopes {
 		rows = append(rows, envelopeRow(env))
-		targets = append(targets, mailRow{account: account, mailbox: mailbox, id: env.ID})
+		subject := env.Subject
+		if strings.TrimSpace(subject) == "" {
+			subject = "(no subject)"
+		}
+		targets = append(targets, mailRow{account: account, mailbox: mailbox, id: env.ID, subject: subject})
 	}
 	mv.level = mailEnvelopes
 	mv.account = account
@@ -231,6 +254,10 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 		total = fmt.Sprintf(" of %d", *page.Total)
 	}
 	msg := fmt.Sprintf("%d envelopes%s - Enter opens, r reloads, a next account", count, total)
+	if mv.query != "" {
+		msg = fmt.Sprintf("%d matches for %q - Enter opens, r reloads", count, mv.query)
+	}
+	msg += ", / search, m move, d delete"
 	if mv.pageNum > 1 {
 		msg += fmt.Sprintf(", page %d", mv.pageNum)
 	}
@@ -241,6 +268,9 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 		msg += ", [ page before"
 	}
 	title := "Mail: " + mailbox + " (" + account + ")"
+	if mv.query != "" {
+		title = fmt.Sprintf("Mail: search %q in %s (%s)", mv.query, mailbox, account)
+	}
 	if mv.pageNum > 1 {
 		title += fmt.Sprintf(", page %d", mv.pageNum)
 	}
@@ -283,6 +313,96 @@ func (a *app) mailPrevPage(ctx context.Context, mv *mailView) error {
 	mv.tokenHist = mv.tokenHist[:len(mv.tokenHist)-1]
 	mv.pageNum--
 	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, token)
+}
+
+// mailSelectedRow is the message m and d act on: the line under the cursor in
+// the envelope list, or the message in front on the message level.
+func (a *app) mailSelectedRow(mv *mailView) (mailRow, bool) {
+	switch mv.level {
+	case mailEnvelopes:
+		row, ok := mv.rows[a.view.CursorRow]
+		if ok && row.id != "" {
+			return row, true
+		}
+	case mailMessage:
+		if mv.msg != nil {
+			subject := mv.msg.Envelope.Subject
+			if strings.TrimSpace(subject) == "" {
+				subject = "(no subject)"
+			}
+			return mailRow{account: mv.account, mailbox: mv.mailbox, id: mv.msg.Envelope.ID, subject: subject}, true
+		}
+	}
+	return mailRow{}, false
+}
+
+// mailAfterChange lists the mailbox again after a move or delete: the message
+// level falls back to the list, and an emptied last page steps back one page.
+func (a *app) mailAfterChange(ctx context.Context, mv *mailView) error {
+	mv.msg = nil
+	if err := a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken); err != nil {
+		return err
+	}
+	if len(mv.rows) == 0 && len(mv.tokenHist) > 0 {
+		return a.mailPrevPage(ctx, mv)
+	}
+	return nil
+}
+
+// mailMoveConfirm is the y/n question after m: only y moves the message.
+func (a *app) mailMoveConfirm(mv *mailView, row mailRow, to string) func(keymap.Key) {
+	return func(k keymap.Key) {
+		if k.Code == keymap.KeyRune && (k.Rune == 'y' || k.Rune == 'Y') {
+			if err := a.mailMoveNow(a.curCtx, mv, row, to); err != nil {
+				a.msg = err.Error()
+			}
+			return
+		}
+		a.msg = "move cancelled"
+	}
+}
+
+// mailMoveNow hands the message to the engine and shows the list again.
+func (a *app) mailMoveNow(ctx context.Context, mv *mailView, row mailRow, to string) error {
+	n, err := mv.src.Move(ctx, row.account, row.mailbox, []string{row.id}, to)
+	if err != nil {
+		return err
+	}
+	if err := a.mailAfterChange(ctx, mv); err != nil {
+		return err
+	}
+	a.msg = fmt.Sprintf("moved %d message(s) to %s", n, to)
+	return nil
+}
+
+// mailDeleteConfirm is the y/n question after d: only y deletes the message.
+func (a *app) mailDeleteConfirm(mv *mailView, row mailRow) func(keymap.Key) {
+	return func(k keymap.Key) {
+		if k.Code == keymap.KeyRune && (k.Rune == 'y' || k.Rune == 'Y') {
+			if err := a.mailDeleteNow(a.curCtx, mv, row); err != nil {
+				a.msg = err.Error()
+			}
+			return
+		}
+		a.msg = "delete cancelled"
+	}
+}
+
+// mailDeleteNow hands the message to the engine and shows the list again.
+func (a *app) mailDeleteNow(ctx context.Context, mv *mailView, row mailRow) error {
+	res, err := mv.src.Delete(ctx, row.account, row.mailbox, []string{row.id})
+	if err != nil {
+		return err
+	}
+	if err := a.mailAfterChange(ctx, mv); err != nil {
+		return err
+	}
+	if res.Action != "" {
+		a.msg = fmt.Sprintf("deleted %d message(s) (%s)", res.Count, res.Action)
+	} else {
+		a.msg = fmt.Sprintf("deleted %d message(s)", res.Count)
+	}
+	return nil
 }
 
 // envelopeRow is one list line: date, sender, subject and the marks a reader

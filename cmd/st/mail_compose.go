@@ -14,6 +14,7 @@ import (
 	"github.com/gurucoyote/suntoad/internal/browser"
 	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
 	"github.com/gurucoyote/suntoad/keymap"
 )
 
@@ -444,6 +445,53 @@ func (a *app) mailKey(k keymap.Key) bool {
 		if err := a.mailPrevPage(a.curCtx, mv); err != nil {
 			a.msg = err.Error()
 		}
+		return true
+	case '/':
+		if mv.level != mailEnvelopes {
+			return false
+		}
+		query, ok := a.ask(prompt.PromptShell, "search: ", nil)
+		if !ok {
+			return true
+		}
+		query = strings.TrimSpace(query)
+		if query == "" {
+			if err := a.mailEnvelopes(a.curCtx, mv, mv.account, mv.mailbox); err != nil {
+				a.msg = err.Error()
+			}
+			a.msg = "search cleared"
+			return true
+		}
+		if err := a.mailSearch(a.curCtx, mv, query); err != nil {
+			a.msg = err.Error()
+		}
+		return true
+	case 'm':
+		row, ok := a.mailSelectedRow(mv)
+		if !ok {
+			a.msg = "no message selected"
+			return true
+		}
+		to, ok := a.ask(prompt.PromptShell, "move to mailbox: ", nil)
+		if !ok {
+			return true
+		}
+		to = strings.TrimSpace(to)
+		if to == "" {
+			a.msg = "move cancelled"
+			return true
+		}
+		a.confirm = a.mailMoveConfirm(mv, row, to)
+		a.msg = fmt.Sprintf("move %q to %s? y confirms", row.subject, to)
+		return true
+	case 'd':
+		row, ok := a.mailSelectedRow(mv)
+		if !ok {
+			a.msg = "no message selected"
+			return true
+		}
+		a.confirm = a.mailDeleteConfirm(mv, row)
+		a.msg = fmt.Sprintf("delete %q? y confirms", row.subject)
 		return true
 	}
 	return false

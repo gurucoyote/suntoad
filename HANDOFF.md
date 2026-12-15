@@ -52,15 +52,16 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 - Gebaut und abgenommen: `internal/mail` (Typen, Source-Schnittstelle,
   himalaya-Adapter, Fake-Binary-Tests mit example.org-Fixtures, RFC-5322-Bau),
   Mail-Puffer in `cmd/st` (`:mail`, `:mbox`, Enter lesen, Kopfblock, Text/HTML,
-  Anhang speichern, u/! Flags, r/a/q, Seitenblättern mit ] und [ suntoad-4lp),
+  Anhang speichern, u/! Flags, r/a/q, Seitenblättern mit ] und [ suntoad-4lp,
+  Suche /, Verschieben m, Löschen d mit y-Bestätigung suntoad-0f8),
   Schreiben (`n`, `R`, `F`, `:send` mit Bestätigung). Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
   himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im
   Baum.
-- Offen (eigene Tickets): suntoad-0f8 (Suche/Verschieben/Löschen im Puffer),
-  suntoad-5yj (Thread-Darstellung). Bewusst nicht in v1: Anhang-Upload über die
-  UI, Offline-Store, Hintergrund-Polling, Signatur-Anhang beim Senden.
+- Offen (eigenes Ticket): suntoad-5yj (Thread-Darstellung). Bewusst nicht in
+  v1: Anhang-Upload über die UI, Offline-Store, Hintergrund-Polling,
+  Signatur-Anhang beim Senden.
 
 ## Zuletzt fertig (5. bis 7.12.)
 
@@ -251,8 +252,8 @@ Stand 2026-12-07 (bd list):
 3. suntoad-6x6: NVDA-Durchgang des ganzen Bildschirms mit Martin.
 4. suntoad-pdk: Chrome als dritte Fassung, geprüft an den sechs Naht-Punkten
    (docs/design/renderer.md).
-5. Mail-Folgepunkte nach Bedarf: suntoad-0f8 (Suche/Verschieben/Löschen),
-   suntoad-5yj (Threads); Abnahme mit Martin an seinen Konten steht noch aus.
+5. Mail-Folgepunkt nach Bedarf: suntoad-5yj (Threads); Abnahme mit Martin an
+   seinen Konten steht noch aus.
 
 ## Was man nicht annehmen darf
 
