@@ -151,6 +151,10 @@ leeren Textpuffer (in der Mail-Ansicht schreibt `:new` eine neue Mail), und `:pa
 Die Mail-Ansicht spricht himalaya als Motor an (`himalaya --json`, Binary aus
 `ST_HIMALAYA` oder PATH; Version 3); suntoad selbst spricht kein IMAP/SMTP.
 Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
+Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
+(`mailbox.alias.trash = "TRASH"`, dazu `inbox`/`sent`/`drafts` auf `INBOX`,
+`SENT`, `DRAFT`), weil der globale Alias `Papierkorb` dort nicht existiert und
+`dd` sonst an `mailbox-not-found` scheitert.
 
     :mail [konto]              Konten oder Postfächer eines Kontos
     :folders [konto]           Postfachliste des Kontos in Ansicht oder genannten

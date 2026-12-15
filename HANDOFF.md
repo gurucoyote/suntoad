@@ -63,7 +63,11 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   geht zurück zur Liste; Envelope-Zeile: Nummer, Absender, Betreff, Datum;
   HTML-Mail über die Engine gelayoutet (Skripte aus, kein Netz), Text nur als
   Rückfall; mehrfache Leerzeilen auf eine gefaltet; q geht eine Stufe hoch
-  (Nachricht→Liste→Konten→Puffer schließen))).
+  (Nachricht→Liste→Konten→Puffer schließen))). Gmail-`dd` behoben: das
+  Himalaya-Konto `[accounts.gmail]` hat eigene Ordner-Aliase (trash=TRASH,
+  sent=SENT, drafts=DRAFT, inbox=INBOX), weil der globale Alias Papierkorb
+  als Gmail-Label nicht existiert; belegt mit nicht existierender ID, keine
+  echte Mail gelöscht.
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

@@ -278,6 +278,16 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   nennen q (Envelope: „q accounts“, Ordner: „q accounts“, Konten: „q closes“);
   `r reloads` in Such-/Filterstatus durch `:reload` ersetzt. Test
   `TestMailQHierarchy` (Nachricht→Liste→Konten→Puffer zu; Ordner→Konten).
+- Nachtrag 2026-12-16 (Gmail dd): `message delete` nimmt den Papierkorb aus
+  `mailbox.alias.trash`; der globale Alias `Papierkorb` der IMAP-Konten
+  existiert als Gmail-Label nicht, deshalb scheiterte `dd` an
+  `mailbox-not-found: Gmail has no label 'Papierkorb'`. Im Konto `[accounts.gmail]`
+  stehen jetzt account-lokale Aliase (`inbox=INBOX`, `sent=SENT`, `drafts=DRAFT`,
+  `trash=TRASH`); das überschreibt den globalen Alias nur für Gmail. Belegt mit
+  einem nicht existierenden ID-Aufruf (`999999999`): vorher `mailbox-not-found`,
+  danach `action=moved-to-trash` mit `message-not-found` nur für die ID;
+  `account check -a gmail` bleibt ok. Kein Code geändert, keine echte Mail
+  gelöscht.
 
 ## Aufgaben
 
