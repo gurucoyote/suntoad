@@ -40,6 +40,12 @@ Wo es weitergeht: `HANDOFF.md` und die Tickets im Repo (bd, Prefix `suntoad`).
     go run ./cmd/st testdata/probe.html                     # lokale Datei
     go run ./cmd/st --plain testdata/probe.html             # nur Text, kein Vollbild
 
+Die Mail-Ansicht startet direkt (himalaya v3 im PATH vorausgesetzt):
+
+    st mail                      Standardkonto, INBOX
+    st mail <konto>              dieses Konto, INBOX
+    st mail <konto> <postfach>   dieses Postfach
+
 Markdown-Dateien liest der Browser wie eine Webseite: `st README.md`.
 Überschriften, Listen und Links funktionieren mit denselben Tasten, auch ein
 Verweis auf eine andere `.md`-Datei lässt sich mit Enter öffnen. Das

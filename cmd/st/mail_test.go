@@ -511,6 +511,47 @@ func TestMailBackFromMessage(t *testing.T) {
 	}
 }
 
+// TestMailStart: "st mail [account [mailbox]]" opens INBOX of the default
+// account without arguments, the named account's INBOX with one, and the named
+// mailbox with two.
+func TestMailStart(t *testing.T) {
+	src := testSource()
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	if err := a.mailStart(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailEnvelopes || mv.account != "work" || mv.mailbox != "INBOX" {
+		t.Fatalf("st mail: %+v", mv)
+	}
+	if !strings.Contains(mailPageText(a), "Hello") {
+		t.Fatalf("st mail page %q", mailPageText(a))
+	}
+	// A resize (reflow) keeps the mail page, not the profile history.
+	a.reflow(ctx, 90)
+	if !strings.Contains(mailPageText(a), "Hello") {
+		t.Fatalf("after reflow: %q", mailPageText(a))
+	}
+	if err := a.mailStart(ctx, "gmail"); err != nil {
+		t.Fatal(err)
+	}
+	mv = a.mailHere()
+	if mv.account != "gmail" || mv.mailbox != "INBOX" || mv.level != mailEnvelopes {
+		t.Fatalf("st mail gmail: %+v", mv)
+	}
+	if err := a.mailStart(ctx, "work Archive"); err != nil {
+		t.Fatal(err)
+	}
+	mv = a.mailHere()
+	if mv.account != "work" || mv.mailbox != "Archive" || mv.level != mailEnvelopes {
+		t.Fatalf("st mail work Archive: %+v", mv)
+	}
+	if err := a.mailStart(ctx, "a b c"); err == nil || !strings.Contains(err.Error(), "usage: st mail") {
+		t.Fatalf("three arguments: %v", err)
+	}
+}
+
 // TestMailSearch: a query goes to Envelopes as Query, the title and status name
 // it, r reloads the same search and closing the search lists the mailbox again.
 func TestMailSearch(t *testing.T) {

@@ -141,6 +141,23 @@ func (a *app) mboxCommand(ctx context.Context, rest string) error {
 	return a.mailEnvelopes(ctx, mv, account, mailbox)
 }
 
+// mailStart is the first page of "st mail [account [mailbox]]": no argument
+// opens INBOX in the default account, one argument that account's INBOX, two
+// arguments the named mailbox of the named account.
+func (a *app) mailStart(ctx context.Context, rest string) error {
+	fields := strings.Fields(rest)
+	switch len(fields) {
+	case 0:
+		return a.mboxCommand(ctx, "INBOX")
+	case 1:
+		return a.mboxCommand(ctx, fields[0]+" INBOX")
+	case 2:
+		return a.mboxCommand(ctx, fields[0]+" "+fields[1])
+	default:
+		return fmt.Errorf("usage: st mail [ACCOUNT [MAILBOX]]")
+	}
+}
+
 // mailAccounts lists the configured accounts as a page. Enter on a row shows
 // its mailboxes.
 func (a *app) mailAccounts(ctx context.Context, mv *mailView) error {

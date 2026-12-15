@@ -213,6 +213,14 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   offene Nachricht. Read-only am echten Konto geprüft: die Suche liefert die
   erwarteten Treffer; Tests `TestMailSearch`, `TestMailMoveDelete`,
   Adaptertests für Move/Delete bestehen weiter.
+- suntoad mail-start (2026-12-15): `st mail [konto [postfach]]` startet direkt
+  in der Mail-Ansicht, ohne Webseite: ohne Argument Standardkonto/INBOX, ein
+  Argument Konto/INBOX, zwei Argumente Konto/Postfach (`mailStart` über
+  `mboxCommand`; `--plain`/`--pdf` abgelehnt, mehr als zwei Argumente Usage).
+  `reflow` legt eine Mail-Seite nach Größenänderung neu aus (Konten,
+  Postfächer, Envelopes, Nachricht), statt wie bei anderen gebauten Seiten auf
+  die Profil-Historie zu fallen. Test `TestMailStart` inklusive `reflow`;
+  echte tmux-Probe `./st mail` zeigt `Mail: INBOX (...)` und die Envelopes.
 
 ## Aufgaben
 

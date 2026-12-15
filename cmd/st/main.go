@@ -114,12 +114,25 @@ func main() {
 	}
 
 	// --ai starts on a session list instead of an address, so no target is
-	// needed there.
-	if flag.NArg() != 1 && !(aiFlag != "" && flag.NArg() == 0) {
+	// needed there; "st mail [ACCOUNT [MAILBOX]]" starts in the mail view.
+	mailStart := ""
+	isMail := flag.NArg() >= 1 && flag.Arg(0) == "mail" && aiFlag == ""
+	if isMail {
+		if *plain || *pdfOut != "" {
+			fmt.Fprintln(os.Stderr, "st: mail needs the interactive view (not with --plain or --pdf)")
+			os.Exit(2)
+		}
+		if flag.NArg() > 3 {
+			fmt.Fprintln(os.Stderr, "usage: st mail [ACCOUNT [MAILBOX]]")
+			os.Exit(2)
+		}
+	}
+	if !isMail && flag.NArg() != 1 && !(aiFlag != "" && flag.NArg() == 0) {
 		fmt.Fprintln(os.Stderr, "usage: st [--cdp] [--renderer engine|cdp] [--cols N] [--plain] [--read] [--display read|md|html|article] [--timeout 60s] [--profile NAME] [--ua AGENT] [--ocr-cache=false] [--no-pandoc] URL|FILE")
 		fmt.Fprintln(os.Stderr, "       st [--cdp] --pdf FILE URL|FILE                    (tagged PDF of the page)")
 		fmt.Fprintln(os.Stderr, "       st any2html|any2pdf|any2md [-o FILE] DOCUMENT   (convert a document)")
 		fmt.Fprintln(os.Stderr, "       st --pandoc                                      (what pandoc can read)")
+		fmt.Fprintln(os.Stderr, "       st mail [ACCOUNT [MAILBOX]]                      (mail view; default account, INBOX)")
 		os.Exit(2)
 	}
 	// Read pages of a scan are kept by default; switching that off is a
@@ -129,6 +142,10 @@ func main() {
 	target := flag.Arg(0)
 	if aiFlag != "" && target == "" {
 		target = "ai:" + aiFlag
+	}
+	if isMail {
+		target = "mail:"
+		mailStart = strings.Join(flag.Args()[1:], " ")
 	}
 
 	// The root context lives as long as the browser: one deadline for the whole
@@ -226,7 +243,7 @@ func main() {
 		if way == "cdp" {
 			sw, err = runCDPWay(ctx, *cdpURL, target, w)
 		} else {
-			sw, err = runEngineWay(ctx, sess, prof, target, w, *timeout, way)
+			sw, err = runEngineWay(ctx, sess, prof, target, mailStart, w, *timeout, way)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -252,8 +269,8 @@ type switchRequest struct {
 func (s *switchRequest) Error() string { return "switch to " + s.way }
 
 // runEngineWay is our own browser, screen and keys (suntoad-6ao.8).
-func runEngineWay(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, w int, op time.Duration, way string) (*switchRequest, error) {
-	err := run(ctx, sess, prof, target, w, op, way)
+func runEngineWay(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target, mailStart string, w int, op time.Duration, way string) (*switchRequest, error) {
+	err := run(ctx, sess, prof, target, mailStart, w, op, way)
 	var sw *switchRequest
 	if errors.As(err, &sw) {
 		return sw, nil
@@ -424,7 +441,7 @@ type app struct {
 // of fetching - and a blank terminal in that time says nothing: no sign whether
 // it works, waits or hangs. So the screen is up first, and every phase the
 // reader reports appears on the status line at once (suntoad-3yu).
-func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target string, cols int, op time.Duration, startWay string) error {
+func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target, mailStart string, cols int, op time.Duration, startWay string) error {
 	if err := checkTerminal(); err != nil {
 		return err
 	}
@@ -490,6 +507,18 @@ func run(ctx context.Context, sess *fetch.Session, prof *profile.Profile, target
 			harness, dest = aiFlag[:i], aiFlag[i+1:]
 		}
 		a.aiPicker(harness, dest, cols, false)
+		return a.loop(ctx)
+	}
+	// "st mail [ACCOUNT [MAILBOX]]" starts straight in the mail view, no web
+	// page needed (suntoad mail start).
+	if strings.HasPrefix(target, "mail:") {
+		base := browser.BuiltPage("Mail", nil)
+		a.setPage(base)
+		a.bufs = []*buffer{{page: base, name: "mail"}}
+		a.cur = 0
+		if err := a.mailStart(ctx, mailStart); err != nil {
+			return err
+		}
 		return a.loop(ctx)
 	}
 	// A stored agent conversation gets the folded view: the blocks are known
@@ -752,6 +781,28 @@ func (a *app) reflow(ctx context.Context, cols int) {
 	}
 	if a.dlg != nil && a.page == a.dlg.page {
 		// The dialog lists short names; a new width changes nothing in it.
+		return
+	}
+	if mv := a.mailHere(); mv != nil {
+		// A mail page is built by us; a resize rebuilds the level in front
+		// instead of falling back to the profile history.
+		row := a.view.CursorRow
+		switch mv.level {
+		case mailAccounts:
+			a.mailAccounts(ctx, mv)
+		case mailMailboxes:
+			a.mailMailboxes(ctx, mv, mv.account)
+		case mailEnvelopes:
+			a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken)
+		case mailMessage:
+			if mv.msg != nil {
+				a.renderMessage(mv)
+			}
+		}
+		if row < len(a.view.Lines) {
+			a.view.CursorRow = row
+			a.view.EnsureBounds()
+		}
 		return
 	}
 	if a.pick != nil && a.page != nil && a.page.Built {
