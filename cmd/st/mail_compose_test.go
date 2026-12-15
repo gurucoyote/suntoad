@@ -136,8 +136,9 @@ func TestMailSendNow(t *testing.T) {
 	}
 }
 
-// TestReplyKeyOpensCompose: R on a message opens a compose buffer with the
-// quoted original in the editor; n on the envelope list opens an empty one.
+// TestReplyCommandOpensCompose: :reply on a message opens a compose buffer
+// with the quoted original in the editor; the key R does not any more (R is
+// the source view outside mail).
 func TestReplyKeyOpensCompose(t *testing.T) {
 	a, src := readApp(t)
 	src.messages["101"] = sampleMessage()
@@ -146,8 +147,14 @@ func TestReplyKeyOpensCompose(t *testing.T) {
 	}
 	bufsBefore := len(a.bufs)
 	press(a, 'R')
+	if len(a.bufs) != bufsBefore {
+		t.Fatalf("R still opened %d buffers", len(a.bufs)-bufsBefore)
+	}
+	if _, err := a.command(context.Background(), "reply"); err != nil {
+		t.Fatal(err)
+	}
 	if len(a.bufs) != bufsBefore+1 {
-		t.Fatalf("R opened %d buffers", len(a.bufs)-bufsBefore)
+		t.Fatalf(":reply opened %d buffers", len(a.bufs)-bufsBefore)
 	}
 	b := a.bufs[a.cur]
 	if b.compose == nil || b.compose.account != "work" {

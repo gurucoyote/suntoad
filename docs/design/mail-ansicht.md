@@ -226,6 +226,18 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   die Vorlage für eine neue Mail; außerhalb der Mail-Ansicht bleibt `:new` der
   leere Textpuffer (`cmd/st/commands.go`). Test `TestNewCommandOnEnvelopeList`
   prüft beides.
+- Nachtrag 2026-12-15 (Befehlsliste): Alle direkten Mail-Aktionen sind jetzt
+  Doppelpunkt-Befehle; nur dd (löschen, erster d fragt, zweiter d innerhalb
+  von zwei Sekunden löscht) und Enter/Esc bleiben Tasten, j/k/Leertaste/b
+  sind die normalen Lesetasten. Befehle: `:new`, `:reply`, `:forward`, `:seen`,
+  `:mark`, `:save <pfad>`, `:move <postfach>`, `:search <text>`, `:page
+  next|prev`, `:account`, `:reload`, `:back`, `:close`, `:send`. Die alten
+  Mail-Belegungen von u, !, s, R, F, ]/[ , /, m, a, r, B und q sind entfernt;
+  diese Tasten haben wieder ihre normale st-Bedeutung (oder sind frei).
+  Tests: `TestMailFlagsToggle` über :seen/:mark, `TestMailPaging` über :page,
+  `TestMailSearch` über :search/:reload, `TestReplyKeyOpensCompose` prüft, dass
+  R nichts mehr öffnet und :reply es tut, `TestMailMoveDelete` über dd und
+  :move; Hilfe, README und HANDOFF nachgezogen.
 
 ## Aufgaben
 

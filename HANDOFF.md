@@ -52,10 +52,11 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 - Gebaut und abgenommen: `internal/mail` (Typen, Source-Schnittstelle,
   himalaya-Adapter, Fake-Binary-Tests mit example.org-Fixtures, RFC-5322-Bau),
   Mail-Puffer in `cmd/st` (`:mail`, `:mbox`, Enter lesen, Kopfblock, Text/HTML,
-  Anhang speichern, u/! Flags, r/a/q, Seitenblättern mit ] und [ suntoad-4lp,
-  Suche /, Verschieben m, Löschen d mit y-Bestätigung suntoad-0f8, direkter
-  Start `st mail [konto [postfach]]`),
-  Schreiben (`:new`, `R`, `F`, `:send` mit Bestätigung). Abnahme: Testmail an das
+  Anhang speichern via :save, :seen/:mark, :page next|prev, :account, :reload,
+  :back, :close, dd löscht, suchen via :search, verschieben via :move mit
+  y-Bestätigung, suntoad-0f8, direkter Start `st mail [konto [postfach]]`,
+  Schreiben (`:new`, `:reply`, `:forward`, `:send`; alle Mail-Aktionen als
+  : Befehle, keine Tastenüberlagerung außer dd und Enter)). Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
   himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im

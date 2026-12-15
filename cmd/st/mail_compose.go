@@ -14,7 +14,6 @@ import (
 	"github.com/gurucoyote/suntoad/internal/browser"
 	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
-	"github.com/gurucoyote/suntoad/internal/ui/prompt"
 	"github.com/gurucoyote/suntoad/keymap"
 )
 
@@ -381,9 +380,9 @@ func (a *app) mailSendNow(ctx context.Context, b *buffer, raw []byte) {
 	a.msg = msg
 }
 
-// mailKey handles the mail keys before the key table: u, ! and s on a message,
-// R reply, F forward, n new. They are mail-only because R (source), F (forward
-// history) and ! (heading level) mean other things elsewhere.
+// mailKey is the hook before the normal keymap. Only dd is a mail key now:
+// all other mail actions are : commands, so no st muscle memory is taken
+// (suntoad mail commands).
 func (a *app) mailKey(k keymap.Key) bool {
 	mv := a.mailHere()
 	if mv == nil {
@@ -392,104 +391,8 @@ func (a *app) mailKey(k keymap.Key) bool {
 	if k.Code != keymap.KeyRune || k.Mod != keymap.ModNone {
 		return false
 	}
-	switch k.Rune {
-	case 'u':
-		if mv.level != mailMessage {
-			return false
-		}
-		if err := a.mailToggleFlag(a.curCtx, mv, "seen"); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case '!':
-		if mv.level != mailMessage {
-			return false
-		}
-		if err := a.mailToggleFlag(a.curCtx, mv, "flagged"); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case 's':
-		if mv.level != mailMessage {
-			return false
-		}
-		a.mailSaveAttachment(a.curCtx, mv)
-		return true
-	case 'R':
-		if mv.level != mailMessage || mv.msg == nil {
-			return false
-		}
-		a.startCompose(a.curCtx, composeReply, mv.account, mv, mv.msg)
-		return true
-	case 'F':
-		if mv.level != mailMessage || mv.msg == nil {
-			return false
-		}
-		a.startCompose(a.curCtx, composeForward, mv.account, mv, mv.msg)
-		return true
-	case ']':
-		if mv.level != mailEnvelopes {
-			return false
-		}
-		if err := a.mailNextPage(a.curCtx, mv); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case '[':
-		if mv.level != mailEnvelopes {
-			return false
-		}
-		if err := a.mailPrevPage(a.curCtx, mv); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case '/':
-		if mv.level != mailEnvelopes {
-			return false
-		}
-		query, ok := a.ask(prompt.PromptShell, "search: ", nil)
-		if !ok {
-			return true
-		}
-		query = strings.TrimSpace(query)
-		if query == "" {
-			if err := a.mailEnvelopes(a.curCtx, mv, mv.account, mv.mailbox); err != nil {
-				a.msg = err.Error()
-			}
-			a.msg = "search cleared"
-			return true
-		}
-		if err := a.mailSearch(a.curCtx, mv, query); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case 'm':
-		row, ok := a.mailSelectedRow(mv)
-		if !ok {
-			a.msg = "no message selected"
-			return true
-		}
-		to, ok := a.ask(prompt.PromptShell, "move to mailbox: ", nil)
-		if !ok {
-			return true
-		}
-		to = strings.TrimSpace(to)
-		if to == "" {
-			a.msg = "move cancelled"
-			return true
-		}
-		a.confirm = a.mailMoveConfirm(mv, row, to)
-		a.msg = fmt.Sprintf("move %q to %s? y confirms", row.subject, to)
-		return true
-	case 'd':
-		row, ok := a.mailSelectedRow(mv)
-		if !ok {
-			a.msg = "no message selected"
-			return true
-		}
-		a.confirm = a.mailDeleteConfirm(mv, row)
-		a.msg = fmt.Sprintf("delete %q? y confirms", row.subject)
-		return true
+	if k.Rune == 'd' && (mv.level == mailEnvelopes || mv.level == mailMessage) {
+		return a.mailDeleteKey(a.curCtx, mv)
 	}
 	return false
 }

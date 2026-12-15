@@ -237,8 +237,9 @@ func TestMailEnvelopeRow(t *testing.T) {
 	}
 }
 
-// TestMailKeysNextAccountReloadClose: a moves to the next account's mailboxes,
-// r reloads the same level, q closes the buffer when another one is behind.
+// TestMailCommandsNextAccountReloadClose: :account moves to the next account's
+// mailboxes, :reload reloads the same level, :close closes the buffer when
+// another one is behind.
 func TestMailKeysNextAccountReloadClose(t *testing.T) {
 	src := testSource()
 	a := mailTestApp(t, src)
@@ -252,18 +253,24 @@ func TestMailKeysNextAccountReloadClose(t *testing.T) {
 	if mv == nil || mv.level != mailEnvelopes {
 		t.Fatalf(":mail work INBOX did not open the envelopes: %+v", mv)
 	}
-	press(a, 'a')
+	if _, err := a.command(ctx, "account"); err != nil {
+		t.Fatal(err)
+	}
 	if mv.account != "gmail" || mv.level != mailMailboxes {
-		t.Fatalf("after a: account %q level %d", mv.account, mv.level)
+		t.Fatalf("after :account: account %q level %d", mv.account, mv.level)
 	}
 	before := len(src.calls)
-	press(a, 'r')
-	if len(src.calls) <= before {
-		t.Fatal("r did not ask the engine again")
+	if _, err := a.command(ctx, "reload"); err != nil {
+		t.Fatal(err)
 	}
-	press(a, 'q')
+	if len(src.calls) <= before {
+		t.Fatal(":reload did not ask the engine again")
+	}
+	if _, err := a.command(ctx, "close"); err != nil {
+		t.Fatal(err)
+	}
 	if len(a.bufs) != 1 || a.cur != 0 {
-		t.Fatalf("after q: %d buffers, cur %d", len(a.bufs), a.cur)
+		t.Fatalf("after :close: %d buffers, cur %d", len(a.bufs), a.cur)
 	}
 	if a.mailHere() != nil {
 		t.Fatal("the restored buffer still reads as a mail page")
@@ -284,13 +291,15 @@ func TestMboxWithoutViewUsesDefaultAccount(t *testing.T) {
 	}
 }
 
-// TestMailCloseLastBuffer: q on the only buffer says where quitting is.
+// TestMailCloseLastBuffer: :close on the only buffer says where quitting is.
 func TestMailCloseLastBuffer(t *testing.T) {
 	a := mailTestApp(t, testSource())
 	if err := a.mailCommand(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	}
-	press(a, 'q')
+	if _, err := a.command(context.Background(), "close"); err != nil {
+		t.Fatal(err)
+	}
 	if len(a.bufs) != 1 || !strings.Contains(a.msg, ":q quits") {
 		t.Fatalf("last buffer: %d buffers, msg %q", len(a.bufs), a.msg)
 	}
@@ -407,8 +416,8 @@ func TestMailHtmlOnlyUsesHTMLMD(t *testing.T) {
 	}
 }
 
-// TestMailFlagsToggle: u flips seen and ! flips flagged on the server; the
-// answer shows on the status line and the page is drawn again.
+// TestMailFlagsToggle: :seen flips seen and :mark flips flagged on the server;
+// the answer shows on the status line and the page is drawn again.
 func TestMailFlagsToggle(t *testing.T) {
 	a, src := readApp(t)
 	src.messages["101"] = sampleMessage()
@@ -416,20 +425,27 @@ func TestMailFlagsToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	mv := a.mailHere()
-	press(a, 'u')
+	ctx := context.Background()
+	if _, err := a.command(ctx, "seen"); err != nil {
+		t.Fatal(err)
+	}
 	if len(src.flagCalls) != 1 || src.flagCalls[0] != "101:seen:true" {
-		t.Fatalf("u calls %v", src.flagCalls)
+		t.Fatalf(":seen calls %v", src.flagCalls)
 	}
 	if !mailHasFlag(mv.msg.Envelope.Flags, "seen") || !strings.Contains(a.msg, "seen added") {
-		t.Fatalf("after u: flags %v msg %q", mv.msg.Envelope.Flags, a.msg)
+		t.Fatalf("after :seen: flags %v msg %q", mv.msg.Envelope.Flags, a.msg)
 	}
-	press(a, 'u')
+	if _, err := a.command(ctx, "seen"); err != nil {
+		t.Fatal(err)
+	}
 	if src.flagCalls[1] != "101:seen:false" || mailHasFlag(mv.msg.Envelope.Flags, "seen") {
-		t.Fatalf("second u: calls %v flags %v", src.flagCalls, mv.msg.Envelope.Flags)
+		t.Fatalf("second :seen: calls %v flags %v", src.flagCalls, mv.msg.Envelope.Flags)
 	}
-	press(a, '!')
+	if _, err := a.command(ctx, "mark"); err != nil {
+		t.Fatal(err)
+	}
 	if src.flagCalls[2] != "101:flagged:true" || !mailHasFlag(mv.msg.Envelope.Flags, "flagged") {
-		t.Fatalf("!: calls %v flags %v", src.flagCalls, mv.msg.Envelope.Flags)
+		t.Fatalf(":mark: calls %v flags %v", src.flagCalls, mv.msg.Envelope.Flags)
 	}
 }
 
@@ -489,7 +505,7 @@ func TestMailReadNotFound(t *testing.T) {
 	}
 }
 
-// TestMailBackFromMessage: q on a message returns to the envelope list and
+// TestMailBackFromMessage: :back on a message returns to the envelope list and
 // asks the engine again, so a changed flag shows.
 func TestMailBackFromMessage(t *testing.T) {
 	a, src := readApp(t)
@@ -497,10 +513,12 @@ func TestMailBackFromMessage(t *testing.T) {
 	if err := a.follow(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	press(a, 'q')
+	if _, err := a.command(context.Background(), "back"); err != nil {
+		t.Fatal(err)
+	}
 	mv := a.mailHere()
 	if mv == nil || mv.level != mailEnvelopes {
-		t.Fatalf("after q: %+v", mv)
+		t.Fatalf("after :back: %+v", mv)
 	}
 	if mv.msg != nil {
 		t.Fatal("message kept after going back")
@@ -574,13 +592,15 @@ func TestMailSearch(t *testing.T) {
 	if !strings.Contains(a.page.Title, `search "from:alice" in INBOX (work)`) || !strings.Contains(a.msg, `1 matches for "from:alice"`) {
 		t.Fatalf("title %q status %q", a.page.Title, a.msg)
 	}
-	if !strings.Contains(a.msg, "/ search, m move, d delete") {
+	if !strings.Contains(a.msg, ":search, :move, dd delete") {
 		t.Fatalf("status lacks hints: %q", a.msg)
 	}
-	press(a, 'r')
+	if _, err := a.command(ctx, "reload"); err != nil {
+		t.Fatal(err)
+	}
 	last := src.calls[len(src.calls)-1]
 	if last != "search:work:INBOX:from:alice" {
-		t.Fatalf("r reloaded %q", last)
+		t.Fatalf(":reload reloaded %q", last)
 	}
 	src.pages["work/INBOX"] = mail.Page{Envelopes: []mail.Envelope{{ID: "101", Subject: "Hello"}}}
 	if err := a.mailEnvelopes(ctx, mv, "work", "INBOX"); err != nil {
@@ -607,13 +627,14 @@ func TestMailMoveDelete(t *testing.T) {
 	if !ok || row.id != "101" || row.subject != "Hello" {
 		t.Fatalf("selected row %+v ok %v", row, ok)
 	}
-	// n cancels, only y acts.
-	a.mailDeleteConfirm(mv, row)(keymap.Key{Code: keymap.KeyRune, Rune: 'n'})
-	if len(src.deletedIDs) != 0 || a.msg != "delete cancelled" {
-		t.Fatalf("n deleted or msg %q", a.msg)
-	}
+	// dd: the first d asks, the second deletes; n? there is no cancel key,
+	// the arm expires after two seconds.
 	a.curCtx = ctx
-	a.mailDeleteConfirm(mv, row)(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	press(a, 'd')
+	if len(src.deletedIDs) != 0 || !strings.Contains(a.msg, "press d again") {
+		t.Fatalf("first d deleted or msg %q", a.msg)
+	}
+	press(a, 'd')
 	if len(src.deletedIDs) != 1 || src.deletedIDs[0] != "101" {
 		t.Fatalf("deleted %v", src.deletedIDs)
 	}
@@ -624,15 +645,28 @@ func TestMailMoveDelete(t *testing.T) {
 	if a.msg != "deleted 1 message(s) (moved-to-trash)" || mv.level != mailEnvelopes {
 		t.Fatalf("msg %q level %d", a.msg, mv.level)
 	}
-	a.mailMoveConfirm(mv, row, "Archive")(keymap.Key{Code: keymap.KeyRune, Rune: 'n'})
+	// :move <mailbox> asks y/n; only y moves.
+	a.confirm = nil
+	if _, err := a.command(ctx, "move Archive"); err != nil {
+		t.Fatal(err)
+	}
+	if a.confirm == nil {
+		t.Fatal(":move did not ask")
+	}
+	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'n'})
+	a.confirm = nil
 	if len(src.movedTo) != 0 || a.msg != "move cancelled" {
 		t.Fatalf("n moved or msg %q", a.msg)
 	}
-	a.mailMoveConfirm(mv, row, "Archive")(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if _, err := a.command(ctx, "move Archive"); err != nil {
+		t.Fatal(err)
+	}
+	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	a.confirm = nil
 	if len(src.movedTo) != 1 || src.movedTo[0] != "Archive" || a.msg != "moved 1 message(s) to Archive" {
 		t.Fatalf("moved %v msg %q", src.movedTo, a.msg)
 	}
-	// On the message level d acts on the open message and falls back to the list.
+	// On the message level :move acts on the open message and falls back to the list.
 	if err := a.follow(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -643,7 +677,11 @@ func TestMailMoveDelete(t *testing.T) {
 	if !ok || row.id != "101" {
 		t.Fatalf("message-level row %+v ok %v", row, ok)
 	}
-	a.mailMoveConfirm(mv, row, "Archive")(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if _, err := a.command(ctx, "move Archive"); err != nil {
+		t.Fatal(err)
+	}
+	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	a.confirm = nil
 	if mv.level != mailEnvelopes {
 		t.Fatalf("move from message level left level %d", mv.level)
 	}
@@ -652,8 +690,8 @@ func TestMailMoveDelete(t *testing.T) {
 	if err := a.mailDeleteNow(ctx, mv, row); err == nil || !strings.Contains(err.Error(), "message-not-found") {
 		t.Fatalf("delete error %v", err)
 	}
-	a.confirm = a.mailDeleteConfirm(mv, row)
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	mv.dArmedAt = time.Now()
+	press(a, 'd')
 	if a.msg != "message-not-found" {
 		t.Fatalf("error not shown: %q", a.msg)
 	}
@@ -686,38 +724,48 @@ func TestMailPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	mv := a.mailHere()
-	if !strings.Contains(a.msg, "] next page") || mv.nextPage != "tok-2" {
+	if !strings.Contains(a.msg, ":page next") || mv.nextPage != "tok-2" {
 		t.Fatalf("first page: msg %q next %q", a.msg, mv.nextPage)
 	}
-	press(a, '[')
-	if !strings.Contains(a.msg, "first page") {
-		t.Fatalf("[ on first page: %q", a.msg)
+	if _, err := a.command(ctx, "page prev"); err != nil {
+		t.Fatal(err)
 	}
-	press(a, ']')
+	if !strings.Contains(a.msg, "first page") {
+		t.Fatalf(":page prev on first page: %q", a.msg)
+	}
+	if _, err := a.command(ctx, "page next"); err != nil {
+		t.Fatal(err)
+	}
 	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page two") {
-		t.Fatalf("after ]: token %q page %d page %q", mv.pageToken, mv.pageNum, mailPageText(a))
+		t.Fatalf("after :page next: token %q page %d page %q", mv.pageToken, mv.pageNum, mailPageText(a))
 	}
 	if a.page.Title != "Mail: INBOX (work), page 2" {
 		t.Fatalf("title on page 2 = %q", a.page.Title)
 	}
-	if !strings.Contains(a.msg, "page 2") || !strings.Contains(a.msg, "] next page") || !strings.Contains(a.msg, "[ page before") {
+	if !strings.Contains(a.msg, "page 2") || !strings.Contains(a.msg, ":page next") || !strings.Contains(a.msg, ":page prev") {
 		t.Fatalf("status on page 2 = %q", a.msg)
 	}
-	press(a, ']')
+	if _, err := a.command(ctx, "page next"); err != nil {
+		t.Fatal(err)
+	}
 	if mv.pageToken != "tok-3" || mv.nextPage != "" {
-		t.Fatalf("after second ]: token %q next %q msg %q", mv.pageToken, mv.nextPage, a.msg)
+		t.Fatalf("after second :page next: token %q next %q msg %q", mv.pageToken, mv.nextPage, a.msg)
 	}
-	press(a, ']')
+	if _, err := a.command(ctx, "page next"); err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(a.msg, "no more pages") {
-		t.Fatalf("] on last page: %q", a.msg)
+		t.Fatalf(":page next on last page: %q", a.msg)
 	}
-	// r reloads the page in front with its token.
+	// :reload reloads the page in front with its token.
 	before := len(src.tokenCalls)
-	press(a, 'r')
-	if len(src.tokenCalls) == before || src.tokenCalls[len(src.tokenCalls)-1] != "tok-3" {
-		t.Fatalf("r did not use the page token: %v", src.tokenCalls)
+	if _, err := a.command(ctx, "reload"); err != nil {
+		t.Fatal(err)
 	}
-	// Enter opens a message; q returns to the same page.
+	if len(src.tokenCalls) == before || src.tokenCalls[len(src.tokenCalls)-1] != "tok-3" {
+		t.Fatalf(":reload did not use the page token: %v", src.tokenCalls)
+	}
+	// Enter opens a message; :back returns to the same page.
 	a.view.CursorRow = 1
 	if err := a.follow(ctx); err != nil {
 		t.Fatal(err)
@@ -725,13 +773,17 @@ func TestMailPaging(t *testing.T) {
 	if mv.level != mailMessage {
 		t.Fatalf("did not open the message, level %d", mv.level)
 	}
-	press(a, 'q')
-	if mv.level != mailEnvelopes || mv.pageToken != "tok-3" || mv.pageNum != 3 {
-		t.Fatalf("after q: level %d token %q page %d", mv.level, mv.pageToken, mv.pageNum)
+	if _, err := a.command(ctx, "back"); err != nil {
+		t.Fatal(err)
 	}
-	press(a, '[')
+	if mv.level != mailEnvelopes || mv.pageToken != "tok-3" || mv.pageNum != 3 {
+		t.Fatalf("after :back: level %d token %q page %d", mv.level, mv.pageToken, mv.pageNum)
+	}
+	if _, err := a.command(ctx, "page prev"); err != nil {
+		t.Fatal(err)
+	}
 	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page two") {
-		t.Fatalf("after [: token %q page %d", mv.pageToken, mv.pageNum)
+		t.Fatalf("after :page prev: token %q page %d", mv.pageToken, mv.pageNum)
 	}
 }
 

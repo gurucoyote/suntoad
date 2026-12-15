@@ -128,6 +128,11 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.showFuzzy(rest)
 		return false, nil
 	case "r", "reload", "e", "edit":
+		if name == "r" || name == "reload" {
+			if mv := a.mailHere(); mv != nil {
+				return false, a.mailReload(ctx, mv)
+			}
+		}
 		return false, a.reload(ctx)
 	case "rh", "rmh", "removehistory":
 		return false, a.clearHistory()
@@ -262,6 +267,141 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.mboxCommand(ctx, rest)
 	case "send":
 		return false, a.mailSend(ctx)
+	case "reply":
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailMessage || mv.msg == nil {
+			a.msg = ":reply needs an open message"
+			return false, nil
+		}
+		a.startCompose(ctx, composeReply, mv.account, mv, mv.msg)
+		return false, nil
+	case "forward":
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailMessage || mv.msg == nil {
+			a.msg = ":forward needs an open message"
+			return false, nil
+		}
+		a.startCompose(ctx, composeForward, mv.account, mv, mv.msg)
+		return false, nil
+	case "seen":
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailMessage {
+			a.msg = ":seen needs an open message"
+			return false, nil
+		}
+		if err := a.mailToggleFlag(ctx, mv, "seen"); err != nil {
+			a.msg = err.Error()
+		}
+		return false, nil
+	case "mark", "flag":
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailMessage {
+			a.msg = ":mark needs an open message"
+			return false, nil
+		}
+		if err := a.mailToggleFlag(ctx, mv, "flagged"); err != nil {
+			a.msg = err.Error()
+		}
+		return false, nil
+	case "move":
+		mv := a.mailHere()
+		if mv == nil {
+			a.msg = ":move works only in the mail view"
+			return false, nil
+		}
+		row, ok := a.mailSelectedRow(mv)
+		if !ok {
+			a.msg = "no message selected"
+			return false, nil
+		}
+		to := strings.TrimSpace(rest)
+		if to == "" {
+			a.msg = "usage: :move <mailbox>"
+			return false, nil
+		}
+		a.confirm = a.mailMoveConfirm(mv, row, to)
+		a.msg = fmt.Sprintf("move %q to %s? y confirms", row.subject, to)
+		return false, nil
+	case "save":
+		mv := a.mailHere()
+		if mv == nil {
+			a.msg = ":save works only in the mail view"
+			return false, nil
+		}
+		path := strings.TrimSpace(rest)
+		if path == "" {
+			a.msg = "usage: :save <path>"
+			return false, nil
+		}
+		if err := a.mailSaveAttachmentTo(ctx, mv, path); err != nil {
+			a.msg = err.Error()
+		}
+		return false, nil
+	case "search":
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailEnvelopes {
+			a.msg = ":search needs the envelope list"
+			return false, nil
+		}
+		query := strings.TrimSpace(rest)
+		if query == "" {
+			if err := a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox); err != nil {
+				a.msg = err.Error()
+			} else {
+				a.msg = "search cleared"
+			}
+			return false, nil
+		}
+		if err := a.mailSearch(ctx, mv, query); err != nil {
+			a.msg = err.Error()
+		}
+		return false, nil
+	case "page":
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailEnvelopes {
+			a.msg = ":page needs the envelope list"
+			return false, nil
+		}
+		arg := strings.TrimSpace(rest)
+		var err error
+		switch arg {
+		case "next":
+			err = a.mailNextPage(ctx, mv)
+		case "prev":
+			err = a.mailPrevPage(ctx, mv)
+		default:
+			a.msg = "usage: :page next | :page prev"
+			return false, nil
+		}
+		if err != nil {
+			a.msg = err.Error()
+		}
+		return false, nil
+	case "back":
+		if mv := a.mailHere(); mv != nil && mv.level == mailMessage {
+			if err := a.mailBackToEnvelopes(ctx, mv); err != nil {
+				a.msg = err.Error()
+			}
+			return false, nil
+		}
+		return false, a.back(ctx)
+	case "close":
+		if a.mailHere() == nil {
+			a.msg = "no mail buffer in front"
+			return false, nil
+		}
+		a.mailClose()
+		return false, nil
+	case "account", "accounts":
+		mv := a.mailHere()
+		if mv == nil {
+			a.msg = ":account works only in the mail view"
+			return false, nil
+		}
+		if err := a.mailNextAccount(ctx, mv); err != nil {
+			a.msg = err.Error()
+		}
+		return false, nil
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -608,7 +748,18 @@ func helpPage() *browser.Page {
 		":pa [a-z] file   append a register to a file (p inserts it in the editor)",
 		":pandoc [full]   whether pandoc is there and which formats it reads",
 		":mail [account]  mail: accounts, or the mailboxes of one account",
-		":mbox <name>     the envelopes of a mailbox in the mail view",
+		":mbox <name>     the envelopes of a mailbox",
+		":reply           mail: reply to the open message",
+		":forward         mail: forward the open message",
+		":move <box>      mail: move the selected message (asks y)",
+		":save <path>     mail: save the attachment under the cursor",
+		":seen            mail: toggle seen on the open message",
+		":mark            mail: toggle flagged on the open message",
+		":search <text>   mail: search the envelope list (empty clears)",
+		":page next|prev  mail: next or previous page of envelopes",
+		":account         mail: next account",
+		":back            mail: back to the envelope list; elsewhere history back",
+		":close           mail: close the mail buffer",
 		":send            send the mail compose buffer (asks first)",
 		":cdp [on|off]    read the page with the headless browser (obscura), or",
 		"                 back to this one; without a word it toggles",

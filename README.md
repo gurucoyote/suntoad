@@ -152,24 +152,29 @@ Die Mail-Ansicht spricht himalaya als Motor an (`himalaya --json`, Binary aus
 `ST_HIMALAYA` oder PATH; Version 3); suntoad selbst spricht kein IMAP/SMTP.
 Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
 
-    :mail              die Konten aus der himalaya-Konfiguration
-    :mail <konto>      die Postfächer eines Kontos; Enter öffnet sie
-    :mbox INBOX        die Envelopes (50 je Seite) im Konto in Ansicht
-    :mbox <konto> <postfach>   beides genannt
-    r  neu laden       a  nächstes Konto       q  Mail-Puffer schließen
-    ]  nächste Seite   [  Seite davor
-    /  suchen (himalaya-Abfrage, leer beendet die Suche)
-    m  verschieben (fragt Zielpostfach und y)   d  löschen (fragt y)
+    :mail [konto]              Konten oder Postfächer eines Kontos
+    :mbox <postfach>           Envelopes (50 je Seite; im Mail-Puffer)
+    :new                       neue Mail schreiben
+    :reply / :forward          offene Nachricht antworten/weiterleiten
+    :seen / :mark              gelesen bzw. markiert umschalten
+    :save <pfad>               Anhang unter dem Cursor speichern (nie überschreiben)
+    :move <postfach>           Nachricht verschieben (fragt y)
+    :search <text>             Envelope-Suche (leer beendet die Suche)
+    :page next | :page prev    nächste/vorherige Seite der Liste
+    :reload                    neu laden
+    :account                   nächstes Konto
+    :back                      von der Nachricht zur Liste; sonst Verlauf zurück
+    :close                     Mail-Puffer schließen
+    dd                         löschen: erster d fragt, zweiter d löscht die Zeile
 
-In der Nachricht: Enter liest (Kopfblock, Text; reine HTML-Mail über
-internal/htmlmd als Text, keine fremden Abrufe; Anhangszeilen), `u` setzt oder
-entfernt gelesen, `!` markiert, `s` speichert den Anhang unter der Cursor-Zeile
-(bei genau einem Anhang ohne Cursor) nach Pfadabfrage und überschreibt nie,
-`B`, Esc und `q` gehen zur Envelope-Liste zurück; `m` und `d` gehen auch auf
-der offenen Nachricht und kehren danach zur Liste zurück. Schreiben: `:new`
-(neue Mail in der Mail-Ansicht), `R`
-antworten, `F` weiterleiten öffnen eine Vorlage im Editor (From, To, Cc,
-Subject, Leerzeile, Text; `Re:`/`Fwd:` und Zitat); `:send` baut die
+Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; reine HTML-Mail
+über internal/htmlmd als Text, keine fremden Abrufe, Anhangszeilen. Esc führt
+von der Nachricht zur Liste zurück. j/k, Leertaste und b bleiben die normalen
+Lesetasten; Mail-Aktionen und die Tasten, die sonst etwas anderes in st
+bedeuten (R, F, !, /, r, B, a, q, u, s, m, d), sind als Doppelpunkt-Befehle
+gelegt, damit keine Gewohnheit umgebogen wird. Schreiben: `:new` öffnet die
+Vorlage im Editor (From, To, Cc, Subject, Leerzeile, Text; `:reply` mit `Re:`
+und Zitat, `:forward` mit `Fwd:` und Original-Kopfblock); `:send` baut die
 RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:
 docs/design/mail-ansicht.md.
 

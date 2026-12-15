@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gurucoyote/suntoad/internal/browser"
 	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
-	"github.com/gurucoyote/suntoad/internal/ui/prompt"
 	"github.com/gurucoyote/suntoad/keymap"
 )
 
@@ -61,6 +61,9 @@ type mailView struct {
 	// query is the envelope search in front when non-empty (suntoad-0f8);
 	// r, paging and B keep it, :mbox clears it.
 	query string
+	// dArmedAt is the first d of dd: a second d within two seconds deletes
+	// the message under the cursor, like dd deletes a line in the history.
+	dArmedAt time.Time
 	// page is the page this view built; it ties the view to the buffer page.
 	page *browser.Page
 }
@@ -274,15 +277,15 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 	if mv.query != "" {
 		msg = fmt.Sprintf("%d matches for %q - Enter opens, r reloads", count, mv.query)
 	}
-	msg += ", / search, m move, d delete"
+	msg += ", :search, :move, dd delete"
 	if mv.pageNum > 1 {
 		msg += fmt.Sprintf(", page %d", mv.pageNum)
 	}
 	if page.NextPage != "" {
-		msg += ", ] next page"
+		msg += ", :page next"
 	}
 	if len(mv.tokenHist) > 0 {
-		msg += ", [ page before"
+		msg += ", :page prev"
 	}
 	title := "Mail: " + mailbox + " (" + account + ")"
 	if mv.query != "" {
@@ -392,17 +395,26 @@ func (a *app) mailMoveNow(ctx context.Context, mv *mailView, row mailRow, to str
 	return nil
 }
 
-// mailDeleteConfirm is the y/n question after d: only y deletes the message.
-func (a *app) mailDeleteConfirm(mv *mailView, row mailRow) func(keymap.Key) {
-	return func(k keymap.Key) {
-		if k.Code == keymap.KeyRune && (k.Rune == 'y' || k.Rune == 'Y') {
-			if err := a.mailDeleteNow(a.curCtx, mv, row); err != nil {
-				a.msg = err.Error()
-			}
-			return
-		}
-		a.msg = "delete cancelled"
+// mailDeleteConfirm is gone: dd deletes the message under the cursor.
+// mailDeleteKey handles the d of dd on the envelope list and on an open
+// message: the first d asks for the second, the second within two seconds
+// hands the message to Delete and reloads the list.
+func (a *app) mailDeleteKey(ctx context.Context, mv *mailView) bool {
+	row, ok := a.mailSelectedRow(mv)
+	if !ok {
+		a.msg = "no message selected"
+		return true
 	}
+	if mv.dArmedAt.IsZero() || time.Since(mv.dArmedAt) > 2*time.Second {
+		mv.dArmedAt = time.Now()
+		a.msg = fmt.Sprintf("press d again to delete %q", row.subject)
+		return true
+	}
+	mv.dArmedAt = time.Time{}
+	if err := a.mailDeleteNow(ctx, mv, row); err != nil {
+		a.msg = err.Error()
+	}
+	return true
 }
 
 // mailDeleteNow hands the message to the engine and shows the list again.
@@ -720,37 +732,29 @@ func (a *app) mailToggleFlag(ctx context.Context, mv *mailView, flag string) err
 	return nil
 }
 
-// mailSaveAttachment is s on a message: the attachment under the cursor (or
-// the only one) is saved under a path asked for; an existing file is never
-// overwritten.
-func (a *app) mailSaveAttachment(ctx context.Context, mv *mailView) {
+// mailSaveAttachmentTo is :save <path>: the attachment under the cursor (or
+// the only one) goes into path, never overwriting an existing file.
+func (a *app) mailSaveAttachmentTo(ctx context.Context, mv *mailView, path string) error {
 	if mv.level != mailMessage || mv.msg == nil {
-		return
+		return fmt.Errorf(":save needs an open message")
 	}
 	row, has := mv.rows[a.view.CursorRow]
 	if !has || row.part == "" {
 		atts := messageAttachments(mv.msg)
 		if len(atts) != 1 {
-			a.msg = "put the cursor on an attachment line - s saves it"
-			return
+			return fmt.Errorf("put the cursor on an attachment line - :save <path> saves it")
 		}
 		row = mailRow{account: mv.account, mailbox: mv.mailbox, id: mv.msg.Envelope.ID, part: atts[0].ID}
 	}
-	path, ok := a.ask(prompt.PromptShell, "save to: ", nil)
-	path = strings.TrimSpace(path)
-	if !ok || path == "" {
-		return
-	}
 	n, err := a.saveAttachmentFile(ctx, mv, row.part, path)
 	if err != nil {
-		a.msg = err.Error()
-		return
+		return err
 	}
 	a.msg = fmt.Sprintf("saved %s (%s)", path, humanSize(int(n)))
+	return nil
 }
 
-// saveAttachmentFile writes one part into path. O_EXCL is the promise that an
-// existing file stays untouched; a failed download leaves no half file behind.
+// saveAttachmentFile writes one part into path: O_EXCL is the promise that an
 func (a *app) saveAttachmentFile(ctx context.Context, mv *mailView, partID, path string) (int64, error) {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
