@@ -1,0 +1,91 @@
+{
+ "id": "101",
+ "messageId": "m101@example.org",
+ "inReplyTo": [],
+ "flags": [
+  {
+   "raw": "\\Seen",
+   "iana": "seen"
+  }
+ ],
+ "subject": "Quarterly report",
+ "from": [
+  {
+   "name": "Alice",
+   "email": "alice@example.org"
+  }
+ ],
+ "to": [
+  {
+   "name": "Bob",
+   "email": "bob@example.org"
+  }
+ ],
+ "date": "2026-12-15T10:00:00+01:00",
+ "size": 1234,
+ "hasAttachment": true,
+ "headers": {
+  "from": [
+   {
+    "name": "Alice",
+    "email": "alice@example.org"
+   }
+  ],
+  "to": [
+   {
+    "name": "Bob",
+    "email": "bob@example.org"
+   }
+  ],
+  "cc": [
+   {
+    "name": null,
+    "email": "carol@example.org"
+   }
+  ],
+  "bcc": [],
+  "replyTo": [],
+  "sender": [],
+  "subject": "Quarterly report",
+  "date": "2026-12-15T10:00:00+01:00",
+  "messageId": "m101@example.org",
+  "inReplyTo": [],
+  "references": [],
+  "listId": null,
+  "listUnsubscribe": null,
+  "precedence": null,
+  "autoSubmitted": null,
+  "invalid": {
+   "to": [],
+   "cc": [],
+   "bcc": [],
+   "replyTo": [],
+   "from": [],
+   "sender": []
+  }
+ },
+ "text": "Hello Bob,\nsee attached.",
+ "html": "<p>Hello Bob</p>",
+ "parts": [
+  {
+   "id": "2",
+   "role": "body",
+   "mime": "text/plain",
+   "filename": null,
+   "size": 29,
+   "contentId": null,
+   "charset": "utf-8",
+   "method": null
+  },
+  {
+   "id": "3",
+   "role": "attachment",
+   "mime": "application/pdf",
+   "filename": "report.pdf",
+   "size": 9,
+   "contentId": null,
+   "charset": null,
+   "method": null
+  }
+ ]
+}

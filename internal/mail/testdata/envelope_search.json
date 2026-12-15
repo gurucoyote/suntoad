@@ -1,0 +1,29 @@
+{
+ "envelopes": [
+  {
+   "id": "101",
+   "messageId": "m101@example.org",
+   "inReplyTo": [],
+   "flags": [
+    {
+     "raw": "\\Seen",
+     "iana": "seen"
+    }
+   ],
+   "subject": "Quarterly report",
+   "from": [
+    {
+     "name": "Alice",
+     "email": "alice@example.org"
+    }
+   ],
+   "to": [],
+   "date": "2026-12-15T10:00:00+01:00",
+   "size": 1234,
+   "hasAttachment": null
+  }
+ ],
+ "nextPage": null,
+ "total": null,
+ "errors": []
+}

@@ -1,0 +1,19 @@
+{
+ "mailboxes": [
+  {
+   "id": "INBOX",
+   "name": "INBOX",
+   "role": "inbox",
+   "total": 42,
+   "unread": 3
+  },
+  {
+   "id": "CHAT",
+   "name": "CHAT",
+   "role": null,
+   "total": null,
+   "unread": null
+  }
+ ],
+ "errors": []
+}

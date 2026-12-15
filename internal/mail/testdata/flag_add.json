@@ -1,0 +1,11 @@
+{
+ "count": 1,
+ "flags": [
+  {
+   "raw": "\\Seen",
+   "iana": "seen"
+  }
+ ],
+ "queued": false,
+ "errors": []
+}

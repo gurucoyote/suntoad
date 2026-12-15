@@ -1,0 +1,21 @@
+{
+ "accounts": [
+  {
+   "name": "work",
+   "default": true,
+   "backends": [
+    "imap",
+    "smtp"
+   ],
+   "notBuilt": []
+  },
+  {
+   "name": "gmail",
+   "default": false,
+   "backends": [
+    "gmail"
+   ],
+   "notBuilt": []
+  }
+ ]
+}

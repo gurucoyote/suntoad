@@ -73,27 +73,33 @@ Befund am Gerät (2026-12-15):
 
 Neues Paket `internal/mail` mit einer kleinen Schnittstelle in unserer Sprache
 und einem Adapter für himalaya; `cmd/st` kennt nur die Schnittstelle, wie bei
-`pageSource`.
+`pageSource`. `account list` von himalaya gibt keine E-Mail-Adresse aus, deshalb
+trägt `Account` Name, Default und Backends; Flags sind IANA-Namen.
 
-    type Account struct { Name, Email string; Default bool }
-    type Mailbox struct { ID, Name, Role string; Unread, Total int }
-    type Envelope struct { ID, MessageID string; Flags []string; Subject string
-                           From, To []Address; Date time.Time; Size int
-                           HasAttachment bool }
-    type Message struct { Envelope; Text, HTML string; Parts []Part }
+    type Account struct { Name string; Default bool; Backends, NotBuilt []string }
+    type Mailbox struct { ID, Name, Role string; Total, Unread int }
+    type Envelope struct { ID, MessageID string; InReplyTo, Flags []string
+                           Subject string; From, To []Address; Date time.Time
+                           Size int; HasAttachment bool }
+    type Message struct { Envelope; Headers Headers; Text, HTML string; Parts []Part }
 
     type Source interface {
         Accounts(ctx) ([]Account, error)
         Mailboxes(ctx, account string) ([]Mailbox, error)
-        Envelopes(ctx, account, mailbox string, opts ListOpts) (Page, error)
+        Envelopes(ctx, account string, opts ListOptions) (Page, error)
         Read(ctx, account, mailbox, id string) (Message, error)
-        SetFlag(ctx, account, mailbox string, ids []string, flag string, on bool) error
-        Move(ctx, account, mailbox string, ids []string, to string) error
-        Delete(ctx, account, mailbox string, ids []string) error
+        SetFlag(ctx, account, mailbox string, ids []string, flag string, on bool) (FlagResult, error)
+        Move(ctx, account, mailbox string, ids []string, to string) (int, error)
+        Delete(ctx, account, mailbox string, ids []string) (DeleteResult, error)
         Send(ctx, account string, raw []byte) (Receipt, error)
         Attachments(ctx, account, mailbox, id string) ([]Part, error)
-        Download(ctx, account, mailbox, id string, p Part, out string) error
+        Download(ctx, account, mailbox, id, partID string, w io.Writer) (int64, error)
     }
+
+`ListOptions` trägt Mailbox, Query (leer: Liste, sonst `envelope search`),
+Seite, Seitengröße, Page-Token und HasAttachment. `Download` schreibt die
+Bytes eines Teils in einen `io.Writer` (der Adapter nutzt `--stdout`); die
+Ablage entscheidet der Aufrufer.
 
 Der himalaya-Adapter ruft `<himalaya> [-a account] <cmd> --json` (Binary aus
 `PATH` oder `ST_HIMALAYA`, Config bleibt die von himalaya selbst) und parst die
@@ -119,6 +125,13 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Token-Endpunkt, Modus 700, keine Secrets in der Config). Geprüft:
   `account check -a gmail --json` ok (0,45 s), `mailbox list --json` 24 Labels,
   `envelope list -s 3 --json` liefert Envelopes.
+- suntoad-eb6.3 (2026-12-15): Paket `internal/mail` gebaut (`mail.go` mit Typen,
+  Schnittstelle und `Error` samt Code; `himalaya.go` mit dem Adapter für
+  himalaya 3, `--json`, Fehlercode aus dem JSON-Fehlerobjekt, Receipt- und
+  Item-Fehler auch bei Exit 3). Tests laufen gegen ein Fake-Binary (TestMain,
+  Fixtures in `testdata`, example.org), ohne Netz. Gegenprobe am echten v3:
+  Konten, 24 Gmail-Mailboxen, Envelopes, Lesen einer Nachricht (Längen und
+  Teile), `go test ./internal/mail/` grün.
 
 ## Aufgaben
 
