@@ -257,7 +257,8 @@ Stand 2026-12-15: Aufgaben 1 bis 7 sind umgesetzt und abgenommen.
 
 - Keine Thread-Bäume: Envelope-Liste flach, neueste zuerst. Gmail liefert
   `threadId` nur über die protokollspezifische API, nicht in der einheitlichen
-  Envelope-Form; Threads werden später entschieden.
+  Envelope-Form. Entschieden mit Martin am 2026-12-15: keine Threads, die
+  Liste bleibt flach (suntoad-5yj geschlossen).
 - Kein Offline-Store, kein Hintergrund-Polling/IDLE (Screenreader soll nicht
   endlos Vorgelesenes bekommen), kein Synthese-Editor mit Anhängen über UI
   (Anhänge zunächst per Ablagepfad/Kommando).

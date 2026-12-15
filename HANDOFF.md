@@ -59,9 +59,9 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
   himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im
   Baum.
-- Offen (eigenes Ticket): suntoad-5yj (Thread-Darstellung). Bewusst nicht in
-  v1: Anhang-Upload über die UI, Offline-Store, Hintergrund-Polling,
-  Signatur-Anhang beim Senden.
+- Keine offenen Mail-Tickets. Threads sind mit Martin entschieden (2026-12-15):
+  nein, die Liste bleibt flach. Bewusst nicht in v1: Anhang-Upload über die
+  UI, Offline-Store, Hintergrund-Polling, Signatur-Anhang beim Senden.
 
 ## Zuletzt fertig (5. bis 7.12.)
 
