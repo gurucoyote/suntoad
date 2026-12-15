@@ -42,7 +42,7 @@ Wo es weitergeht: `HANDOFF.md` und die Tickets im Repo (bd, Prefix `suntoad`).
 
 Die Mail-Ansicht startet direkt (himalaya v3 im PATH vorausgesetzt):
 
-    st mail                      Standardkonto, INBOX
+    st mail                      Konten; Enter öffnet das INBOX des Kontos
     st mail <konto>              dieses Konto, INBOX
     st mail <konto> <postfach>   dieses Postfach
 
@@ -153,6 +153,7 @@ Die Mail-Ansicht spricht himalaya als Motor an (`himalaya --json`, Binary aus
 Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
 
     :mail [konto]              Konten oder Postfächer eines Kontos
+    :folders [konto]           Postfachliste des Kontos in Ansicht oder genannten
     :mbox <postfach>           Envelopes (50 je Seite; im Mail-Puffer)
     :new                       neue Mail schreiben
     :reply / :forward          offene Nachricht antworten/weiterleiten
@@ -170,15 +171,18 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
     dd                         löschen: erster d fragt, zweiter d löscht die Zeile
 
 Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; reine HTML-Mail
-über internal/htmlmd als Text, keine fremden Abrufe, Anhangszeilen. Esc führt
-von der Nachricht zur Liste zurück. `/` und `?` sind die normale Buffersuche:
+über internal/htmlmd als Text, keine fremden Abrufe, Anhangszeilen. q, Esc und
+:back führen von der Nachricht zur Liste zurück. Eine Envelope-Zeile beginnt
+mit Nummer, Absender und Betreff, dann folgen Datum und Marken ([unread],
+[attachment]). `/` und `?` sind die normale Buffersuche:
 in der Envelope-Liste filtern sie die geladene Seite (Groß-/Kleinschreibung
 egal, `\` und `|` als Regex), ein leerer Ausdruck hebt den Filter auf; in der
 Nachricht springen sie wie gewohnt zum Treffer. `:search <text>` bleibt die
 Suche über die ganze Mailbox in himalaya. j/k, Leertaste und b bleiben die normalen
 Lesetasten; Mail-Aktionen und die Tasten, die sonst etwas anderes in st
-bedeuten (R, F, !, /, r, B, a, q, u, s, m, d), sind als Doppelpunkt-Befehle
-gelegt, damit keine Gewohnheit umgebogen wird. Schreiben: `:new` öffnet die
+bedeuten (R, F, !, /, r, B, a, u, s, m, d), sind als Doppelpunkt-Befehle
+gelegt, damit keine Gewohnheit umgebogen wird; nur q in einer Nachricht heißt
+zurück zur Liste, q in der Liste bedeutet nichts. Schreiben: `:new` öffnet die
 Vorlage im Editor (From, To, Cc, Subject, Leerzeile, Text; `:reply` mit `Re:`
 und Zitat, `:forward` mit `Fwd:` und Original-Kopfblock); `:send` baut die
 RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:

@@ -171,7 +171,8 @@ func (f *fakeMailSource) envelopeCount() int {
 }
 
 // TestMailAccountsAndDrillDown: :mail lists the accounts, Enter opens the
-// mailboxes, Enter again the envelopes of the mailbox.
+// INBOX of the account directly; :folders shows the mailboxes and Enter on one
+// lists its envelopes.
 func TestMailAccountsAndDrillDown(t *testing.T) {
 	src := testSource()
 	a := mailTestApp(t, src)
@@ -198,19 +199,8 @@ func TestMailAccountsAndDrillDown(t *testing.T) {
 	if err := a.mailEnter(ctx, mv); err != nil {
 		t.Fatal(err)
 	}
-	if mv.level != mailMailboxes || mv.account != "work" {
-		t.Fatalf("after Enter up: level %d account %q", mv.level, mv.account)
-	}
-	if !strings.Contains(mailPageText(a), "INBOX") || !strings.Contains(mailPageText(a), "3 unread, 42 total") {
-		t.Fatalf("the mailbox list is %q", mailPageText(a))
-	}
-
-	a.view.CursorRow = 1
-	if err := a.mailEnter(ctx, mv); err != nil {
-		t.Fatal(err)
-	}
-	if mv.level != mailEnvelopes || mv.mailbox != "INBOX" {
-		t.Fatalf("after Enter on mailbox: level %d mailbox %q", mv.level, mv.mailbox)
+	if mv.level != mailEnvelopes || mv.account != "work" || mv.mailbox != "INBOX" {
+		t.Fatalf("after Enter on account: level %d account %q mailbox %q", mv.level, mv.account, mv.mailbox)
 	}
 	text = mailPageText(a)
 	if !strings.Contains(text, "Hello") || !strings.Contains(text, "[attachment]") ||
@@ -218,22 +208,47 @@ func TestMailAccountsAndDrillDown(t *testing.T) {
 		!strings.Contains(text, "bob@example.org") {
 		t.Fatalf("the envelope list is %q", text)
 	}
+	// :folders shows the mailboxes of the account in view; Enter opens one.
+	if err := a.mailCommand(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailAccounts {
+		t.Fatalf("after :mail: level %d", mv.level)
+	}
+	a.view.CursorRow = 1
+	if _, err := a.command(ctx, "folders"); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailMailboxes || mv.account != "work" {
+		t.Fatalf("after :folders: level %d account %q", mv.level, mv.account)
+	}
+	if !strings.Contains(mailPageText(a), "INBOX") || !strings.Contains(mailPageText(a), "3 unread, 42 total") {
+		t.Fatalf("the mailbox list is %q", mailPageText(a))
+	}
+	a.view.CursorRow = 1
+	if err := a.mailEnter(ctx, mv); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailEnvelopes || mv.mailbox != "INBOX" {
+		t.Fatalf("after Enter on mailbox: level %d mailbox %q", mv.level, mv.mailbox)
+	}
 }
 
-// TestMailEnvelopeRow: a seen envelope has no unread mark; date, sender and
-// subject stay in one line.
+// TestMailEnvelopeRow: a seen envelope has no unread mark; the line is
+// number, sender, subject, then date, kept short for a screenreader.
 func TestMailEnvelopeRow(t *testing.T) {
 	row := envelopeRow(mail.Envelope{
 		Subject: "Subject",
 		From:    []mail.Address{{Name: "Alice", Email: "alice@example.org"}},
 		Flags:   []string{"seen"},
 		Date:    time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local),
-	})
+	}, 7)
 	if strings.Contains(row, "[unread]") || strings.Contains(row, "[attachment]") {
 		t.Fatalf("marks on a plain seen message: %q", row)
 	}
-	if !strings.HasPrefix(row, "2026-12-15 12:00") || !strings.Contains(row, "Alice") {
-		t.Fatalf("row %q", row)
+	want := " 7  Alice  Subject  2026-12-15 12:00"
+	if row != want {
+		t.Fatalf("row %q, want %q", row, want)
 	}
 }
 
@@ -505,20 +520,19 @@ func TestMailReadNotFound(t *testing.T) {
 	}
 }
 
-// TestMailBackFromMessage: :back on a message returns to the envelope list and
-// asks the engine again, so a changed flag shows.
+// TestMailBackFromMessage: q on a message returns to the envelope list and
+// asks the engine again, so a changed flag shows; :back does the same.
 func TestMailBackFromMessage(t *testing.T) {
 	a, src := readApp(t)
 	src.messages["101"] = sampleMessage()
 	if err := a.follow(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.command(context.Background(), "back"); err != nil {
-		t.Fatal(err)
-	}
+	a.curCtx = context.Background()
+	press(a, 'q')
 	mv := a.mailHere()
 	if mv == nil || mv.level != mailEnvelopes {
-		t.Fatalf("after :back: %+v", mv)
+		t.Fatalf("after q: %+v", mv)
 	}
 	if mv.msg != nil {
 		t.Fatal("message kept after going back")
@@ -540,11 +554,22 @@ func TestMailStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	mv := a.mailHere()
-	if mv == nil || mv.level != mailEnvelopes || mv.account != "work" || mv.mailbox != "INBOX" {
+	if mv == nil || mv.level != mailAccounts {
 		t.Fatalf("st mail: %+v", mv)
 	}
-	if !strings.Contains(mailPageText(a), "Hello") {
+	if !strings.Contains(mailPageText(a), "work") || !strings.Contains(mailPageText(a), "gmail") {
 		t.Fatalf("st mail page %q", mailPageText(a))
+	}
+	// Enter on the first account opens its INBOX.
+	a.view.CursorRow = 1
+	if err := a.mailEnter(ctx, mv); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailEnvelopes || mv.account != "work" || mv.mailbox != "INBOX" {
+		t.Fatalf("after Enter on account: %+v", mv)
+	}
+	if !strings.Contains(mailPageText(a), "Hello") {
+		t.Fatalf("st mail INBOX page %q", mailPageText(a))
 	}
 	// A resize (reflow) keeps the mail page, not the profile history.
 	a.reflow(ctx, 90)

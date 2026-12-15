@@ -265,6 +265,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.mailCommand(ctx, rest)
 	case "mbox", "mailbox":
 		return false, a.mboxCommand(ctx, rest)
+	case "folders":
+		return false, a.foldersCommand(ctx, rest)
 	case "send":
 		return false, a.mailSend(ctx)
 	case "reply":
@@ -749,6 +751,7 @@ func helpPage() *browser.Page {
 		":pandoc [full]   whether pandoc is there and which formats it reads",
 		":mail [account]  mail: accounts, or the mailboxes of one account",
 		":mbox <name>     the envelopes of a mailbox",
+		":folders [acc]   mail: the mailbox list of the account in view",
 		":reply           mail: reply to the open message",
 		":forward         mail: forward the open message",
 		":move <box>      mail: move the selected message (asks y)",

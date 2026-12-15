@@ -165,7 +165,13 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bindErr(keymap.Rune('F'), func() error { return a.forward(a.curCtx) })
 	bindErr(keymap.Rune('o'), a.readImage)
 	bindErr(keymap.Rune('r'), func() error { return a.morePages() })
-	// q does nothing in the reading view (Q quits); mail leaves with :close.
+	// q in a message goes back to the envelope list; elsewhere it is not ours.
+	km.Bind(keymap.ModeNormal, keymap.Rune('q'), func(int) (bool, error) {
+		if mv := a.mailHere(); mv != nil && mv.level == mailMessage {
+			return true, a.mailBackToEnvelopes(a.curCtx, mv)
+		}
+		return false, nil
+	})
 
 	// d asks once and deletes on the second press, only on a page the browser
 	// built itself (the history, the help). On a fetched page it says where it

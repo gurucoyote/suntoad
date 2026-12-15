@@ -249,6 +249,16 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   `TestMailFilter` (keine Engine-Aufrufe, Enter auf gefilterter Zeile,
   Regex-Fehler, keine Treffer, leeren, Regex über beide Zeilen, `:search`
   löscht Filter).
+- Nachtrag 2026-12-16 (Navigation und Zeilen): `st mail` ohne Argument zeigt
+  jetzt die Kontenliste; Enter auf einem Konto öffnet direkt dessen INBOX
+  (nicht mehr die Postfachliste). `:folders [konto]` öffnet die Postfachliste
+  des Kontos in Ansicht, des Kontos unter dem Cursor auf der Kontenliste oder
+  des genannten Kontos. In einer Nachricht führt q wie Esc und `:back` zurück
+  zur Envelope-Liste; in der Liste bleibt q ohne Wirkung. Eine Envelope-Zeile
+  ist jetzt Nummer auf der Seite, Absender, Betreff, dann Datum und Marken.
+  Tests: `TestMailStart`, `TestMailAccountsAndDrillDown` (Enter→INBOX,
+  `:folders`→Postfächer), `TestMailBackFromMessage` über q,
+  `TestMailEnvelopeRow` (Reihenfolge).
 
 ## Aufgaben
 

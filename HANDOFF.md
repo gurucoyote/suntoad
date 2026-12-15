@@ -58,7 +58,10 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Schreiben (`:new`, `:reply`, `:forward`, `:send`; alle Mail-Aktionen als
   : Befehle, keine Tastenüberlagerung außer dd und Enter; `/` und `?` filtern
   die geladene Envelope-Seite im Puffer, leer hebt auf; `:search` bleibt die
-  himalaya-Suche über die Mailbox)). Abnahme: Testmail an das
+  himalaya-Suche über die Mailbox; `st mail` ohne Argument zeigt die Konten,
+  Enter öffnet INBOX direkt, `:folders` die Ordnerliste; q in einer Nachricht
+  geht zurück zur Liste; Envelope-Zeile: Nummer, Absender, Betreff, Datum)).
+  Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
   himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im

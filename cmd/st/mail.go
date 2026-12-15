@@ -160,7 +160,11 @@ func (a *app) mailStart(ctx context.Context, rest string) error {
 	fields := strings.Fields(rest)
 	switch len(fields) {
 	case 0:
-		return a.mboxCommand(ctx, "INBOX")
+		mv := a.mailHere()
+		if mv == nil {
+			mv = newMailView()
+		}
+		return a.mailAccounts(ctx, mv)
 	case 1:
 		return a.mboxCommand(ctx, fields[0]+" INBOX")
 	case 2:
@@ -170,8 +174,8 @@ func (a *app) mailStart(ctx context.Context, rest string) error {
 	}
 }
 
-// mailAccounts lists the configured accounts as a page. Enter on a row shows
-// its mailboxes.
+// mailAccounts lists the configured accounts as a page. Enter on a row opens
+// its INBOX directly; :folders shows the mailbox list of the account.
 func (a *app) mailAccounts(ctx context.Context, mv *mailView) error {
 	accs, err := mv.src.Accounts(ctx)
 	if err != nil {
@@ -196,8 +200,34 @@ func (a *app) mailAccounts(ctx context.Context, mv *mailView) error {
 	mv.account = ""
 	mv.mailbox = ""
 	a.showMail(mv, "Mail: accounts", "mail:accounts", rows, targets,
-		fmt.Sprintf("%d accounts - Enter shows the mailboxes", len(accs)))
+		fmt.Sprintf("%d accounts - Enter opens INBOX, :folders shows the folders", len(accs)))
 	return nil
+}
+
+// foldersCommand runs :folders: the mailbox list of the account in view, or
+// of the account under the cursor on the account list, or of the account
+// named as argument.
+func (a *app) foldersCommand(ctx context.Context, rest string) error {
+	mv := a.mailHere()
+	if mv == nil {
+		a.msg = ":folders works only in the mail view"
+		return nil
+	}
+	account := strings.TrimSpace(rest)
+	if account == "" {
+		if mv.level == mailAccounts {
+			if row, ok := mv.rows[a.view.CursorRow]; ok {
+				account = row.account
+			}
+		} else {
+			account = mv.account
+		}
+	}
+	if account == "" {
+		a.msg = ":folders needs an account"
+		return nil
+	}
+	return a.mailMailboxes(ctx, mv, account)
 }
 
 // mailMailboxes lists the folders of one account.
@@ -270,7 +300,7 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 	mv.allRows = make([]string, 0, len(page.Envelopes))
 	mv.allTargets = make([]mailRow, 0, len(page.Envelopes))
 	for _, env := range page.Envelopes {
-		mv.allRows = append(mv.allRows, envelopeRow(env))
+		mv.allRows = append(mv.allRows, envelopeRow(env, len(mv.allRows)+1))
 		subject := env.Subject
 		if strings.TrimSpace(subject) == "" {
 			subject = "(no subject)"
@@ -545,9 +575,9 @@ func (a *app) mailDeleteNow(ctx context.Context, mv *mailView, row mailRow) erro
 	return nil
 }
 
-// envelopeRow is one list line: date, sender, subject and the marks a reader
-// needs to pick a message, kept short for a screenreader.
-func envelopeRow(env mail.Envelope) string {
+// envelopeRow is one list line: number on the page, sender, subject, then
+// date and the marks a reader wants to hear.
+func envelopeRow(env mail.Envelope, n int) string {
 	when := "????-??-??"
 	if !env.Date.IsZero() {
 		when = env.Date.Local().Format("2006-01-02 15:04")
@@ -557,7 +587,7 @@ func envelopeRow(env mail.Envelope) string {
 	if strings.TrimSpace(subject) == "" {
 		subject = "(no subject)"
 	}
-	text := when + "  " + from + "  " + subject
+	text := fmt.Sprintf("%2d  %s  %s  %s", n, from, subject, when)
 	if !mailSeen(env.Flags) {
 		text += "  [unread]"
 	}
@@ -633,7 +663,7 @@ func (a *app) mailEnter(ctx context.Context, mv *mailView) error {
 	}
 	switch mv.level {
 	case mailAccounts:
-		return a.mailMailboxes(ctx, mv, row.account)
+		return a.mailEnvelopes(ctx, mv, row.account, "INBOX")
 	case mailMailboxes:
 		return a.mailEnvelopes(ctx, mv, row.account, row.mailbox)
 	case mailEnvelopes:
