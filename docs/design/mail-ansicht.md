@@ -1,0 +1,174 @@
+# Mail-Ansicht in st: himalaya als Motor
+
+Stand: 2026-12-15. Entwurf und Plan, nichts davon ist gebaut. Anlass ist Martins
+Auftrag vom selben Tag: eine Ansicht in st, die sich wie mutt bedient; der
+eigentliche Mail-Client muss nicht Teil von suntoad sein, st bildet die UI.
+
+Tickets: Epic `suntoad-eb6` mit `suntoad-eb6.1` bis `.7`. Alles hier ist am
+Gerät gemessen, die Befehle und Ergebnisse stehen dabei.
+
+## Ziel und Form
+
+st fragt himalaya als Unterprozess mit `--json`, liest die Antwort und malt
+Zeilen in einen Puffer - wie es CDP-Seiten oder Shell-Puffer tut. himalaya
+bleibt draußen: kein IMAP-, SASL- oder SMTP-Code in suntoad, keine Passwörter
+im suntoad-Baum, und dieselbe Anbindung trägt unter Linux und Windows
+(himalaya hat einen offiziellen x86_64-windows-Build).
+
+Der Weg, der 2026-12-15 geprüft wurde:
+
+- himalaya v2.1.0 liegt als statisches musl-Binary in `/usr/local/bin`, 15,9 MB.
+- v3.0.0 (26.11.2026) lädt die bestehende `~/.config/himalaya/config.toml`
+  unverändert: `account list` zeigt vier Konten, eines davon als default;
+  `account check --json` meldet IMAP und SMTP je `ok`.
+- `himalaya --version` in v3: `+gmail +imap +jmap +maildir +mbox +msgraph +pimdir +rustls-ring +sieve +smtp`.
+- Startkosten: `account list` 0,00 s; Gmail `mailbox list --json` 0,4 bis 0,5 s;
+  Gmail `envelope list -s 5 --json` 0,6 bis 1,6 s (inklusive Token-Abruf über
+  das Hilfsskript).
+
+## Was v3 gegenüber v2 ändert (MIGRATION.md, gelesen)
+
+- Unbekannte Konfigurationsschlüssel brechen den Ladevorgang ab; mehrere
+  Konten mit `default = true` werden abgelehnt. Die vorhandene Config erfüllt
+  beides (nur ein Konto ist default, Laden lief).
+- Textausgabe ist jetzt eine Zeile je Eintrag ohne Rahmen, Farbe, Kopfzeile;
+  für Frontends ist `--json` der Weg (camelCase-Schlüssel, `null` statt
+  leerer Werte, stabile `code`-Felder im Fehlerobjekt).
+- `message read --json` liefert Envelope plus eine Ansicht (`headers`, `text`,
+  `html`, `parts`) auf jedem Backend; `message read --raw` liefert die Bytes
+  als base64.
+- Neu: `himalaya repl`, `himalaya mcp` (standardmäßig nur lesende Werkzeuge,
+  `--allow-write`, `--allow-send`), `himalaya json-schema <DIR>` für alle
+  Ausgaben, `account capability` (was das Backend je Fähigkeit kann).
+- Entfallen: Assistent (`configure`), `m2dir`, Farb- und Tabellenoptionen,
+  `-w/--max-width`, `HIMALAYA_CONFIG`.
+
+## Gmail über gws: geht, mit einem Token-Helfer
+
+Befund am Gerät (2026-12-15):
+
+- `gws` ist Version 0.22.5 (googleworkspace/cli), konfiguriertes
+  Gmail-Konto (Adresse nicht im Repo), eigenes GCP-Projekt, Scope u. a.
+  `https://www.googleapis.com/auth/gmail.modify`, `gmail.googleapis.com` in
+  den aktivierten APIs, Refresh-Token vorhanden.
+- `gws auth export --unmasked` druckt ein `authorized_user`-JSON
+  (`client_id`, `client_secret`, `refresh_token`), keinen Access-Token.
+- Ein Helfer, der damit bei `https://oauth2.googleapis.com/token` einen
+  Access-Token holt, bekommt einen gültigen Token (3599 s, Scope enthält
+  `gmail.modify`); `getProfile` liefert die Konto-Adresse und Zählerstände
+  (nicht im Repo hinterlegt).
+- himalaya v3 mit `gmail.auth.token.command = <Helfer>`: `mailbox list --json`
+  liefert 24 Labels, `envelope list -s 2 --json` liefert Envelopes,
+  `account check --json` meldet `gmail` `ok`.
+- Fähigkeiten des Gmail-Backends laut `account capability`: Liste, Suche (Wörter
+  und Phrasen wie das Gmail-Suchfeld, kein Prefix), `flags.seen`, `flagged`,
+  `important`, `message.read/move/trash`, `attachment.list` jeweils `full`;
+  `flags.answered` und `flags.draft` `none`; Sortierung nur auf der geholten
+  Seite; `hasAttachment` war in der Envelope-Liste `null`.
+- Also: das Gmail-Backend ist für die Ansicht tauglich. Für den Versand mit
+  `gmail.modify` deckt der Scope Senden ein. Nebenweg wäre IMAP/SMTP mit einem
+  Google-App-Passwort, das aber im Google-Konto angelegt werden müsste.
+
+## Der Schnitt
+
+Neues Paket `internal/mail` mit einer kleinen Schnittstelle in unserer Sprache
+und einem Adapter für himalaya; `cmd/st` kennt nur die Schnittstelle, wie bei
+`pageSource`.
+
+    type Account struct { Name, Email string; Default bool }
+    type Mailbox struct { ID, Name, Role string; Unread, Total int }
+    type Envelope struct { ID, MessageID string; Flags []string; Subject string
+                           From, To []Address; Date time.Time; Size int
+                           HasAttachment bool }
+    type Message struct { Envelope; Text, HTML string; Parts []Part }
+
+    type Source interface {
+        Accounts(ctx) ([]Account, error)
+        Mailboxes(ctx, account string) ([]Mailbox, error)
+        Envelopes(ctx, account, mailbox string, opts ListOpts) (Page, error)
+        Read(ctx, account, mailbox, id string) (Message, error)
+        SetFlag(ctx, account, mailbox string, ids []string, flag string, on bool) error
+        Move(ctx, account, mailbox string, ids []string, to string) error
+        Delete(ctx, account, mailbox string, ids []string) error
+        Send(ctx, account string, raw []byte) (Receipt, error)
+        Attachments(ctx, account, mailbox, id string) ([]Part, error)
+        Download(ctx, account, mailbox, id string, p Part, out string) error
+    }
+
+Der himalaya-Adapter ruft `<himalaya> [-a account] <cmd> --json` (Binary aus
+`PATH` oder `ST_HIMALAYA`, Config bleibt die von himalaya selbst) und parst die
+v3-Formen. Fehler: Exit-Status und das `code`-Feld aus dem Fehlerobjekt (laut
+`himalaya-error`-Schema), nicht der Text. Tests laufen gegen ein Fake-Binary mit
+festen JSON-Fixtures; die Fixtures werden aus `himalaya json-schema` bzw. echten
+Ausgaben von v3.0.0 geschnitten. Version pinnt der Adapter in der Doku auf
+v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
+
+## Umsetzung
+
+- suntoad-eb6.1 (2026-12-15): himalaya v3.0.0 installiert, v2.1.0 unter
+  `/usr/local/bin/himalaya-2.1.0` gesichert. Release-Tarball
+  `himalaya.x86_64-linux.tgz` SHA-256
+  `508514408465f03578b36d2c57e7ad5bbcfd023193931d7524a3a36664a2128b`,
+  Binary SHA-256 `34c7652c17cea256874144ac203606509a800a720f6b59c7efe804f7be735804`.
+  `account check --json`: drei Konten ok (imap und smtp); ein Konto
+  scheitert (IMAP AUTHENTICATE PLAIN failed, SMTP 535), mit der alten
+  v2.1.0 aber genauso - bestehendes Zugangsdatenproblem, kein Upgrade-Fehler.
+- suntoad-eb6.2 (2026-12-15): Gmail-Konto `gmail` (Adresse nicht im Repo) über
+  das Gmail-Backend angebunden; Token aus
+  `~/.config/himalaya/gws-token.sh` (aus `gws auth export --unmasked` und dem
+  Token-Endpunkt, Modus 700, keine Secrets in der Config). Geprüft:
+  `account check -a gmail --json` ok (0,45 s), `mailbox list --json` 24 Labels,
+  `envelope list -s 3 --json` liefert Envelopes.
+
+## Aufgaben
+
+1. (suntoad-eb6.1) himalaya auf v3.0.0 heben: Release `himalaya.x86_64-linux.tgz`
+   laden, Binary nach `/usr/local/bin/himalaya`, die v2.1.0 vorher als
+   `/usr/local/bin/himalaya-2.1.0` sichern, SHA-256 notieren. Abnahme:
+   `himalaya --version` meldet v3.0.0, `account list` zeigt vier Konten,
+   `account check --json` ist für alle vier Konten ok (nur Verbindungstest,
+   kein Abruf), `st`-Tests unberührt.
+2. (suntoad-eb6.2) Gmail-Konto über gws anbinden: Token-Helfer unter
+   `~/.config/himalaya/` (nutzt `gws auth export --unmasked` und den
+   Token-Endpunkt; keine Secrets in der Config), Konto `gmail` mit
+   `gmail.user-id` und `gmail.auth.token.command` in die himalaya-Config.
+   Abnahme: `account check`, `mailbox list --json`, `envelope list -s 5 --json`
+   und `message read --json` einer Nachricht laufen; Helfer ist dokumentiert
+   (Abhängigkeit: gws, python3 oder curl).
+3. (suntoad-eb6.3) `internal/mail`: Typen, Schnittstelle, himalaya-Adapter,
+   Fehler-Codes, Fake-Binary plus Fixtures. Abnahme: `go test ./internal/mail/...`
+   deckt Liste, Suche, Lesen, Flags, Verschieben, Löschen, Senden, Anhänge ab.
+4. (suntoad-eb6.4) Mail-Puffer in st: neuer Buffer-Typ `mail`, `:mail`
+   öffnet Account-Liste, `:mail <account>` die Mailbox-Liste, `:mbox <name>`
+   die Envelope-Liste (eine Zeile je Nachricht: Flagzeichen, Datum, Von,
+   Betreff; Umbruch auf Spaltenbreite), Cursor, `Enter` öffnet, `r` refresht,
+   `a` wechselt Account, `q` schließt. Kein Hintergrund-Polling. Abnahme:
+   Tests mit Fake-Binary, dann ein Lauf gegen die INBOX eines IMAP-Kontos.
+5. (suntoad-eb6.5) Lesen: Kopfblock (Von, An, Cc, Datum, Betreff, Anhänge),
+   Text bevorzugt; HTML über `internal/htmlmd` als Text, keine fremden Abrufe;
+   Anhänge als Zeilen mit `s` speichern; `u`/`!` setzen Flags. Abnahme:
+   Nachricht lesen, Flag setzen und prüfen, dass himalaya es zurückmeldet.
+6. (suntoad-eb6.6) Schreiben: `n` neu, `R` antworten, `F` weiterleiten - Vorlage
+   im vorhandenen Editor-Puffer (Kopfzeilen plus zitierter Text), `:send`
+   schickt nach Bestätigung und zeigt das Receipt (`id`, `sent`, `queued`,
+   `errors`). Abnahme: Testnachricht an das eigene Konto, Antwort auf eine
+   Nachricht.
+7. (suntoad-eb6.7) Abnahme und Doku: Durchgang an einem IMAP/SMTP-Konto und am gmail
+   (Gmail-API), `accounts`-Wechsel, keine Geheimnisse im Baum, README/HANDOFF
+   aktualisiert, Messungen in dieses Dokument.
+
+## Grenzen (v1)
+
+- Keine Thread-Bäume: Envelope-Liste flach, neueste zuerst. Gmail liefert
+  `threadId` nur über die protokollspezifische API, nicht in der einheitlichen
+  Envelope-Form; Threads werden später entschieden.
+- Kein Offline-Store, kein Hintergrund-Polling/IDLE (Screenreader soll nicht
+  endlos Vorgelesenes bekommen), kein Synthese-Editor mit Anhängen über UI
+  (Anhänge zunächst per Ablagepfad/Kommando).
+- Kein eigenes IMAP/SMTP in suntoad. Der Code in kleinkai
+  (`internal/transport/email.go`, go-imap/v2 und go-message, MIT) bleibt
+  Vorlage, falls himalaya später ersetzt werden muss; er hängt dort an
+  `bus.Message` und ist nicht importierbar.
+- Gmail-Einschränkungen des Backends: `answered`/`draft` keine Flags,
+  Sortierung nur auf der geholten Seite, Suche ohne Prefix, `hasAttachment`
+  im Listing `null`.
