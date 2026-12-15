@@ -292,6 +292,60 @@ func TestMailKeysNextAccountReloadClose(t *testing.T) {
 	}
 }
 
+// TestMailQHierarchy: q walks up the mail view: message to envelopes,
+// envelopes or folders to accounts, and the account list closes the mail
+// buffer (the buffer behind it comes back).
+func TestMailQHierarchy(t *testing.T) {
+	src := testSource()
+	src.messages = map[string]mail.Message{"101": sampleMessage()}
+	a := mailTestApp(t, src)
+	back := &buffer{page: a.page, name: "behind"}
+	a.bufs = append(a.bufs, back)
+	ctx := context.Background()
+	a.curCtx = ctx
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	a.view.CursorRow = 1
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailMessage {
+		t.Fatalf("not on message level: %d", mv.level)
+	}
+	press(a, 'q')
+	if mv.level != mailEnvelopes {
+		t.Fatalf("q from message: level %d", mv.level)
+	}
+	press(a, 'q')
+	if mv.level != mailAccounts || a.page.Title != "Mail: accounts" {
+		t.Fatalf("q from envelopes: level %d title %q", mv.level, a.page.Title)
+	}
+	press(a, 'q')
+	if len(a.bufs) != 1 || a.cur != 0 || a.mailHere() != nil {
+		t.Fatalf("q from accounts: %d buffers, cur %d, mail %v", len(a.bufs), a.cur, a.mailHere())
+	}
+
+	// Folders also go up to accounts with q.
+	b := mailTestApp(t, testSource())
+	b.curCtx = ctx
+	if err := b.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.command(ctx, "folders"); err != nil {
+		t.Fatal(err)
+	}
+	bmv := b.mailHere()
+	if bmv.level != mailMailboxes {
+		t.Fatalf("not on folders: %d", bmv.level)
+	}
+	press(b, 'q')
+	if bmv.level != mailAccounts {
+		t.Fatalf("q from folders: level %d", bmv.level)
+	}
+}
+
 // TestMboxWithoutViewUsesDefaultAccount: :mbox INBOX before any :mail picks the
 // default account.
 func TestMboxWithoutViewUsesDefaultAccount(t *testing.T) {

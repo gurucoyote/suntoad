@@ -62,7 +62,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Enter öffnet INBOX direkt, `:folders` die Ordnerliste; q in einer Nachricht
   geht zurück zur Liste; Envelope-Zeile: Nummer, Absender, Betreff, Datum;
   HTML-Mail über die Engine gelayoutet (Skripte aus, kein Netz), Text nur als
-  Rückfall; mehrfache Leerzeilen auf eine gefaltet)).
+  Rückfall; mehrfache Leerzeilen auf eine gefaltet; q geht eine Stufe hoch
+  (Nachricht→Liste→Konten→Puffer schließen))).
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

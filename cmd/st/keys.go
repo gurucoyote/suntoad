@@ -165,10 +165,22 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bindErr(keymap.Rune('F'), func() error { return a.forward(a.curCtx) })
 	bindErr(keymap.Rune('o'), a.readImage)
 	bindErr(keymap.Rune('r'), func() error { return a.morePages() })
-	// q in a message goes back to the envelope list; elsewhere it is not ours.
+	// q walks the mail view one level up: message to envelopes, envelopes or
+	// folders to the account list, and the account list closes the mail buffer.
+	// Outside the mail view q is not ours.
 	km.Bind(keymap.ModeNormal, keymap.Rune('q'), func(int) (bool, error) {
-		if mv := a.mailHere(); mv != nil && mv.level == mailMessage {
+		mv := a.mailHere()
+		if mv == nil {
+			return false, nil
+		}
+		switch mv.level {
+		case mailMessage:
 			return true, a.mailBackToEnvelopes(a.curCtx, mv)
+		case mailEnvelopes, mailMailboxes:
+			return true, a.mailAccounts(a.curCtx, mv)
+		case mailAccounts:
+			a.mailClose()
+			return true, nil
 		}
 		return false, nil
 	})

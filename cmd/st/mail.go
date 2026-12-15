@@ -200,7 +200,7 @@ func (a *app) mailAccounts(ctx context.Context, mv *mailView) error {
 	mv.account = ""
 	mv.mailbox = ""
 	a.showMail(mv, "Mail: accounts", "mail:accounts", rows, targets,
-		fmt.Sprintf("%d accounts - Enter opens INBOX, :folders shows the folders", len(accs)))
+		fmt.Sprintf("%d accounts - Enter opens INBOX, :folders shows the folders, q closes", len(accs)))
 	return nil
 }
 
@@ -254,7 +254,7 @@ func (a *app) mailMailboxes(ctx context.Context, mv *mailView, account string) e
 	mv.account = account
 	mv.mailbox = ""
 	a.showMail(mv, "Mail: mailboxes of "+account, "mail:mailboxes:"+account, rows, targets,
-		fmt.Sprintf("%d mailboxes - Enter lists the envelopes", len(boxes)))
+		fmt.Sprintf("%d mailboxes - Enter lists the envelopes, q accounts", len(boxes)))
 	return nil
 }
 
@@ -354,9 +354,9 @@ func (a *app) renderEnvelopes(mv *mailView) {
 			shown = len(rows)
 		}
 	}
-	msg := fmt.Sprintf("%d envelopes%s - Enter opens, r reloads, a next account", mv.allCount, mv.allTotal)
+	msg := fmt.Sprintf("%d envelopes%s - Enter opens, :reload, q accounts", mv.allCount, mv.allTotal)
 	if mv.query != "" {
-		msg = fmt.Sprintf("%d matches for %q - Enter opens, r reloads", mv.allCount, mv.query)
+		msg = fmt.Sprintf("%d matches for %q - Enter opens, :reload", mv.allCount, mv.query)
 	}
 	if mv.filterTerm != "" {
 		if filterErr != nil {
@@ -364,7 +364,7 @@ func (a *app) renderEnvelopes(mv *mailView) {
 		} else if shown == 0 {
 			msg = fmt.Sprintf("no match for %q in these %d envelopes - empty / clears", mv.filterTerm, mv.allCount)
 		} else {
-			msg = fmt.Sprintf("%d of %d envelopes (filter %q) - Enter opens, r reloads", shown, mv.allCount, mv.filterTerm)
+			msg = fmt.Sprintf("%d of %d envelopes (filter %q) - Enter opens, :reload", shown, mv.allCount, mv.filterTerm)
 		}
 	}
 	msg += ", :search, :move, dd delete"

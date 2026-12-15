@@ -270,6 +270,14 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   (HTML vor Text, Heading/Liste/Link, kein Markup/Markdown, Skripttext weg,
   keine Leerzeilenläufe), `TestMailBlankLinesCollapsed`,
   `TestMailHtmlOnlyUsesHTMLMD`.
+- Nachtrag 2026-12-16 (q-Leiter): q in der Mail-Ansicht geht eine Stufe hoch:
+  Nachricht→Envelope-Liste (`mailBackToEnvelopes`), Envelope-Liste oder
+  Postfachliste→Kontenliste (`mailAccounts`), Kontenliste→Mail-Puffer
+  schließen (`mailClose`, bei letztem Puffer die Meldung „last buffer - :q
+  quits st“). Außerhalb der Mail-Ansicht bleibt q ohne Wirkung. Statuszeilen
+  nennen q (Envelope: „q accounts“, Ordner: „q accounts“, Konten: „q closes“);
+  `r reloads` in Such-/Filterstatus durch `:reload` ersetzt. Test
+  `TestMailQHierarchy` (Nachricht→Liste→Konten→Puffer zu; Ordner→Konten).
 
 ## Aufgaben
 

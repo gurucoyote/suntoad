@@ -173,8 +173,10 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
 Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; HTML-Mail wird
 über die Engine wie eine HTML-Seite gelayoutet (HTML vor Text, Skripte aus,
 kein fremder Abruf), Text ist der Rückfall; mehrfache Leerzeilen werden auf
-eine zusammengezogen; Anhangszeilen. q, Esc und
-:back führen von der Nachricht zur Liste zurück. Eine Envelope-Zeile beginnt
+eine zusammengezogen; Anhangszeilen. q geht in der Mail-Ansicht eine Stufe
+hoch: Nachricht zur Liste, Liste oder Ordner zur Kontenliste, Kontenliste
+schließt den Mail-Puffer. Esc und :back führen von der Nachricht zur Liste
+zurück. Eine Envelope-Zeile beginnt
 mit Nummer, Absender und Betreff, dann folgen Datum und Marken ([unread],
 [attachment]). `/` und `?` sind die normale Buffersuche:
 in der Envelope-Liste filtern sie die geladene Seite (Groß-/Kleinschreibung
@@ -183,8 +185,8 @@ Nachricht springen sie wie gewohnt zum Treffer. `:search <text>` bleibt die
 Suche über die ganze Mailbox in himalaya. j/k, Leertaste und b bleiben die normalen
 Lesetasten; Mail-Aktionen und die Tasten, die sonst etwas anderes in st
 bedeuten (R, F, !, /, r, B, a, u, s, m, d), sind als Doppelpunkt-Befehle
-gelegt, damit keine Gewohnheit umgebogen wird; nur q in einer Nachricht heißt
-zurück zur Liste, q in der Liste bedeutet nichts. Schreiben: `:new` öffnet die
+gelegt, damit keine Gewohnheit umgebogen wird; q heißt in der Mail-Ansicht
+eine Stufe zurück (Nachricht, Liste, Konten, Puffer schließen). Schreiben: `:new` öffnet die
 Vorlage im Editor (From, To, Cc, Subject, Leerzeile, Text; `:reply` mit `Re:`
 und Zitat, `:forward` mit `Fwd:` und Original-Kopfblock); `:send` baut die
 RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:
