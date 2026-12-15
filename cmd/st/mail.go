@@ -682,15 +682,16 @@ func (a *app) mailRead(ctx context.Context, mv *mailView, row mailRow) error {
 	}
 	mv.account, mv.mailbox = row.account, row.mailbox
 	mv.msg = &msg
-	a.renderMessage(mv)
+	a.renderMessage(ctx, mv)
 	return nil
 }
 
 // renderMessage lays one message out: a heading with the subject, the header
-// block, attachment lines, then the body text (HTML through internal/htmlmd
-// when there is no plain text). Every attachment line points at its MIME part
-// so s saves what the cursor is on.
-func (a *app) renderMessage(mv *mailView) {
+// block, attachment lines, then the body. HTML is preferred and laid out by
+// the engine (HTML view, not Markdown, scripts off, no network); plain text is
+// the fallback. Runs of empty lines collapse to one. Every attachment line
+// points at its MIME part so :save saves what the cursor is on.
+func (a *app) renderMessage(ctx context.Context, mv *mailView) {
 	msg := mv.msg
 	headers := msg.Headers
 	if len(headers.From) == 0 {
@@ -747,21 +748,40 @@ func (a *app) renderMessage(mv *mailView) {
 			mapping[len(lines)-1] = mailRow{account: mv.account, mailbox: mv.mailbox, id: msg.Envelope.ID, part: part.ID}
 		}
 	}
-	body := msg.Text
-	if strings.TrimSpace(body) == "" && strings.TrimSpace(msg.HTML) != "" {
-		body = htmlmd.Convert(msg.HTML)
+	// The HTML part wins over text/plain: the rendered page is what the
+	// message looks like. If the layout fails, the plain text or a plain
+	// conversion stands in.
+	var bodyLines []browser.Line
+	rendered := false
+	if strings.TrimSpace(msg.HTML) != "" {
+		if p, err := browser.LoadHTML(ctx, mailHTMLSession(), "about:blank", msg.HTML, subject, cols, nil); err == nil {
+			bodyLines = append(bodyLines, p.Lines...)
+			rendered = true
+		}
 	}
+	if !rendered {
+		body := msg.Text
+		if strings.TrimSpace(body) == "" && strings.TrimSpace(msg.HTML) != "" {
+			body = htmlmd.Convert(msg.HTML)
+		}
+		if strings.TrimSpace(body) != "" {
+			for _, src := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+				if strings.TrimSpace(src) == "" {
+					bodyLines = append(bodyLines, browser.Line{Text: "", Field: -1})
+					continue
+				}
+				for _, w := range wrap(src, cols) {
+					bodyLines = append(bodyLines, browser.Line{Text: w, Field: -1})
+				}
+			}
+		}
+	}
+	bodyLines = trimBlankEnds(collapseBlankLines(bodyLines))
 	lines = append(lines, browser.Line{Text: "", Field: -1})
-	if strings.TrimSpace(body) == "" {
+	if len(bodyLines) == 0 {
 		addLine("(no text body)")
 	} else {
-		for _, src := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
-			if strings.TrimSpace(src) == "" {
-				lines = append(lines, browser.Line{Text: "", Field: -1})
-				continue
-			}
-			addLine(src)
-		}
+		lines = append(lines, bodyLines...)
 	}
 	heading := "Mail: " + subject
 	p := browser.BuiltPage(heading, lines)
@@ -777,7 +797,7 @@ func (a *app) renderMessage(mv *mailView) {
 		a.view.CursorRow = 1
 		a.view.EnsureBounds()
 	}
-	hint := "u read, ! flag, s save attachment, B back"
+	hint := ":seen :mark :save :reply :forward, q back"
 	if mailHasFlag(msg.Envelope.Flags, "seen") {
 		hint = "read - " + hint
 	} else {
@@ -861,7 +881,7 @@ func (a *app) mailToggleFlag(ctx context.Context, mv *mailView, flag string) err
 		}
 		mv.msg.Envelope.Flags = kept
 	}
-	a.renderMessage(mv)
+	a.renderMessage(ctx, mv)
 	done := flag + " added"
 	if !on {
 		done = flag + " removed"

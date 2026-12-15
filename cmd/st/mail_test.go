@@ -411,8 +411,44 @@ func TestMailReadMessage(t *testing.T) {
 	}
 }
 
-// TestMailHtmlOnlyUsesHTMLMD: a message with only HTML shows readable text, no
-// markup and no fetched resources.
+// TestMailHtmlRenderedView: an HTML message is laid out by the engine as an
+// HTML page (HTML wins over the plain-text alternative), not turned into
+// Markdown and not shown as markup.
+func TestMailHtmlRenderedView(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	msg.Text = "plain alternative"
+	msg.HTML = `<html><body><h1>Heading</h1><p>First <a href="https://example.org/">link</a></p>` +
+		`<ul><li>item one</li><li>item two</li></ul><p>&nbsp;</p><p>&nbsp;</p><p>Last</p>` +
+		`<img src="http://example.org/x.png"><script>alert(1)</script></body></html>`
+	src.messages["101"] = msg
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	text := mailPageText(a)
+	for _, want := range []string{"Heading", "First", "link", "item one", "item two", "Last"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("HTML body lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "plain alternative") {
+		t.Fatalf("plain text won over HTML:\n%s", text)
+	}
+	for _, bad := range []string{"<p>", "<img", "<h1>", "# Heading", "**"} {
+		if strings.Contains(text, bad) {
+			t.Fatalf("markup or Markdown leaked (%q):\n%s", bad, text)
+		}
+	}
+	if strings.Contains(text, "alert(1)") {
+		t.Fatalf("script text leaked:\n%s", text)
+	}
+	if n := maxBlankRun(text); n > 1 {
+		t.Fatalf("%d blank lines in a row:\n%s", n, text)
+	}
+}
+
+// TestMailHtmlOnlyUsesHTMLMD keeps the old safety checks for an HTML-only
+// message: readable text, no markup, no fetched resources.
 func TestMailHtmlOnlyUsesHTMLMD(t *testing.T) {
 	a, src := readApp(t)
 	msg := sampleMessage()
@@ -429,6 +465,43 @@ func TestMailHtmlOnlyUsesHTMLMD(t *testing.T) {
 	if strings.Contains(text, "<p>") || strings.Contains(text, "<img") {
 		t.Fatalf("markup leaked:\n%s", text)
 	}
+}
+
+// TestMailBlankLinesCollapsed: runs of empty or whitespace-only lines in a
+// plain message collapse to one blank line.
+func TestMailBlankLinesCollapsed(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	msg.Text = "first\n\n\n   \n\nsecond\r\n\r\n\r\nthird\n\n\n"
+	src.messages["101"] = msg
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	text := mailPageText(a)
+	for _, want := range []string{"first", "second", "third"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("body lacks %q:\n%s", want, text)
+		}
+	}
+	if n := maxBlankRun(text); n != 1 {
+		t.Fatalf("want one blank line in a row, got %d:\n%s", n, text)
+	}
+}
+
+// maxBlankRun is the longest run of whitespace-only lines in text.
+func maxBlankRun(text string) int {
+	best, cur := 0, 0
+	for _, line := range strings.Split(text, "\n") {
+		if strings.TrimSpace(line) == "" {
+			cur++
+			if cur > best {
+				best = cur
+			}
+		} else {
+			cur = 0
+		}
+	}
+	return best
 }
 
 // TestMailFlagsToggle: :seen flips seen and :mark flips flagged on the server;

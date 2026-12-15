@@ -60,7 +60,9 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   die geladene Envelope-Seite im Puffer, leer hebt auf; `:search` bleibt die
   himalaya-Suche über die Mailbox; `st mail` ohne Argument zeigt die Konten,
   Enter öffnet INBOX direkt, `:folders` die Ordnerliste; q in einer Nachricht
-  geht zurück zur Liste; Envelope-Zeile: Nummer, Absender, Betreff, Datum)).
+  geht zurück zur Liste; Envelope-Zeile: Nummer, Absender, Betreff, Datum;
+  HTML-Mail über die Engine gelayoutet (Skripte aus, kein Netz), Text nur als
+  Rückfall; mehrfache Leerzeilen auf eine gefaltet)).
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

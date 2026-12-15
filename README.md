@@ -170,8 +170,10 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
     :close                     Mail-Puffer schließen
     dd                         löschen: erster d fragt, zweiter d löscht die Zeile
 
-Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; reine HTML-Mail
-über internal/htmlmd als Text, keine fremden Abrufe, Anhangszeilen. q, Esc und
+Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; HTML-Mail wird
+über die Engine wie eine HTML-Seite gelayoutet (HTML vor Text, Skripte aus,
+kein fremder Abruf), Text ist der Rückfall; mehrfache Leerzeilen werden auf
+eine zusammengezogen; Anhangszeilen. q, Esc und
 :back führen von der Nachricht zur Liste zurück. Eine Envelope-Zeile beginnt
 mit Nummer, Absender und Betreff, dann folgen Datum und Marken ([unread],
 [attachment]). `/` und `?` sind die normale Buffersuche:

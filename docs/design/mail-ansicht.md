@@ -259,6 +259,17 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Tests: `TestMailStart`, `TestMailAccountsAndDrillDown` (Enter→INBOX,
   `:folders`→Postfächer), `TestMailBackFromMessage` über q,
   `TestMailEnvelopeRow` (Reihenfolge).
+- Nachtrag 2026-12-16 (HTML-Ansicht und Leerzeilen): HTML-Mails werden jetzt
+  von derselben Engine wie Webseiten gelayoutet (`browser.LoadHTML` über eine
+  eigene Session in `cmd/st/mailhtml.go`: `DisableJS` an, Transport lehnt
+  jeden Abruf ab), und HTML hat Vorrang vor text/plain; fehlt der Layout-Erfolg,
+  fällt der Text oder `internal/htmlmd` ein. Mehrfache Leer- oder
+  Leerzeichenzeilen werden über `collapseBlankLines` auf eine zusammengezogen,
+  leere Ränder am Body fallen weg; nur der Body wird gefaltet, damit die
+  Anhangszeilen-Indizes für `:save` stimmen. Tests `TestMailHtmlRenderedView`
+  (HTML vor Text, Heading/Liste/Link, kein Markup/Markdown, Skripttext weg,
+  keine Leerzeilenläufe), `TestMailBlankLinesCollapsed`,
+  `TestMailHtmlOnlyUsesHTMLMD`.
 
 ## Aufgaben
 

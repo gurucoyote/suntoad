@@ -796,7 +796,7 @@ func (a *app) reflow(ctx context.Context, cols int) {
 			a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken)
 		case mailMessage:
 			if mv.msg != nil {
-				a.renderMessage(mv)
+				a.renderMessage(ctx, mv)
 			}
 		}
 		if row < len(a.view.Lines) {
