@@ -570,6 +570,67 @@ func TestMailStart(t *testing.T) {
 	}
 }
 
+// TestMailFilter: / and ? on the envelope list filter the loaded buffer rows;
+// empty clears, a regex uses the regex search modes, a bad pattern is reported
+// and keeps the old filter. Enter then opens the message that is on the row.
+func TestMailFilter(t *testing.T) {
+	src := testSource()
+	src.messages = map[string]mail.Message{"101": sampleMessage()}
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	before := len(src.calls)
+	a.mailFilterSet(mv, "alice", searchLiteral)
+	if len(src.calls) != before {
+		t.Fatalf("filter asked the engine: %v", src.calls[before:])
+	}
+	text := mailPageText(a)
+	if !strings.Contains(text, "Hello") || strings.Contains(text, "bob@") {
+		t.Fatalf("filtered page: %q", text)
+	}
+	if !strings.Contains(a.page.Title, `filter "alice"`) || !strings.Contains(a.msg, `1 of 2 envelopes (filter "alice")`) {
+		t.Fatalf("title %q msg %q", a.page.Title, a.msg)
+	}
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailMessage || mv.msg == nil || mv.msg.Envelope.ID != "101" {
+		t.Fatalf("Enter on filtered row: %+v", mv.msg)
+	}
+	if _, err := a.command(ctx, "back"); err != nil {
+		t.Fatal(err)
+	}
+	// Bad regex keeps the filter and reports the error.
+	a.mailFilterSet(mv, "[bad", searchRegex)
+	if !strings.HasPrefix(a.msg, "Regex: ") || mv.filterTerm != "alice" {
+		t.Fatalf("bad regex: msg %q term %q", a.msg, mv.filterTerm)
+	}
+	// No hit says so; empty clears and shows both rows again.
+	a.mailFilterSet(mv, "zzz-no-hit", searchLiteral)
+	if !strings.Contains(a.msg, "no match") || strings.Contains(mailPageText(a), "Hello") {
+		t.Fatalf("no-hit msg %q page %q", a.msg, mailPageText(a))
+	}
+	a.mailFilterSet(mv, "", searchLiteral)
+	if a.msg != "filter cleared" || !strings.Contains(mailPageText(a), "Hello") || !strings.Contains(mailPageText(a), "bob@") {
+		t.Fatalf("cleared msg %q page %q", a.msg, mailPageText(a))
+	}
+	// Regex mode across both rows.
+	a.mailFilterSet(mv, "hello|bob", searchRegex)
+	if !strings.Contains(a.msg, "2 of 2 envelopes") {
+		t.Fatalf("regex filter msg %q", a.msg)
+	}
+	// A new engine search drops the local filter.
+	if err := a.mailSearch(ctx, mv, "from:alice"); err != nil {
+		t.Fatal(err)
+	}
+	if mv.filterTerm != "" || strings.Contains(a.page.Title, "filter") {
+		t.Fatalf("engine search kept filter %q title %q", mv.filterTerm, a.page.Title)
+	}
+}
+
 // TestMailSearch: a query goes to Envelopes as Query, the title and status name
 // it, r reloads the same search and closing the search lists the mailbox again.
 func TestMailSearch(t *testing.T) {

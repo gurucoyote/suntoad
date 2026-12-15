@@ -1061,6 +1061,10 @@ func (a *app) searchPrompt(dir int, mode searchMode) {
 		a.searchInFilter(dir, mode)
 		return
 	}
+	if mv := a.mailHere(); mv != nil && mv.level == mailEnvelopes {
+		a.mailFilterPrompt(dir, mode)
+		return
+	}
 	kind, prefix := promptKindFor(dir, mode)
 	term, ok := a.ask(kind, prefix, a.searchHist)
 	if !ok || term == "" {

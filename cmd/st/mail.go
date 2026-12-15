@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -64,6 +65,14 @@ type mailView struct {
 	// dArmedAt is the first d of dd: a second d within two seconds deletes
 	// the message under the cursor, like dd deletes a line in the history.
 	dArmedAt time.Time
+	// Envelope filter from / and ? on the list (suntoad mail filter): the
+	// loaded page stays in allRows/allTargets, the view shows the hits.
+	allRows    []string
+	allTargets []mailRow
+	allCount   int
+	allTotal   string
+	filterTerm string
+	filterMode searchMode
 	// page is the page this view built; it ties the view to the buffer page.
 	page *browser.Page
 }
@@ -226,17 +235,22 @@ func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox 
 	mv.pageNum = 1
 	mv.pageToken = ""
 	mv.query = ""
+	mv.filterTerm = ""
+	mv.filterMode = 0
 	return a.mailEnvelopesAt(ctx, mv, account, mailbox, "")
 }
 
 // mailSearch starts a himalaya envelope search on the mailbox in front; the
 // result is an ordinary envelope list that knows its query for reload, paging
-// and coming back from a message (suntoad-0f8).
+// and coming back from a message (suntoad-0f8). The local buffer filter is
+// dropped because the engine search brings its own hits.
 func (a *app) mailSearch(ctx context.Context, mv *mailView, query string) error {
 	mv.tokenHist = nil
 	mv.pageNum = 1
 	mv.pageToken = ""
 	mv.query = query
+	mv.filterTerm = ""
+	mv.filterMode = 0
 	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, "")
 }
 
@@ -253,49 +267,146 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 		a.msg = err.Error()
 		return err
 	}
-	rows := make([]string, 0, len(page.Envelopes))
-	targets := make([]mailRow, 0, len(page.Envelopes))
+	mv.allRows = make([]string, 0, len(page.Envelopes))
+	mv.allTargets = make([]mailRow, 0, len(page.Envelopes))
 	for _, env := range page.Envelopes {
-		rows = append(rows, envelopeRow(env))
+		mv.allRows = append(mv.allRows, envelopeRow(env))
 		subject := env.Subject
 		if strings.TrimSpace(subject) == "" {
 			subject = "(no subject)"
 		}
-		targets = append(targets, mailRow{account: account, mailbox: mailbox, id: env.ID, subject: subject})
+		mv.allTargets = append(mv.allTargets, mailRow{account: account, mailbox: mailbox, id: env.ID, subject: subject})
 	}
 	mv.level = mailEnvelopes
 	mv.account = account
 	mv.mailbox = mailbox
 	mv.pageToken = token
 	mv.nextPage = page.NextPage
-	count := len(page.Envelopes)
-	total := ""
+	mv.allCount = len(page.Envelopes)
+	mv.allTotal = ""
 	if page.Total != nil {
-		total = fmt.Sprintf(" of %d", *page.Total)
+		mv.allTotal = fmt.Sprintf(" of %d", *page.Total)
 	}
-	msg := fmt.Sprintf("%d envelopes%s - Enter opens, r reloads, a next account", count, total)
+	a.renderEnvelopes(mv)
+	return nil
+}
+
+// renderEnvelopes draws the envelope list, with the local filter from / and ?
+// applied to the loaded page when one is set. It never asks the engine.
+func (a *app) renderEnvelopes(mv *mailView) {
+	rows := mv.allRows
+	targets := mv.allTargets
+	shown := mv.allCount
+	var filterErr error
+	if mv.filterTerm != "" {
+		rows = nil
+		targets = nil
+		var match func(string) bool
+		if mv.filterMode == searchRegex {
+			re, err := regexp.Compile("(?i)" + mv.filterTerm)
+			if err != nil {
+				filterErr = err
+				rows, targets = mv.allRows, mv.allTargets
+			} else {
+				match = re.MatchString
+			}
+		} else {
+			needle := strings.ToLower(mv.filterTerm)
+			match = func(s string) bool { return strings.Contains(strings.ToLower(s), needle) }
+		}
+		if filterErr == nil {
+			for i, text := range mv.allRows {
+				if i < len(mv.allTargets) && match(text) {
+					rows = append(rows, text)
+					targets = append(targets, mv.allTargets[i])
+				}
+			}
+			shown = len(rows)
+		}
+	}
+	msg := fmt.Sprintf("%d envelopes%s - Enter opens, r reloads, a next account", mv.allCount, mv.allTotal)
 	if mv.query != "" {
-		msg = fmt.Sprintf("%d matches for %q - Enter opens, r reloads", count, mv.query)
+		msg = fmt.Sprintf("%d matches for %q - Enter opens, r reloads", mv.allCount, mv.query)
+	}
+	if mv.filterTerm != "" {
+		if filterErr != nil {
+			msg = "Regex: " + filterErr.Error()
+		} else if shown == 0 {
+			msg = fmt.Sprintf("no match for %q in these %d envelopes - empty / clears", mv.filterTerm, mv.allCount)
+		} else {
+			msg = fmt.Sprintf("%d of %d envelopes (filter %q) - Enter opens, r reloads", shown, mv.allCount, mv.filterTerm)
+		}
 	}
 	msg += ", :search, :move, dd delete"
 	if mv.pageNum > 1 {
 		msg += fmt.Sprintf(", page %d", mv.pageNum)
 	}
-	if page.NextPage != "" {
+	if mv.nextPage != "" {
 		msg += ", :page next"
 	}
 	if len(mv.tokenHist) > 0 {
 		msg += ", :page prev"
 	}
-	title := "Mail: " + mailbox + " (" + account + ")"
+	title := "Mail: " + mv.mailbox + " (" + mv.account + ")"
 	if mv.query != "" {
-		title = fmt.Sprintf("Mail: search %q in %s (%s)", mv.query, mailbox, account)
+		title = fmt.Sprintf("Mail: search %q in %s (%s)", mv.query, mv.mailbox, mv.account)
+	}
+	if mv.filterTerm != "" {
+		title += fmt.Sprintf(", filter %q", mv.filterTerm)
 	}
 	if mv.pageNum > 1 {
 		title += fmt.Sprintf(", page %d", mv.pageNum)
 	}
-	a.showMail(mv, title, "mail:envelopes:"+account+":"+mailbox, rows, targets, msg)
-	return nil
+	a.showMail(mv, title, "mail:envelopes:"+mv.account+":"+mv.mailbox, rows, targets, msg)
+}
+
+// mailFilterSet applies the / and ? search as a filter on the envelope list in
+// front: only matching rows stay, an empty term clears it. The direction (?
+// vs /) does not change which rows match; both keep the buffer search habit.
+func (a *app) mailFilterSet(mv *mailView, term string, mode searchMode) {
+	if mv == nil || mv.level != mailEnvelopes {
+		return
+	}
+	term = strings.TrimSpace(term)
+	if term == "" {
+		had := mv.filterTerm != ""
+		mv.filterTerm = ""
+		mv.filterMode = 0
+		a.renderEnvelopes(mv)
+		if had {
+			a.msg = "filter cleared"
+		}
+		return
+	}
+	if mode == searchRegex {
+		if _, err := regexp.Compile("(?i)" + term); err != nil {
+			// Keep the old filter; only report the bad pattern.
+			a.msg = "Regex: " + err.Error()
+			return
+		}
+	}
+	mv.filterTerm = term
+	mv.filterMode = mode
+	a.renderEnvelopes(mv)
+}
+
+// mailFilterPrompt is / and ? (and \ and |) on the envelope list: the usual
+// search prompt with its history, applied as a filter to the loaded page.
+func (a *app) mailFilterPrompt(dir int, mode searchMode) {
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailEnvelopes {
+		return
+	}
+	kind, prefix := promptKindFor(dir, mode)
+	term, ok := a.ask(kind, prefix, a.searchHist)
+	if !ok {
+		return
+	}
+	term = strings.TrimSpace(term)
+	if term != "" {
+		a.searchHist = append(a.searchHist, term)
+	}
+	a.mailFilterSet(mv, term, mode)
 }
 
 // mailNextPage is ] on the envelope list: the page himalaya's nextPage token

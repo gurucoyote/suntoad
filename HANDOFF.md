@@ -56,7 +56,9 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   :back, :close, dd löscht, suchen via :search, verschieben via :move mit
   y-Bestätigung, suntoad-0f8, direkter Start `st mail [konto [postfach]]`,
   Schreiben (`:new`, `:reply`, `:forward`, `:send`; alle Mail-Aktionen als
-  : Befehle, keine Tastenüberlagerung außer dd und Enter)). Abnahme: Testmail an das
+  : Befehle, keine Tastenüberlagerung außer dd und Enter; `/` und `?` filtern
+  die geladene Envelope-Seite im Puffer, leer hebt auf; `:search` bleibt die
+  himalaya-Suche über die Mailbox)). Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
   himalaya für dieselbe ID bestätigt. Keine Adressen, Tokens oder Passwörter im

@@ -159,7 +159,9 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
     :seen / :mark              gelesen bzw. markiert umschalten
     :save <pfad>               Anhang unter dem Cursor speichern (nie überschreiben)
     :move <postfach>           Nachricht verschieben (fragt y)
-    :search <text>             Envelope-Suche (leer beendet die Suche)
+    :search <text>             Envelope-Suche über die ganze Mailbox (leer beendet)
+    / und ?                    Buffersuche; auf der Envelope-Liste filtert sie
+                               die geladene Seite (leer hebt den Filter auf)
     :page next | :page prev    nächste/vorherige Seite der Liste
     :reload                    neu laden
     :account                   nächstes Konto
@@ -169,7 +171,11 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
 
 Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; reine HTML-Mail
 über internal/htmlmd als Text, keine fremden Abrufe, Anhangszeilen. Esc führt
-von der Nachricht zur Liste zurück. j/k, Leertaste und b bleiben die normalen
+von der Nachricht zur Liste zurück. `/` und `?` sind die normale Buffersuche:
+in der Envelope-Liste filtern sie die geladene Seite (Groß-/Kleinschreibung
+egal, `\` und `|` als Regex), ein leerer Ausdruck hebt den Filter auf; in der
+Nachricht springen sie wie gewohnt zum Treffer. `:search <text>` bleibt die
+Suche über die ganze Mailbox in himalaya. j/k, Leertaste und b bleiben die normalen
 Lesetasten; Mail-Aktionen und die Tasten, die sonst etwas anderes in st
 bedeuten (R, F, !, /, r, B, a, q, u, s, m, d), sind als Doppelpunkt-Befehle
 gelegt, damit keine Gewohnheit umgebogen wird. Schreiben: `:new` öffnet die

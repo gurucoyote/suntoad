@@ -238,6 +238,17 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   `TestMailSearch` über :search/:reload, `TestReplyKeyOpensCompose` prüft, dass
   R nichts mehr öffnet und :reply es tut, `TestMailMoveDelete` über dd und
   :move; Hilfe, README und HANDOFF nachgezogen.
+- Nachtrag 2026-12-16 (/ und ? als Bufferfilter): `searchPrompt` schickt
+  `/`, `?`, `\` und `|` auf der Envelope-Liste an `mailFilterPrompt`: derselbe
+  Prompt mit Suchhistorie, aber der Ausdruck filtert die geladene Seite
+  (`allRows`/`allTargets`) nach Teilstring (case-insensitiv) oder Regex; der
+  Rest bleibt in der Liste, leere Eingabe hebt den Filter auf. Titel und
+  Status nennen Filter und Trefferzahl ("N of M envelopes (filter ...)");
+  `:reload`, `:page` und Zurück von einer Nachricht behalten den Filter,
+  `:search`/`:mbox` setzen ihn zurück. Der Filter fragt nie den Motor. Test
+  `TestMailFilter` (keine Engine-Aufrufe, Enter auf gefilterter Zeile,
+  Regex-Fehler, keine Treffer, leeren, Regex über beide Zeilen, `:search`
+  löscht Filter).
 
 ## Aufgaben
 

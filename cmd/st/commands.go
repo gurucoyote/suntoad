@@ -755,7 +755,7 @@ func helpPage() *browser.Page {
 		":save <path>     mail: save the attachment under the cursor",
 		":seen            mail: toggle seen on the open message",
 		":mark            mail: toggle flagged on the open message",
-		":search <text>   mail: search the envelope list (empty clears)",
+		":search <text>   mail: engine search across the mailbox (empty clears)",
 		":page next|prev  mail: next or previous page of envelopes",
 		":account         mail: next account",
 		":back            mail: back to the envelope list; elsewhere history back",
