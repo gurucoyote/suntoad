@@ -47,6 +47,14 @@ type mailView struct {
 	rows    map[int]mailRow
 	// msg is the message shown on the message level (suntoad-eb6.5).
 	msg *mail.Message
+	// pageToken, tokenHist, pageNum and nextPage are the envelope paging
+	// state (suntoad-4lp): the token of the page in front, the tokens before
+	// it, the 1-based page number, and the token himalaya gave for the next
+	// page (empty on the last page).
+	pageToken string
+	tokenHist []string
+	pageNum   int
+	nextPage  string
 	// page is the page this view built; it ties the view to the buffer page.
 	page *browser.Page
 }
@@ -185,11 +193,22 @@ func (a *app) mailMailboxes(ctx context.Context, mv *mailView, account string) e
 	return nil
 }
 
-// mailEnvelopes lists one page of a mailbox.
+// mailEnvelopes lists the first page of a mailbox and resets the paging
+// history.
 func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox string) error {
+	mv.tokenHist = nil
+	mv.pageNum = 1
+	mv.pageToken = ""
+	return a.mailEnvelopesAt(ctx, mv, account, mailbox, "")
+}
+
+// mailEnvelopesAt lists one page of a mailbox: token is the PageToken the
+// engine gave for it (empty for the first page).
+func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbox, token string) error {
 	page, err := mv.src.Envelopes(ctx, account, mail.ListOptions{
-		Mailbox:  mailbox,
-		PageSize: mailPageSize,
+		Mailbox:   mailbox,
+		PageSize:  mailPageSize,
+		PageToken: token,
 	})
 	if err != nil {
 		a.msg = err.Error()
@@ -204,17 +223,66 @@ func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox 
 	mv.level = mailEnvelopes
 	mv.account = account
 	mv.mailbox = mailbox
+	mv.pageToken = token
+	mv.nextPage = page.NextPage
 	count := len(page.Envelopes)
 	total := ""
 	if page.Total != nil {
 		total = fmt.Sprintf(" of %d", *page.Total)
 	}
 	msg := fmt.Sprintf("%d envelopes%s - Enter opens, r reloads, a next account", count, total)
-	if page.NextPage != "" {
-		msg += " (more pages)"
+	if mv.pageNum > 1 {
+		msg += fmt.Sprintf(", page %d", mv.pageNum)
 	}
-	a.showMail(mv, "Mail: "+mailbox+" ("+account+")", "mail:envelopes:"+account+":"+mailbox, rows, targets, msg)
+	if page.NextPage != "" {
+		msg += ", ] next page"
+	}
+	if len(mv.tokenHist) > 0 {
+		msg += ", [ page before"
+	}
+	title := "Mail: " + mailbox + " (" + account + ")"
+	if mv.pageNum > 1 {
+		title += fmt.Sprintf(", page %d", mv.pageNum)
+	}
+	a.showMail(mv, title, "mail:envelopes:"+account+":"+mailbox, rows, targets, msg)
 	return nil
+}
+
+// mailNextPage is ] on the envelope list: the page himalaya's nextPage token
+// names. The token of the current page goes onto the history, so [ comes back.
+func (a *app) mailNextPage(ctx context.Context, mv *mailView) error {
+	if mv.level != mailEnvelopes {
+		return nil
+	}
+	if mv.nextPage == "" {
+		a.msg = "no more pages"
+		return nil
+	}
+	token := mv.nextPage
+	mv.tokenHist = append(mv.tokenHist, mv.pageToken)
+	mv.pageNum++
+	if err := a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, token); err != nil {
+		mv.tokenHist = mv.tokenHist[:len(mv.tokenHist)-1]
+		mv.pageNum--
+		return err
+	}
+	return nil
+}
+
+// mailPrevPage is [ on the envelope list: the page before, from the token
+// history.
+func (a *app) mailPrevPage(ctx context.Context, mv *mailView) error {
+	if mv.level != mailEnvelopes {
+		return nil
+	}
+	if len(mv.tokenHist) == 0 {
+		a.msg = "first page"
+		return nil
+	}
+	token := mv.tokenHist[len(mv.tokenHist)-1]
+	mv.tokenHist = mv.tokenHist[:len(mv.tokenHist)-1]
+	mv.pageNum--
+	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, token)
 }
 
 // envelopeRow is one list line: date, sender, subject and the marks a reader
@@ -571,7 +639,7 @@ func (a *app) saveAttachmentFile(ctx context.Context, mv *mailView, partID, path
 // flag that was just changed shows in the list.
 func (a *app) mailBackToEnvelopes(ctx context.Context, mv *mailView) error {
 	mv.msg = nil
-	return a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox)
+	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken)
 }
 
 // mailReload is r on a mail page: the same level again from the engine.
@@ -582,7 +650,7 @@ func (a *app) mailReload(ctx context.Context, mv *mailView) error {
 	case mailMailboxes:
 		return a.mailMailboxes(ctx, mv, mv.account)
 	case mailEnvelopes:
-		return a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox)
+		return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken)
 	case mailMessage:
 		if mv.msg != nil {
 			return a.mailRead(ctx, mv, mailRow{account: mv.account, mailbox: mv.mailbox, id: mv.msg.Envelope.ID})

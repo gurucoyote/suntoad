@@ -27,6 +27,8 @@ type fakeMailSource struct {
 	downloadErr error
 	sendErr     error
 	sentRaw     []byte
+	tokenPages  map[string]mail.Page
+	tokenCalls  []string
 	flagCalls   []string
 	calls       []string
 }
@@ -42,7 +44,16 @@ func (f *fakeMailSource) Mailboxes(_ context.Context, account string) ([]mail.Ma
 }
 
 func (f *fakeMailSource) Envelopes(_ context.Context, account string, opts mail.ListOptions) (mail.Page, error) {
-	f.calls = append(f.calls, "envelopes:"+account+":"+opts.Mailbox)
+	call := "envelopes:" + account + ":" + opts.Mailbox
+	if opts.PageToken != "" {
+		call += ":" + opts.PageToken
+		f.tokenCalls = append(f.tokenCalls, opts.PageToken)
+		if p, ok := f.tokenPages[opts.PageToken]; ok {
+			f.calls = append(f.calls, call)
+			return p, nil
+		}
+	}
+	f.calls = append(f.calls, call)
 	return f.pages[account+"/"+opts.Mailbox], nil
 }
 
@@ -465,6 +476,82 @@ func TestMailBackFromMessage(t *testing.T) {
 	last := src.calls[len(src.calls)-1]
 	if !strings.HasPrefix(last, "envelopes:work:INBOX") {
 		t.Fatalf("last engine call %q", last)
+	}
+}
+
+// TestMailPaging: ] follows nextPage with its token, [ goes back through the
+// token history, r reloads the page in front and B from a message keeps it.
+func TestMailPaging(t *testing.T) {
+	src := testSource()
+	src.pages["work/INBOX"] = mail.Page{
+		Envelopes: []mail.Envelope{{ID: "101", Subject: "Page one"}},
+		NextPage:  "tok-2",
+		Total:     intPtr(60),
+	}
+	src.tokenPages = map[string]mail.Page{
+		"tok-2": {
+			Envelopes: []mail.Envelope{{ID: "102", Subject: "Page two"}},
+			NextPage:  "tok-3",
+			Total:     intPtr(60),
+		},
+		"tok-3": {
+			Envelopes: []mail.Envelope{{ID: "103", Subject: "Page three"}},
+			Total:     intPtr(60),
+		},
+	}
+	src.messages = map[string]mail.Message{"103": sampleMessage()}
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if !strings.Contains(a.msg, "] next page") || mv.nextPage != "tok-2" {
+		t.Fatalf("first page: msg %q next %q", a.msg, mv.nextPage)
+	}
+	press(a, '[')
+	if !strings.Contains(a.msg, "first page") {
+		t.Fatalf("[ on first page: %q", a.msg)
+	}
+	press(a, ']')
+	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page two") {
+		t.Fatalf("after ]: token %q page %d page %q", mv.pageToken, mv.pageNum, mailPageText(a))
+	}
+	if a.page.Title != "Mail: INBOX (work), page 2" {
+		t.Fatalf("title on page 2 = %q", a.page.Title)
+	}
+	if !strings.Contains(a.msg, "page 2") || !strings.Contains(a.msg, "] next page") || !strings.Contains(a.msg, "[ page before") {
+		t.Fatalf("status on page 2 = %q", a.msg)
+	}
+	press(a, ']')
+	if mv.pageToken != "tok-3" || mv.nextPage != "" {
+		t.Fatalf("after second ]: token %q next %q msg %q", mv.pageToken, mv.nextPage, a.msg)
+	}
+	press(a, ']')
+	if !strings.Contains(a.msg, "no more pages") {
+		t.Fatalf("] on last page: %q", a.msg)
+	}
+	// r reloads the page in front with its token.
+	before := len(src.tokenCalls)
+	press(a, 'r')
+	if len(src.tokenCalls) == before || src.tokenCalls[len(src.tokenCalls)-1] != "tok-3" {
+		t.Fatalf("r did not use the page token: %v", src.tokenCalls)
+	}
+	// Enter opens a message; q returns to the same page.
+	a.view.CursorRow = 1
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailMessage {
+		t.Fatalf("did not open the message, level %d", mv.level)
+	}
+	press(a, 'q')
+	if mv.level != mailEnvelopes || mv.pageToken != "tok-3" || mv.pageNum != 3 {
+		t.Fatalf("after q: level %d token %q page %d", mv.level, mv.pageToken, mv.pageNum)
+	}
+	press(a, '[')
+	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page two") {
+		t.Fatalf("after [: token %q page %d", mv.pageToken, mv.pageNum)
 	}
 }
 

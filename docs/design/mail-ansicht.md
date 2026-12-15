@@ -190,6 +190,15 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   beim Senden (keine save-copy-Konfiguration). Keine Geheimnisse, Tokens oder
   echten Adressen im Baum oder in Fixtures (Grep leer; Fixtures nur
   example.org); `go test ./...`, `go vet ./...`, `scripts/build.sh` grün.
+- suntoad-4lp (2026-12-15): Seitenblättern in der Envelope-Liste. `:mbox`
+  holt die erste Seite (50 Envelopes); die Statuszeile nennt `] next page`
+  und `[ page before` mit der Seitenzahl, der Titel trägt `page N` ab Seite 2.
+  `]` folgt `nextPage` mit `PageToken`, legt den Token der alten Seite auf
+  den Verlauf, `[` geht zurück; `r` lädt die Seite in der Ansicht neu, `B`
+  und `q` aus der Nachricht kehren auf dieselbe Seite zurück, `:mbox` beginnt
+  wieder auf Seite 1. Am echten Konto read-only mit `PageSize: 2` geprüft:
+  `nextPage` gesetzt, Seite 2 liefert andere IDs; Test `TestMailPaging` mit
+  Fake-Quelle.
 
 ## Aufgaben
 
@@ -245,8 +254,6 @@ Stand 2026-12-15: Aufgaben 1 bis 7 sind umgesetzt und abgenommen.
 - Gmail-Einschränkungen des Backends: `answered`/`draft` keine Flags,
   Sortierung nur auf der geholten Seite, Suche ohne Prefix, `hasAttachment`
   im Listing `null`.
-- Seitenblättern fehlt in der UI: `:mbox` holt 50 Envelopes; sagt himalaya
-  `nextPage`, steht "(more pages)" da, aber kein Befehl holt die nächste Seite.
 - Suchen, Verschieben und Löschen liegen im Adapter (`Source.Envelopes` mit
   Query, `Move`, `Delete`), haben aber noch keine Tasten oder Befehle im
   Mail-Puffer.

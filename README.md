@@ -151,6 +151,7 @@ Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
     :mbox INBOX        die Envelopes (50 je Seite) im Konto in Ansicht
     :mbox <konto> <postfach>   beides genannt
     r  neu laden       a  nächstes Konto       q  Mail-Puffer schließen
+    ]  nächste Seite   [  Seite davor
 
 In der Nachricht: Enter liest (Kopfblock, Text; reine HTML-Mail über
 internal/htmlmd als Text, keine fremden Abrufe; Anhangszeilen), `u` setzt oder

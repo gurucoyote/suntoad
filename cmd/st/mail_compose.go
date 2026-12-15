@@ -429,6 +429,22 @@ func (a *app) mailKey(k keymap.Key) bool {
 	case 'n':
 		a.startCompose(a.curCtx, composeNew, mv.account, mv, nil)
 		return true
+	case ']':
+		if mv.level != mailEnvelopes {
+			return false
+		}
+		if err := a.mailNextPage(a.curCtx, mv); err != nil {
+			a.msg = err.Error()
+		}
+		return true
+	case '[':
+		if mv.level != mailEnvelopes {
+			return false
+		}
+		if err := a.mailPrevPage(a.curCtx, mv); err != nil {
+			a.msg = err.Error()
+		}
+		return true
 	}
 	return false
 }
