@@ -161,7 +161,12 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Rune('R'), a.toggleSource)
 	// Ctrl-Z hands the terminal back and stops the process; fg brings it back.
 	bindErr(keymap.Key{Code: keymap.KeyRune, Rune: 'z', Mod: keymap.ModCtrl}, a.suspend)
-	bindErr(keymap.Rune('B'), func() error { return a.back(a.curCtx) })
+	bindErr(keymap.Rune('B'), func() error {
+		if mv := a.mailHere(); mv != nil && mv.level == mailMessage {
+			return a.mailBackToEnvelopes(a.curCtx, mv)
+		}
+		return a.back(a.curCtx)
+	})
 	bindErr(keymap.Rune('F'), func() error { return a.forward(a.curCtx) })
 	bindErr(keymap.Rune('o'), a.readImage)
 	bindErr(keymap.Rune('r'), func() error {
@@ -170,10 +175,15 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		}
 		return a.morePages()
 	})
-	// q closes the mail buffer; elsewhere it is not ours.
+	// q on a message goes back to the envelope list, elsewhere it closes the
+	// mail buffer; outside mail it is not ours.
 	km.Bind(keymap.ModeNormal, keymap.Rune('q'), func(int) (bool, error) {
-		if a.mailHere() == nil {
+		mv := a.mailHere()
+		if mv == nil {
 			return false, nil
+		}
+		if mv.level == mailMessage {
+			return true, a.mailBackToEnvelopes(a.curCtx, mv)
 		}
 		a.mailClose()
 		return true, nil

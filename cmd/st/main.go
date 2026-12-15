@@ -897,6 +897,9 @@ func (a *app) dispatch(ev *tcell.EventKey) {
 	if a.insertMode() && a.insertKey(k) {
 		return
 	}
+	if a.mailMessageKey(k) {
+		return
+	}
 	if a.edit != nil && k.Code == keymap.KeyEsc {
 		// The keymap keeps Esc out of the tables (it cancels sequences), so edit
 		// mode takes it here: a selection goes first, then the editor.
@@ -1274,6 +1277,12 @@ func (a *app) escape(ctx context.Context) {
 		a.msg = ""
 		return
 	}
+	if mv := a.mailHere(); mv != nil && mv.level == mailMessage {
+		if err := a.mailBackToEnvelopes(ctx, mv); err != nil {
+			a.msg = err.Error()
+		}
+		return
+	}
 	if !a.page.Built || len(a.hist) == 0 {
 		return
 	}
@@ -1421,7 +1430,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"msg", "new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
+	"mail", "mbox", "msg", "new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "savePdf", "status",
 }

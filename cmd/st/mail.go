@@ -7,11 +7,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
+	"github.com/gurucoyote/suntoad/internal/ui/prompt"
+	"github.com/gurucoyote/suntoad/keymap"
 )
 
 type mailLevel int
@@ -20,14 +25,17 @@ const (
 	mailAccounts mailLevel = iota
 	mailMailboxes
 	mailEnvelopes
+	mailMessage
 )
 
-// mailRow is what Enter does on the line under the cursor: the account, the
-// mailbox and (for an envelope) the message id.
+// mailRow is what Enter (or s on an attachment) does on the line under the
+// cursor: the account, the mailbox, the message id and, for an attachment
+// line, the MIME part id.
 type mailRow struct {
 	account string
 	mailbox string
 	id      string
+	part    string
 }
 
 // mailView is the state of the mail page in front: which account and mailbox
@@ -38,6 +46,8 @@ type mailView struct {
 	mailbox string
 	level   mailLevel
 	rows    map[int]mailRow
+	// msg is the message shown on the message level (suntoad-eb6.5).
+	msg *mail.Message
 	// page is the page this view built; it ties the view to the buffer page.
 	page *browser.Page
 }
@@ -300,10 +310,298 @@ func (a *app) mailEnter(ctx context.Context, mv *mailView) error {
 	case mailMailboxes:
 		return a.mailEnvelopes(ctx, mv, row.account, row.mailbox)
 	case mailEnvelopes:
-		a.msg = "reading a message comes with suntoad-eb6.5"
-		return nil
+		return a.mailRead(ctx, mv, row)
 	}
 	return nil
+}
+
+// mailRead fetches one message and shows it with its headers, body and
+// attachments.
+func (a *app) mailRead(ctx context.Context, mv *mailView, row mailRow) error {
+	msg, err := mv.src.Read(ctx, row.account, row.mailbox, row.id)
+	if err != nil {
+		a.msg = err.Error()
+		return err
+	}
+	mv.account, mv.mailbox = row.account, row.mailbox
+	mv.msg = &msg
+	a.renderMessage(mv)
+	return nil
+}
+
+// renderMessage lays one message out: a heading with the subject, the header
+// block, attachment lines, then the body text (HTML through internal/htmlmd
+// when there is no plain text). Every attachment line points at its MIME part
+// so s saves what the cursor is on.
+func (a *app) renderMessage(mv *mailView) {
+	msg := mv.msg
+	headers := msg.Headers
+	if len(headers.From) == 0 {
+		headers.From = msg.Envelope.From
+	}
+	if len(headers.To) == 0 {
+		headers.To = msg.Envelope.To
+	}
+	subject := headers.Subject
+	if strings.TrimSpace(subject) == "" {
+		subject = msg.Envelope.Subject
+	}
+	if strings.TrimSpace(subject) == "" {
+		subject = "(no subject)"
+	}
+	cols := a.pageWidth()
+	lines := []browser.Line{{Text: subject, Heading: 1}}
+	mapping := make(map[int]mailRow)
+	addLine := func(text string) {
+		for _, w := range wrap(text, cols) {
+			lines = append(lines, browser.Line{Text: w, Field: -1})
+		}
+	}
+	if s := joinAddresses(headers.From); s != "" {
+		addLine("From: " + s)
+	}
+	if s := joinAddresses(headers.To); s != "" {
+		addLine("To: " + s)
+	}
+	if s := joinAddresses(headers.Cc); s != "" {
+		addLine("Cc: " + s)
+	}
+	if !headers.Date.IsZero() || !msg.Envelope.Date.IsZero() {
+		d := headers.Date
+		if d.IsZero() {
+			d = msg.Envelope.Date
+		}
+		addLine("Date: " + d.Local().Format("2006-01-02 15:04"))
+	}
+	attachments := messageAttachments(msg)
+	addLine(fmt.Sprintf("Attachments: %d", len(attachments)))
+	for _, part := range attachments {
+		name := part.Filename
+		if strings.TrimSpace(name) == "" {
+			name = "(unnamed)"
+		}
+		mime := part.MIME
+		if mime == "" {
+			mime = "unknown"
+		}
+		addLine(fmt.Sprintf("  %s (%s, %s)", name, mime, humanSize(part.Size)))
+		// The line just added is the last one of this attachment's wrap.
+		if len(lines) > 0 {
+			mapping[len(lines)-1] = mailRow{account: mv.account, mailbox: mv.mailbox, id: msg.Envelope.ID, part: part.ID}
+		}
+	}
+	body := msg.Text
+	if strings.TrimSpace(body) == "" && strings.TrimSpace(msg.HTML) != "" {
+		body = htmlmd.Convert(msg.HTML)
+	}
+	lines = append(lines, browser.Line{Text: "", Field: -1})
+	if strings.TrimSpace(body) == "" {
+		addLine("(no text body)")
+	} else {
+		for _, src := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+			if strings.TrimSpace(src) == "" {
+				lines = append(lines, browser.Line{Text: "", Field: -1})
+				continue
+			}
+			addLine(src)
+		}
+	}
+	heading := "Mail: " + subject
+	p := browser.BuiltPage(heading, lines)
+	p.URL = "mail:message:" + mv.account + ":" + mv.mailbox + ":" + msg.Envelope.ID
+	mv.level = mailMessage
+	mv.rows = mapping
+	mv.page = p
+	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
+		a.bufs[a.cur].mail = mv
+	}
+	a.setPage(p)
+	if len(lines) > 1 {
+		a.view.CursorRow = 1
+		a.view.EnsureBounds()
+	}
+	hint := "u read, ! flag, s save attachment, B back"
+	if mailHasFlag(msg.Envelope.Flags, "seen") {
+		hint = "read - " + hint
+	} else {
+		hint = "unread - " + hint
+	}
+	a.msg = hint
+}
+
+func messageAttachments(msg *mail.Message) []mail.Part {
+	out := make([]mail.Part, 0)
+	for _, p := range msg.Parts {
+		if p.Role == "attachment" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func joinAddresses(addrs []mail.Address) string {
+	parts := make([]string, 0, len(addrs))
+	for _, a := range addrs {
+		switch {
+		case a.Name != "" && a.Email != "":
+			parts = append(parts, a.Name+" <"+a.Email+">")
+		case a.Email != "":
+			parts = append(parts, a.Email)
+		case a.Name != "":
+			parts = append(parts, a.Name)
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// humanSize formats a byte count for a reader: decimal, with a comma.
+func humanSize(n int) string {
+	if n < 1000 {
+		return fmt.Sprintf("%d B", n)
+	}
+	units := []string{"KB", "MB", "GB"}
+	v := float64(n) / 1000
+	unit := 0
+	for v >= 1000 && unit < len(units)-1 {
+		v /= 1000
+		unit++
+	}
+	s := fmt.Sprintf("%.1f %s", v, units[unit])
+	return strings.Replace(s, ".", ",", 1)
+}
+
+// mailHasFlag reports whether the flag list carries the IANA name (or its
+// backslash form).
+func mailHasFlag(flags []string, flag string) bool {
+	for _, f := range flags {
+		if strings.EqualFold(strings.TrimPrefix(f, "\\"), flag) {
+			return true
+		}
+	}
+	return false
+}
+
+// mailToggleFlag is u (!) on a message: the flag flips on the server, the
+// answer is shown and the page is drawn again with the new mark.
+func (a *app) mailToggleFlag(ctx context.Context, mv *mailView, flag string) error {
+	if mv.level != mailMessage || mv.msg == nil {
+		return nil
+	}
+	on := !mailHasFlag(mv.msg.Envelope.Flags, flag)
+	res, err := mv.src.SetFlag(ctx, mv.account, mv.mailbox, []string{mv.msg.Envelope.ID}, flag, on)
+	if err != nil {
+		a.msg = err.Error()
+		return err
+	}
+	if on {
+		mv.msg.Envelope.Flags = append(mv.msg.Envelope.Flags, flag)
+	} else {
+		kept := mv.msg.Envelope.Flags[:0]
+		for _, f := range mv.msg.Envelope.Flags {
+			if !strings.EqualFold(strings.TrimPrefix(f, "\\"), flag) {
+				kept = append(kept, f)
+			}
+		}
+		mv.msg.Envelope.Flags = kept
+	}
+	a.renderMessage(mv)
+	done := flag + " added"
+	if !on {
+		done = flag + " removed"
+	}
+	if res.Queued {
+		done += " (queued)"
+	}
+	a.msg = fmt.Sprintf("%s - %d changed", done, res.Count)
+	return nil
+}
+
+// mailSaveAttachment is s on a message: the attachment under the cursor (or
+// the only one) is saved under a path asked for; an existing file is never
+// overwritten.
+func (a *app) mailSaveAttachment(ctx context.Context, mv *mailView) {
+	if mv.level != mailMessage || mv.msg == nil {
+		return
+	}
+	row, has := mv.rows[a.view.CursorRow]
+	if !has || row.part == "" {
+		atts := messageAttachments(mv.msg)
+		if len(atts) != 1 {
+			a.msg = "put the cursor on an attachment line - s saves it"
+			return
+		}
+		row = mailRow{account: mv.account, mailbox: mv.mailbox, id: mv.msg.Envelope.ID, part: atts[0].ID}
+	}
+	path, ok := a.ask(prompt.PromptShell, "save to: ", nil)
+	path = strings.TrimSpace(path)
+	if !ok || path == "" {
+		return
+	}
+	n, err := a.saveAttachmentFile(ctx, mv, row.part, path)
+	if err != nil {
+		a.msg = err.Error()
+		return
+	}
+	a.msg = fmt.Sprintf("saved %s (%s)", path, humanSize(int(n)))
+}
+
+// saveAttachmentFile writes one part into path. O_EXCL is the promise that an
+// existing file stays untouched; a failed download leaves no half file behind.
+func (a *app) saveAttachmentFile(ctx context.Context, mv *mailView, partID, path string) (int64, error) {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return 0, fmt.Errorf("file exists, not overwritten: %s", path)
+		}
+		return 0, err
+	}
+	n, derr := mv.src.Download(ctx, mv.account, mv.mailbox, mv.msg.Envelope.ID, partID, f)
+	cerr := f.Close()
+	if derr != nil {
+		os.Remove(path)
+		return 0, derr
+	}
+	if cerr != nil {
+		os.Remove(path)
+		return 0, cerr
+	}
+	return n, nil
+}
+
+// mailBackToEnvelopes leaves the message and lists the mailbox again, so a
+// flag that was just changed shows in the list.
+func (a *app) mailBackToEnvelopes(ctx context.Context, mv *mailView) error {
+	mv.msg = nil
+	return a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox)
+}
+
+// mailMessageKey handles u, ! and s while a message is in front, before the
+// key table: ! is the jump to heading level 1 elsewhere and must keep that
+// meaning on every other page.
+func (a *app) mailMessageKey(k keymap.Key) bool {
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailMessage {
+		return false
+	}
+	if k.Code != keymap.KeyRune || k.Mod != keymap.ModNone {
+		return false
+	}
+	switch k.Rune {
+	case 'u':
+		if err := a.mailToggleFlag(a.curCtx, mv, "seen"); err != nil {
+			a.msg = err.Error()
+		}
+		return true
+	case '!':
+		if err := a.mailToggleFlag(a.curCtx, mv, "flagged"); err != nil {
+			a.msg = err.Error()
+		}
+		return true
+	case 's':
+		a.mailSaveAttachment(a.curCtx, mv)
+		return true
+	}
+	return false
 }
 
 // mailReload is r on a mail page: the same level again from the engine.
@@ -315,6 +613,10 @@ func (a *app) mailReload(ctx context.Context, mv *mailView) error {
 		return a.mailMailboxes(ctx, mv, mv.account)
 	case mailEnvelopes:
 		return a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox)
+	case mailMessage:
+		if mv.msg != nil {
+			return a.mailRead(ctx, mv, mailRow{account: mv.account, mailbox: mv.mailbox, id: mv.msg.Envelope.ID})
+		}
 	}
 	return nil
 }

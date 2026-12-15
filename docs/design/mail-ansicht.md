@@ -142,6 +142,22 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Tests mit Fake-`mail.Source` in `cmd/st/mail_test.go`; Gegenprobe im echten
   st per tmux (Konten -> Postfächer). `go test ./...`, `go vet ./...`,
   `scripts/build.sh` grün.
+- suntoad-eb6.5 (2026-12-15): Nachricht lesen in `cmd/st/mail.go`. Enter auf
+  einer Envelope öffnet die Nachricht: Betreff als Überschrift, Kopfblock
+  (From, To, Cc, Date, Attachments), Anhangszeilen (Name, Typ, Größe dezimal
+  mit Komma), dann Text; ohne Text wird HTML über `internal/htmlmd` als Text
+  gezeigt, keine fremden Abrufe. `s` speichert den Anhang unter der Zeile am
+  Cursor (bei genau einem Anhang auch ohne Cursor) nach Eingabe eines Pfades,
+  mit `O_EXCL` gegen Überschreiben und ohne halbe Datei bei Fehlern. `u`
+  setzt/entfernt seen, `!` flagged, Antwort und Zählung auf der Statuszeile,
+  Seite neu gezeichnet; `q`, `B` und Esc gehen zur Envelope-Liste zurück und
+  laden sie neu. `u`, `!`, `s` laufen in `dispatch` vor der Keymap, weil `!`
+  sonst der Sprung zu Überschrift 1 ist. Tests mit Fake-Quelle für Lesen,
+  reine HTML-Mail, Flags, Speichern (auch kein Überschreiben, kein Rest bei
+  Downloadfehler), `message-not-found` und Rückkehr. Abnahme an einer echten
+  Nachricht: `!` setzt flagged, `himalaya envelope list --json` zeigt es,
+  zweites `!` entfernt es wieder. `go test ./...`, `go vet ./...`,
+  `scripts/build.sh` grün.
 
 ## Aufgaben
 

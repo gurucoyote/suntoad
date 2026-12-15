@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,10 +18,15 @@ import (
 // mail buffer calls are filled in.
 type fakeMailSource struct {
 	mail.Source
-	accounts []mail.Account
-	boxes    map[string][]mail.Mailbox
-	pages    map[string]mail.Page
-	calls    []string
+	accounts    []mail.Account
+	boxes       map[string][]mail.Mailbox
+	pages       map[string]mail.Page
+	messages    map[string]mail.Message
+	downloads   map[string][]byte
+	readErr     error
+	downloadErr error
+	flagCalls   []string
+	calls       []string
 }
 
 func (f *fakeMailSource) Accounts(context.Context) ([]mail.Account, error) {
@@ -36,8 +44,26 @@ func (f *fakeMailSource) Envelopes(_ context.Context, account string, opts mail.
 	return f.pages[account+"/"+opts.Mailbox], nil
 }
 
-func (f *fakeMailSource) Download(context.Context, string, string, string, string, io.Writer) (int64, error) {
-	return 0, nil
+func (f *fakeMailSource) Read(_ context.Context, account, mailbox, id string) (mail.Message, error) {
+	f.calls = append(f.calls, "read:"+id)
+	if f.readErr != nil {
+		return mail.Message{}, f.readErr
+	}
+	return f.messages[id], nil
+}
+
+func (f *fakeMailSource) SetFlag(_ context.Context, account, mailbox string, ids []string, flag string, on bool) (mail.FlagResult, error) {
+	f.flagCalls = append(f.flagCalls, fmt.Sprintf("%s:%s:%t", strings.Join(ids, ","), flag, on))
+	return mail.FlagResult{Count: len(ids), Flags: []string{flag}}, nil
+}
+
+func (f *fakeMailSource) Download(_ context.Context, account, mailbox, id, partID string, w io.Writer) (int64, error) {
+	f.calls = append(f.calls, "download:"+partID)
+	if f.downloadErr != nil {
+		return 0, f.downloadErr
+	}
+	n, err := w.Write(f.downloads[partID])
+	return int64(n), err
 }
 
 // mailTestApp is the smallest app with one buffer whose page can become a mail
@@ -233,4 +259,205 @@ func mailPageText(a *app) string {
 		out[i] = string(l)
 	}
 	return strings.Join(out, "\n")
+}
+
+// readApp opens work/INBOX and returns the app with the cursor on the first
+// envelope, ready for Enter.
+func readApp(t *testing.T) (*app, *fakeMailSource) {
+	t.Helper()
+	src := testSource()
+	src.messages = map[string]mail.Message{}
+	src.downloads = map[string][]byte{}
+	a := mailTestApp(t, src)
+	if err := a.mailCommand(context.Background(), "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailEnvelopes {
+		t.Fatalf("not on the envelope list: %+v", mv)
+	}
+	a.view.CursorRow = 1
+	return a, src
+}
+
+func sampleMessage() mail.Message {
+	return mail.Message{
+		Envelope: mail.Envelope{ID: "101", Subject: "Hello"},
+		Headers: mail.Headers{
+			From:    []mail.Address{{Name: "Alice", Email: "alice@example.org"}},
+			To:      []mail.Address{{Name: "Bob", Email: "bob@example.org"}},
+			Cc:      []mail.Address{{Name: "Carol", Email: "carol@example.org"}},
+			Subject: "Hello",
+			Date:    time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local),
+		},
+		Text: "Hello body",
+		Parts: []mail.Part{
+			{ID: "1", Role: "body", MIME: "text/plain"},
+			{ID: "2", Role: "attachment", MIME: "text/plain", Filename: "note.txt", Size: 1234},
+		},
+	}
+}
+
+// TestMailReadMessage: Enter on an envelope shows the header block, the
+// attachments and the plain text body.
+func TestMailReadMessage(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	src.messages["101"] = msg
+	ctx := context.Background()
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailMessage || mv.msg == nil {
+		t.Fatalf("not on the message: %+v", mv)
+	}
+	text := mailPageText(a)
+	for _, want := range []string{
+		"From: Alice <alice@example.org>",
+		"To: Bob <bob@example.org>",
+		"Cc: Carol <carol@example.org>",
+		"Date: 2026-12-15 12:00",
+		"Attachments: 1",
+		"note.txt (text/plain, 1,2 KB)",
+		"Hello body",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("message page lacks %q:\n%s", want, text)
+		}
+	}
+}
+
+// TestMailHtmlOnlyUsesHTMLMD: a message with only HTML shows readable text, no
+// markup and no fetched resources.
+func TestMailHtmlOnlyUsesHTMLMD(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	msg.Text = ""
+	msg.HTML = `<html><body><p>Hi <b>there</b></p><img src="http://example.org/x.png"></body></html>`
+	src.messages["101"] = msg
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	text := mailPageText(a)
+	if !strings.Contains(text, "Hi") || !strings.Contains(text, "there") {
+		t.Fatalf("HTML body not converted:\n%s", text)
+	}
+	if strings.Contains(text, "<p>") || strings.Contains(text, "<img") {
+		t.Fatalf("markup leaked:\n%s", text)
+	}
+}
+
+// TestMailFlagsToggle: u flips seen and ! flips flagged on the server; the
+// answer shows on the status line and the page is drawn again.
+func TestMailFlagsToggle(t *testing.T) {
+	a, src := readApp(t)
+	src.messages["101"] = sampleMessage()
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	press(a, 'u')
+	if len(src.flagCalls) != 1 || src.flagCalls[0] != "101:seen:true" {
+		t.Fatalf("u calls %v", src.flagCalls)
+	}
+	if !mailHasFlag(mv.msg.Envelope.Flags, "seen") || !strings.Contains(a.msg, "seen added") {
+		t.Fatalf("after u: flags %v msg %q", mv.msg.Envelope.Flags, a.msg)
+	}
+	press(a, 'u')
+	if src.flagCalls[1] != "101:seen:false" || mailHasFlag(mv.msg.Envelope.Flags, "seen") {
+		t.Fatalf("second u: calls %v flags %v", src.flagCalls, mv.msg.Envelope.Flags)
+	}
+	press(a, '!')
+	if src.flagCalls[2] != "101:flagged:true" || !mailHasFlag(mv.msg.Envelope.Flags, "flagged") {
+		t.Fatalf("!: calls %v flags %v", src.flagCalls, mv.msg.Envelope.Flags)
+	}
+}
+
+// TestMailSaveAttachment: s saves the attachment under the cursor and never
+// overwrites an existing file; a failed download leaves no file.
+func TestMailSaveAttachment(t *testing.T) {
+	a, src := readApp(t)
+	src.messages["101"] = sampleMessage()
+	src.downloads["2"] = []byte("attachment bytes")
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "note.txt")
+	n, err := a.saveAttachmentFile(context.Background(), mv, "2", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != int64(len("attachment bytes")) {
+		t.Fatalf("wrote %d bytes", n)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "attachment bytes" {
+		t.Fatalf("file content %q, err %v", got, err)
+	}
+	if _, err := a.saveAttachmentFile(context.Background(), mv, "2", path); err == nil || !strings.Contains(err.Error(), "not overwritten") {
+		t.Fatalf("second save: err %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "attachment bytes" {
+		t.Fatalf("existing file changed to %q", got)
+	}
+	src.downloadErr = fmt.Errorf("download failed")
+	failed := filepath.Join(dir, "failed.bin")
+	if _, err := a.saveAttachmentFile(context.Background(), mv, "2", failed); err == nil {
+		t.Fatal("download failure not reported")
+	}
+	if _, err := os.Stat(failed); !os.IsNotExist(err) {
+		t.Fatalf("failed download left a file: %v", err)
+	}
+}
+
+// TestMailReadNotFound: a message the engine cannot find leaves the list in
+// place and shows the error code.
+func TestMailReadNotFound(t *testing.T) {
+	a, src := readApp(t)
+	src.readErr = &mail.Error{Code: "message-not-found", Message: "no such message"}
+	err := a.follow(context.Background())
+	if err == nil {
+		t.Fatal("missing message reported no error")
+	}
+	if !strings.Contains(a.msg, "message-not-found") {
+		t.Fatalf("status line %q", a.msg)
+	}
+	if mv := a.mailHere(); mv == nil || mv.level != mailEnvelopes {
+		t.Fatalf("left the envelope list: %+v", mv)
+	}
+}
+
+// TestMailBackFromMessage: q on a message returns to the envelope list and
+// asks the engine again, so a changed flag shows.
+func TestMailBackFromMessage(t *testing.T) {
+	a, src := readApp(t)
+	src.messages["101"] = sampleMessage()
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	press(a, 'q')
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailEnvelopes {
+		t.Fatalf("after q: %+v", mv)
+	}
+	if mv.msg != nil {
+		t.Fatal("message kept after going back")
+	}
+	last := src.calls[len(src.calls)-1]
+	if !strings.HasPrefix(last, "envelopes:work:INBOX") {
+		t.Fatalf("last engine call %q", last)
+	}
+}
+
+// TestHumanSize: decimal, with a comma.
+func TestHumanSize(t *testing.T) {
+	cases := map[int]string{999: "999 B", 1000: "1,0 KB", 1234: "1,2 KB", 1500000: "1,5 MB"}
+	for in, want := range cases {
+		if got := humanSize(in); got != want {
+			t.Errorf("humanSize(%d) = %q, want %q", in, got, want)
+		}
+	}
 }
