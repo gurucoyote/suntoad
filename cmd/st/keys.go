@@ -164,7 +164,20 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bindErr(keymap.Rune('B'), func() error { return a.back(a.curCtx) })
 	bindErr(keymap.Rune('F'), func() error { return a.forward(a.curCtx) })
 	bindErr(keymap.Rune('o'), a.readImage)
-	bindErr(keymap.Rune('r'), a.morePages)
+	bindErr(keymap.Rune('r'), func() error {
+		if mv := a.mailHere(); mv != nil {
+			return a.mailReload(a.curCtx, mv)
+		}
+		return a.morePages()
+	})
+	// q closes the mail buffer; elsewhere it is not ours.
+	km.Bind(keymap.ModeNormal, keymap.Rune('q'), func(int) (bool, error) {
+		if a.mailHere() == nil {
+			return false, nil
+		}
+		a.mailClose()
+		return true, nil
+	})
 
 	// d asks once and deletes on the second press, only on a page the browser
 	// built itself (the history, the help). On a fetched page it says where it
@@ -196,6 +209,9 @@ func (a *app) buildKeymap() *keymap.Keymap {
 
 	// a on the session list shows every directory instead of the current one.
 	km.Bind(keymap.ModeNormal, keymap.Rune('a'), func(int) (bool, error) {
+		if mv := a.mailHere(); mv != nil {
+			return true, a.mailNextAccount(a.curCtx, mv)
+		}
 		if a.pick == nil {
 			return false, nil
 		}

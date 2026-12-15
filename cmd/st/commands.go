@@ -252,6 +252,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "sl", "status":
 		a.showMessages()
 		return false, nil
+	case "mail":
+		return false, a.mailCommand(ctx, rest)
+	case "mbox", "mailbox":
+		return false, a.mboxCommand(ctx, rest)
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -597,6 +601,8 @@ func helpPage() *browser.Page {
 		":y [a-z] file    write the selection (V) to a file",
 		":pa [a-z] file   append a register to a file (p inserts it in the editor)",
 		":pandoc [full]   whether pandoc is there and which formats it reads",
+		":mail [account]  mail: accounts, or the mailboxes of one account",
+		":mbox <name>     the envelopes of a mailbox in the mail view",
 		":cdp [on|off]    read the page with the headless browser (obscura), or",
 		"                 back to this one; without a word it toggles",
 		":sh [command]    a shell buffer: external programs, their output as a page;",

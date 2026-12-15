@@ -53,6 +53,10 @@ type buffer struct {
 	// shared is set by :share; only shared buffers serve MCP tools
 	// (suntoad-7vo).
 	shared bool
+	// mail is the mail view shown in this buffer, or nil when the page is not
+	// a mail page. Its page pointer ties it to a.bufs[cur].page: any other
+	// page that arrives here clears it (suntoad-eb6).
+	mail *mailView
 }
 
 // conversation is one agent session living in a buffer: what is on screen and
@@ -161,6 +165,11 @@ func (a *app) switchTo(i int) {
 		return
 	}
 	a.saveBuffer()
+	a.restoreBuffer(i)
+}
+
+// restoreBuffer makes buffer i the one in front and lays its page out again.
+func (a *app) restoreBuffer(i int) {
 	a.cur = i
 	b := a.bufs[i]
 	// Point at this buffer's conversation, or at nothing if it has none: the

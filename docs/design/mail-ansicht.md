@@ -132,6 +132,16 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Fixtures in `testdata`, example.org), ohne Netz. Gegenprobe am echten v3:
   Konten, 24 Gmail-Mailboxen, Envelopes, Lesen einer Nachricht (Längen und
   Teile), `go test ./internal/mail/` grün.
+- suntoad-eb6.4 (2026-12-15): Mail-Puffer in `cmd/st/mail.go`: `:mail [account]`
+  listet Konten oder Postfächer, `:mbox <name>` die Envelopes (50 je Seite),
+  Enter steigt eine Ebene tiefer (Konto -> Postfach -> Nachricht, Letzteres
+  folgt mit eb6.5), `r` lädt die Ebene neu, `a` geht zum nächsten Konto, `q`
+  schließt den Mail-Puffer (letzter Puffer: Hinweis auf `:q`). Seiten sind
+  `browser.BuiltPage` mit URL `mail:...`; die Zeilen-Zuordnung liegt in
+  `mailView`, am Buffer, und wird bei jeder anderen Seite fallen gelassen.
+  Tests mit Fake-`mail.Source` in `cmd/st/mail_test.go`; Gegenprobe im echten
+  st per tmux (Konten -> Postfächer). `go test ./...`, `go vet ./...`,
+  `scripts/build.sh` grün.
 
 ## Aufgaben
 

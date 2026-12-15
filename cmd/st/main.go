@@ -719,12 +719,17 @@ func (a *app) setPage(p *browser.Page) {
 		a.disp.SetMode(keymap.ModeNormal)
 	}
 	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
-		a.bufs[a.cur].page = p
-		a.bufs[a.cur].mod = fileMod(p)
+		b := a.bufs[a.cur]
+		// A mail view belongs to its own page; any other page clears it.
+		if b.mail != nil && b.mail.page != p {
+			b.mail = nil
+		}
+		b.page = p
+		b.mod = fileMod(p)
 		if p.URL != "" {
 			// A page the browser made itself (:ls, :sl, the help) has no
 			// address and must not rename the buffer.
-			a.bufs[a.cur].name = bufferName(p)
+			b.name = bufferName(p)
 		}
 	}
 	a.view.Lines = p.Runes()
@@ -1228,6 +1233,9 @@ func (a *app) follow(ctx context.Context) error {
 	if a.bufferListPage != nil && a.page == a.bufferListPage {
 		a.switchTo(a.view.CursorRow)
 		return nil
+	}
+	if mv := a.mailHere(); mv != nil {
+		return a.mailEnter(ctx, mv)
 	}
 	if a.listEnter() {
 		return nil
