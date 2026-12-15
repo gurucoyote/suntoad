@@ -57,6 +57,8 @@ type buffer struct {
 	// a mail page. Its page pointer ties it to a.bufs[cur].page: any other
 	// page that arrives here clears it (suntoad-eb6).
 	mail *mailView
+	// compose is set on a mail compose buffer (:send uses it).
+	compose *mailCompose
 }
 
 // conversation is one agent session living in a buffer: what is on screen and

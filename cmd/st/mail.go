@@ -16,7 +16,6 @@ import (
 	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
 	"github.com/gurucoyote/suntoad/internal/ui/prompt"
-	"github.com/gurucoyote/suntoad/keymap"
 )
 
 type mailLevel int
@@ -573,35 +572,6 @@ func (a *app) saveAttachmentFile(ctx context.Context, mv *mailView, partID, path
 func (a *app) mailBackToEnvelopes(ctx context.Context, mv *mailView) error {
 	mv.msg = nil
 	return a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox)
-}
-
-// mailMessageKey handles u, ! and s while a message is in front, before the
-// key table: ! is the jump to heading level 1 elsewhere and must keep that
-// meaning on every other page.
-func (a *app) mailMessageKey(k keymap.Key) bool {
-	mv := a.mailHere()
-	if mv == nil || mv.level != mailMessage {
-		return false
-	}
-	if k.Code != keymap.KeyRune || k.Mod != keymap.ModNone {
-		return false
-	}
-	switch k.Rune {
-	case 'u':
-		if err := a.mailToggleFlag(a.curCtx, mv, "seen"); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case '!':
-		if err := a.mailToggleFlag(a.curCtx, mv, "flagged"); err != nil {
-			a.msg = err.Error()
-		}
-		return true
-	case 's':
-		a.mailSaveAttachment(a.curCtx, mv)
-		return true
-	}
-	return false
 }
 
 // mailReload is r on a mail page: the same level again from the engine.

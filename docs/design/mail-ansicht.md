@@ -158,6 +158,24 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Nachricht: `!` setzt flagged, `himalaya envelope list --json` zeigt es,
   zweites `!` entfernt es wieder. `go test ./...`, `go vet ./...`,
   `scripts/build.sh` grün.
+- suntoad-eb6.6 (2026-12-15): Schreiben, Antworten, Weiterleiten in
+  `cmd/st/mail_compose.go`. `n` neu, `R` antworten, `F` weiterleiten öffnen
+  eine Vorlage (From, To, Cc, Subject, Leerzeile, Text; Antwort zitiert mit
+  `> `, Betreff `Re:`, Weiterleitung mit Original-Kopfblock und `Fwd:`) im
+  vorhandenen Editor-Puffer. `:send` liest die Kopfzeilen zurück (Adressen
+  über `net/mail`, Subject RFC-2047), füllt ein leeres From über
+  `Source.Sender` (der Adapter fragt `himalaya message compose --json`, weil
+  `account list` keine Adresse trägt), baut mit `mail.BuildMessage`
+  (`internal/mail/rfc5322.go`) die RFC-5322-Nachricht mit CRLF, Date,
+  Message-ID und UTF-8-Text und fragt einmal; nur `y` schickt. Receipt (id,
+  sent, saved, queued, errors) oder Fehlercode auf der Statuszeile, der
+  Compose-Puffer schließt sich danach. `n`, `R`, `F` laufen wie `u`, `!`, `s`
+  vor der Keymap. Tests: Vorlagen (Re:/Fwd:, Kopfzeilen, Zitat, HTML-Zitat),
+  Kopfzeilen-Parser samt Fehlern, BuildMessage-Roundtrip, Senden mit
+  Bestätigung, Receipt, `recipient-refused`, Compose-Tasten. Abnahme echt:
+  Testmail an das eigene Konto gesendet und in himalaya gesehen, Antwort mit
+  Zitat gesendet und als `Re:` mit `>`-Zitat in himalaya gelesen.
+  `go test ./...`, `go vet ./...`, `scripts/build.sh` grün.
 
 ## Aufgaben
 

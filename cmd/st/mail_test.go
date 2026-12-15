@@ -25,6 +25,8 @@ type fakeMailSource struct {
 	downloads   map[string][]byte
 	readErr     error
 	downloadErr error
+	sendErr     error
+	sentRaw     []byte
 	flagCalls   []string
 	calls       []string
 }
@@ -55,6 +57,20 @@ func (f *fakeMailSource) Read(_ context.Context, account, mailbox, id string) (m
 func (f *fakeMailSource) SetFlag(_ context.Context, account, mailbox string, ids []string, flag string, on bool) (mail.FlagResult, error) {
 	f.flagCalls = append(f.flagCalls, fmt.Sprintf("%s:%s:%t", strings.Join(ids, ","), flag, on))
 	return mail.FlagResult{Count: len(ids), Flags: []string{flag}}, nil
+}
+
+func (f *fakeMailSource) Sender(context.Context, string) (mail.Address, error) {
+	f.calls = append(f.calls, "sender")
+	return mail.Address{Name: "Martin", Email: "martin@example.org"}, nil
+}
+
+func (f *fakeMailSource) Send(_ context.Context, account string, raw []byte) (mail.Receipt, error) {
+	f.calls = append(f.calls, "send:"+account)
+	if f.sendErr != nil {
+		return mail.Receipt{}, f.sendErr
+	}
+	f.sentRaw = append([]byte(nil), raw...)
+	return mail.Receipt{ID: "sent-1", Sent: true, Saved: true}, nil
 }
 
 func (f *fakeMailSource) Download(_ context.Context, account, mailbox, id, partID string, w io.Writer) (int64, error) {

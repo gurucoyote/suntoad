@@ -180,6 +180,8 @@ type Source interface {
 	Move(ctx context.Context, account, mailbox string, ids []string, to string) (int, error)
 	Delete(ctx context.Context, account, mailbox string, ids []string) (DeleteResult, error)
 	Send(ctx context.Context, account string, raw []byte) (Receipt, error)
+	// Sender is the address the account sends from, the From of a new message.
+	Sender(ctx context.Context, account string) (Address, error)
 	Attachments(ctx context.Context, account, mailbox, id string) ([]Part, error)
 	Download(ctx context.Context, account, mailbox, id, partID string, w io.Writer) (int64, error)
 }

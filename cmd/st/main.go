@@ -897,7 +897,7 @@ func (a *app) dispatch(ev *tcell.EventKey) {
 	if a.insertMode() && a.insertKey(k) {
 		return
 	}
-	if a.mailMessageKey(k) {
+	if a.mailKey(k) {
 		return
 	}
 	if a.edit != nil && k.Code == keymap.KeyEsc {
@@ -1432,7 +1432,7 @@ var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
 	"mail", "mbox", "msg", "new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
-	"saveImage", "savePdf", "status",
+	"saveImage", "savePdf", "send", "status",
 }
 
 // commandCompletion hands the whole list over; the prompt filters by prefix and

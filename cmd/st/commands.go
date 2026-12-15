@@ -256,6 +256,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.mailCommand(ctx, rest)
 	case "mbox", "mailbox":
 		return false, a.mboxCommand(ctx, rest)
+	case "send":
+		return false, a.mailSend(ctx)
 	case "h", "help", "?":
 		a.setPage(helpPage())
 		return false, nil
@@ -603,6 +605,7 @@ func helpPage() *browser.Page {
 		":pandoc [full]   whether pandoc is there and which formats it reads",
 		":mail [account]  mail: accounts, or the mailboxes of one account",
 		":mbox <name>     the envelopes of a mailbox in the mail view",
+		":send            send the mail compose buffer (asks first)",
 		":cdp [on|off]    read the page with the headless browser (obscura), or",
 		"                 back to this one; without a word it toggles",
 		":sh [command]    a shell buffer: external programs, their output as a page;",

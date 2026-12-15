@@ -315,6 +315,30 @@ func (h *Himalaya) Send(ctx context.Context, account string, raw []byte) (Receip
 	return res, nil
 }
 
+// Sender asks the composer for the account's From address: `account list` does
+// not carry it, `message compose` fills it from the account's email and
+// display-name. Nothing is sent, the dummy recipient never leaves the machine.
+func (h *Himalaya) Sender(ctx context.Context, account string) (Address, error) {
+	out, err := h.run(ctx, account, nil,
+		"message", "compose",
+		"--to", "nobody@example.invalid",
+		"--subject", "probe",
+		"--body", "probe")
+	if err != nil {
+		return Address{}, err
+	}
+	var v struct {
+		From addressJSON `json:"from"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		return Address{}, badJSON(err)
+	}
+	if v.From.Email == "" {
+		return Address{}, &Error{Message: "no sender address in the account configuration"}
+	}
+	return Address{Name: str(v.From.Name), Email: v.From.Email}, nil
+}
+
 // Attachments lists the MIME parts himalaya reports for one message.
 func (h *Himalaya) Attachments(ctx context.Context, account, mailbox, id string) ([]Part, error) {
 	args := []string{"attachment", "list"}
