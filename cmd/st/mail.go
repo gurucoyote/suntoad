@@ -1036,34 +1036,7 @@ func (a *app) renderMessage(ctx context.Context, mv *mailView) {
 	// The HTML part wins over text/plain: the rendered page is what the
 	// message looks like. If the layout fails, the plain text or a plain
 	// conversion stands in.
-	var bodyLines []browser.Line
-	rendered := false
-	if strings.TrimSpace(msg.HTML) != "" {
-		if p, err := browser.LoadHTML(ctx, mailHTMLSession(), "about:blank", msg.HTML, subject, cols, nil); err == nil {
-			bodyLines = append(bodyLines, p.Lines...)
-			rendered = true
-		}
-	}
-	if !rendered {
-		body := msg.Text
-		if strings.TrimSpace(body) == "" && strings.TrimSpace(msg.HTML) != "" {
-			body = htmlmd.Convert(msg.HTML)
-		}
-		if strings.TrimSpace(body) != "" {
-			for _, src := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
-				if strings.TrimSpace(src) == "" {
-					bodyLines = append(bodyLines, browser.Line{Text: "", Field: -1})
-					continue
-				}
-				for _, w := range wrap(src, cols) {
-					l := browser.Line{Text: w, Field: -1}
-					l.Links = plainLinks(w)
-					bodyLines = append(bodyLines, l)
-				}
-			}
-		}
-	}
-	bodyLines = trimBlankEnds(collapseBlankLines(bodyLines))
+	bodyLines := a.mailBodyLines(ctx, subject, msg.HTML, msg.Text, cols)
 	lines = append(lines, browser.Line{Text: "", Field: -1})
 	if len(bodyLines) == 0 {
 		addLine("(no text body)")
@@ -1091,6 +1064,40 @@ func (a *app) renderMessage(ctx context.Context, mv *mailView) {
 		hint = "unread - " + hint
 	}
 	a.msg = hint
+}
+
+// mailBodyLines lays out a message body (HTML preferred, plain text fallback)
+// and returns the lines with blank runs collapsed and trimmed. Shared by the
+// mail message view and the Apple-notes view.
+func (a *app) mailBodyLines(ctx context.Context, subject, htmlBody, textBody string, cols int) []browser.Line {
+	var bodyLines []browser.Line
+	rendered := false
+	if strings.TrimSpace(htmlBody) != "" {
+		if p, err := browser.LoadHTML(ctx, mailHTMLSession(), "about:blank", htmlBody, subject, cols, nil); err == nil {
+			bodyLines = append(bodyLines, p.Lines...)
+			rendered = true
+		}
+	}
+	if !rendered {
+		body := textBody
+		if strings.TrimSpace(body) == "" && strings.TrimSpace(htmlBody) != "" {
+			body = htmlmd.Convert(htmlBody)
+		}
+		if strings.TrimSpace(body) != "" {
+			for _, src := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+				if strings.TrimSpace(src) == "" {
+					bodyLines = append(bodyLines, browser.Line{Text: "", Field: -1})
+					continue
+				}
+				for _, w := range wrap(src, cols) {
+					l := browser.Line{Text: w, Field: -1}
+					l.Links = plainLinks(w)
+					bodyLines = append(bodyLines, l)
+				}
+			}
+		}
+	}
+	return trimBlankEnds(collapseBlankLines(bodyLines))
 }
 
 func messageAttachments(msg *mail.Message) []mail.Part {

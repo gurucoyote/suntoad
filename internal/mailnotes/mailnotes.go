@@ -226,6 +226,23 @@ func (n *Note) Editability() Editability {
 	return Editability{Editable: true, Markdown: htmlmd.Convert(parts.body)}
 }
 
+// HTMLFromMarkdown turns an editable Markdown body into the safe note HTML
+// used by a new note. It uses the same goldmark renderer and safe-subset check
+// as Edited, so a new note and an edited note accept the same body markup.
+func HTMLFromMarkdown(markdown string) (string, error) {
+	fragment, err := markdownToFragment(markdown)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(fragment) == "" {
+		return "", errors.New("mailnotes: body must not be empty")
+	}
+	if reason := validateBodyFragment(fragment); reason != "" {
+		return "", fmt.Errorf("mailnotes: Markdown produces unsupported HTML: %s", reason)
+	}
+	return noteHTMLWrapper(fragment), nil
+}
+
 // Edited returns a new raw message version: the title and Markdown body are
 // replaced, the original wrapper and unknown headers are kept, UUID and
 // created date stay, and Date/Message-ID are new. It refuses notes that are

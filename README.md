@@ -188,6 +188,19 @@ die letzte geladene Zeile, wird bei vorhandenem Token die nächste Seite
 nachgeladen). Nach einer Nachricht führt q oder :back zurück in die geladene
 Liste am selben Cursor; die Seite wird nicht neu geholt.
 
+Die Notiz-Ansicht nutzt das Apple-IMAP-Notizformat (Ordner `Notes`) über
+dieselbe himalaya-Naht. Keine neuen Direkttasten; `dd` löscht die Notiz.
+
+    :notes [konto [ordner]]    Notizliste öffnen (Standardordner Notes)
+    :saveNote [konto [ordner]] aktuelles Dokument als Notiz anlegen; :w speichert
+    :note-edit                 offene Notiz bearbeiten; :w ersetzt sie (fragt y)
+    :new                       in der Notizliste eine neue Notiz schreiben
+    dd                         Notiz löschen (erster d fragt, zweiter d löscht)
+
+In einer Notiz zeigt die Statuszeile `note` und bei Bedarf den
+Schreibschutzgrund; `:reply`, `:forward` und `:move` sind dort gesperrt.
+`:edit` bleibt in Notizen der Reload-Alias.
+
 Die Kontoliste prüft beim Öffnen jedes Konto über himalaya `account check`
 (parallel); nicht erreichbare oder nicht anmeldbare Konten stehen mit
 `(inactive: backend grund)` markiert am Ende der Liste, die Statuszeile nennt

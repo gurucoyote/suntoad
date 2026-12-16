@@ -384,6 +384,9 @@ func (a *app) mailSendNow(ctx context.Context, b *buffer, raw []byte) {
 // all other mail actions are : commands, so no st muscle memory is taken
 // (suntoad mail commands).
 func (a *app) mailKey(k keymap.Key) bool {
+	if a.noteKey(k) {
+		return true
+	}
 	mv := a.mailHere()
 	if mv == nil {
 		return false

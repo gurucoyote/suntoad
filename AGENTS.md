@@ -60,7 +60,7 @@ keeps a one-line trace to this repository. The prose that led there stays in
   headers; SHA-256 version digest; safe HTML subset and Markdown round trip;
   conflict-safe create/replace/delete over `mail.RawMailbox`; document state
   from st to note HTML (tables to text, image alt/address, text fallback).
-  Epic suntoad-dqh; packages `.1`, `.3`, `.6` built; st UI and iPhone check open.
+  Epic suntoad-dqh; packages `.1`, `.3`, `.4`, `.6` built; iPhone check open.
 - `internal/browser/`: an address into display lines - fetch or read, lay out
   at the terminal width, attach links and form fields to their lines, submit
   a form with fetch (GET and POST).

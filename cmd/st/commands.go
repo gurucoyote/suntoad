@@ -133,6 +133,11 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 				return false, a.mailReload(ctx, mv)
 			}
 		}
+		if name == "r" || name == "reload" || name == "e" || name == "edit" {
+			if nv := a.noteHere(); nv != nil {
+				return false, a.noteReload(ctx, nv)
+			}
+		}
 		return false, a.reload(ctx)
 	case "rh", "rmh", "removehistory":
 		return false, a.clearHistory()
@@ -235,6 +240,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.searchTerm(rest, 1, searchFuzzy)
 		return false, nil
 	case "w", "write":
+		if a.noteComposeHere() != nil && strings.TrimSpace(rest) == "" {
+			return false, a.noteComposeSavePrompt(ctx)
+		}
 		if a.edit == nil {
 			a.msg = ":w writes only in the editor - i starts editing"
 			return false, nil
@@ -249,6 +257,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		// :p is the previous page in this browser, so pasting to a file is :pa.
 		return false, a.pasteToFile(rest)
 	case "new":
+		if nv := a.noteHere(); nv != nil && strings.TrimSpace(rest) == "" {
+			return false, a.noteNew(ctx, nv)
+		}
 		if mv := a.mailHere(); mv != nil && strings.TrimSpace(rest) == "" {
 			if strings.TrimSpace(mv.account) == "" {
 				a.mailChooseAccount(ctx, mv)
@@ -267,6 +278,17 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, nil
 	case "mail":
 		return false, a.mailCommand(ctx, rest)
+	case "notes":
+		return false, a.notesCommand(ctx, rest)
+	case "savenote":
+		return false, a.saveNoteCommand(ctx, rest)
+	case "note-edit":
+		nv := a.noteHere()
+		if nv == nil {
+			a.msg = ":note-edit needs an open note"
+			return false, nil
+		}
+		return false, a.noteEdit(ctx, nv)
 	case "mbox", "mailbox":
 		return false, a.mboxCommand(ctx, rest)
 	case "folders":
@@ -274,6 +296,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 	case "send":
 		return false, a.mailSend(ctx)
 	case "reply":
+		if a.noteHere() != nil {
+			a.msg = ":reply is not available for notes"
+			return false, nil
+		}
 		mv := a.mailHere()
 		if mv == nil || mv.level != mailMessage || mv.msg == nil {
 			a.msg = ":reply needs an open message"
@@ -282,6 +308,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.startCompose(ctx, composeReply, mv.account, mv, mv.msg)
 		return false, nil
 	case "forward":
+		if a.noteHere() != nil {
+			a.msg = ":forward is not available for notes"
+			return false, nil
+		}
 		mv := a.mailHere()
 		if mv == nil || mv.level != mailMessage || mv.msg == nil {
 			a.msg = ":forward needs an open message"
@@ -290,6 +320,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		a.startCompose(ctx, composeForward, mv.account, mv, mv.msg)
 		return false, nil
 	case "seen":
+		if a.noteHere() != nil {
+			a.msg = ":seen is not available for notes"
+			return false, nil
+		}
 		mv := a.mailHere()
 		if mv == nil || mv.level != mailMessage {
 			a.msg = ":seen needs an open message"
@@ -300,6 +334,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		}
 		return false, nil
 	case "mark", "flag":
+		if a.noteHere() != nil {
+			a.msg = ":mark is not available for notes"
+			return false, nil
+		}
 		mv := a.mailHere()
 		if mv == nil || mv.level != mailMessage {
 			a.msg = ":mark needs an open message"
@@ -310,6 +348,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		}
 		return false, nil
 	case "move":
+		if a.noteHere() != nil {
+			a.msg = ":move is not available for notes"
+			return false, nil
+		}
 		mv := a.mailHere()
 		if mv == nil {
 			a.msg = ":move works only in the mail view"
@@ -390,13 +432,23 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			}
 			return false, nil
 		}
-		return false, a.back(ctx)
-	case "close":
-		if a.mailHere() == nil {
-			a.msg = "no mail buffer in front"
+		if nv := a.noteHere(); nv != nil && nv.level == noteMessage {
+			if err := a.noteBackToNotes(ctx, nv); err != nil {
+				a.msg = err.Error()
+			}
 			return false, nil
 		}
-		a.mailClose()
+		return false, a.back(ctx)
+	case "close":
+		if mv := a.mailHere(); mv != nil {
+			a.mailClose()
+			return false, nil
+		}
+		if nv := a.noteHere(); nv != nil {
+			a.noteClose()
+			return false, nil
+		}
+		a.msg = "no mail buffer in front"
 		return false, nil
 	case "account", "accounts":
 		mv := a.mailHere()
@@ -749,11 +801,14 @@ func helpPage() *browser.Page {
 		":raw             show the source of the file (also R)",
 		":w [file]        write (i starts editing); :w >>file appends,",
 		"                 :w !command pipes the buffer to a command (runs it!)",
-		":new [file]      new empty text buffer; in the mail view: write a new mail",
+		":new [file]      new empty text buffer; in mail: write a new mail; in notes: new note",
 		":y [a-z] file    write the selection (V) to a file",
 		":pa [a-z] file   append a register to a file (p inserts it in the editor)",
 		":pandoc [full]   whether pandoc is there and which formats it reads",
 		":mail [account]  mail: accounts, or the mailboxes of one account",
+		":notes [account [mailbox]]  notes: list Apple notes (default Notes); without account: choose",
+		":saveNote [account [mailbox]]  put the current document into a new note; :w saves",
+		":note-edit       edit the open note in a Title/Markdown buffer; :w replaces it",
 		":mbox <name>     the envelopes of a mailbox",
 		":folders [acc]   mail: the mailbox list of the account in view",
 		":reply           mail: reply to the open message",

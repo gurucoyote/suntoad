@@ -16,6 +16,17 @@ import (
 // Counts are deliberately not switched on. 1 to 6 are the heading levels of the
 // reading view and a digit cannot be both a level and a count; the conflict is
 // written down in docs/design/ui-aus-vannevar.md and waits for a decision.
+// noteHistoryTop says the page before was a notes page of this buffer, so b/q/
+// Esc belong to getting back to it (a link opened from a note is one step down
+// in the same view).
+func (a *app) noteHistoryTop() bool {
+	if len(a.bufs) == 0 || a.cur >= len(a.bufs) || a.bufs[a.cur] == nil {
+		return false
+	}
+	nv := a.bufs[a.cur].note
+	return nv != nil && len(a.hist) > 0 && a.hist[len(a.hist)-1].page == nv.page
+}
+
 // mailHistoryTop says the page before was the mail page of this buffer, so
 // b/q/Esc belong to getting back to it (a link or attachment opened from
 // mail is one step down in the same view).
@@ -29,8 +40,14 @@ func (a *app) mailHistoryTop() bool {
 
 // mailBackStep walks the mail view one level up when a mail page is in front,
 // or returns from a page opened out of a mail page (a link or an attachment).
-// It reports false outside mail.
+// It reports false outside mail. Notes use the same back habit.
 func (a *app) mailBackStep(ctx context.Context) (bool, error) {
+	if nv := a.noteHere(); nv != nil {
+		return true, a.noteUp(ctx, nv)
+	}
+	if a.noteHistoryTop() {
+		return true, a.back(ctx)
+	}
 	if mv := a.mailHere(); mv != nil {
 		return true, a.mailUp(ctx, mv)
 	}

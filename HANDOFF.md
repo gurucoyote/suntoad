@@ -52,9 +52,23 @@ Bei fehlendem oder kaputtem HTML und bei Textverlust greift der Textrückfall;
 leerer Titel und Übergröße (`MaxNoteHTMLBytes`) werden abgelehnt. Tests nutzen
 nur example.org-Fixtures, ohne Netz.
 
-Offen sind die Pakete `.4` und `.5`: st-Bedienung und die iPhone-Abnahme. Der
-Entwurf steht in `docs/design/imap-notes.md`; als Nächstes ist `.4`
-(st-Bedienung) dran.
+`cmd/st/notes.go` (Paket `suntoad-dqh.4`) steht und ist getestet: eigene
+Notizansicht (`noteView`, `noteCompose`) in cmd/st. `:notes [konto [ordner]]`
+öffnet die Liste (Standard `Notes`), ohne Konto die Kontoauswahl;
+`:saveNote [konto [ordner]]` wandelt die Seite über `FromDocument` und öffnet
+einen Titel/Markdown-Puffer; `:w` fragt mit `y` und nennt Konto, Ordner, Titel
+und Tabellen-/Bildhinweis. `:new` legt in der Liste eine Notiz an,
+`:note-edit` öffnet `Editability` oder nennt den Schreibschutzgrund, `:edit`
+bleibt Reload-Alias, `dd` löscht genau die gewählte UID über `mailnotes.Open`
+und `Delete`. Nach Speichern bleibt die Zeile beim selben Eintrag und trägt die
+neue UID; Konflikte lassen den Puffer offen. Der Mail-Renderer (`mailBodyLines`)
+wird geteilt, Notizen zeigen Titel, Datum und Körper ohne Mail-Felder. Test mit
+Fake-Store deckt Dokument/Überschrift/Tabelle, Liste, Lesen, `:new`,
+`:note-edit`/`:w`, Konflikt, Schreibschutz, genaues `dd`, Zurück und
+Kontoauswahl ab. Hilfe und README nennen die Befehle.
+
+Offen ist noch `.5` (iPhone-Abnahme); sie wartet auf ein iPhone bei Martin. Der
+Entwurf steht in `docs/design/imap-notes.md`.
 
 ## Wo das Projekt steht
 

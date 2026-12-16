@@ -806,6 +806,24 @@ func (a *app) reflow(ctx context.Context, cols int) {
 		}
 		return
 	}
+	if nv := a.noteHere(); nv != nil {
+		row := a.view.CursorRow
+		switch nv.level {
+		case noteAccounts:
+			a.noteAccounts(ctx, nv)
+		case noteList:
+			a.renderNotes(nv)
+		case noteMessage:
+			if nv.opened != nil {
+				a.renderNoteMessage(ctx, nv)
+			}
+		}
+		if row < len(a.view.Lines) {
+			a.view.CursorRow = row
+			a.view.EnsureBounds()
+		}
+		return
+	}
 	if a.pick != nil && a.page != nil && a.page.Built {
 		// The session list is rebuilt at the new width instead of being
 		// replaced by the history page, and the cursor stays on its entry.
@@ -1296,6 +1314,9 @@ func (a *app) follow(ctx context.Context) error {
 	if mv := a.mailHere(); mv != nil {
 		return a.mailEnter(ctx, mv)
 	}
+	if nv := a.noteHere(); nv != nil {
+		return a.noteEnter(ctx, nv)
+	}
 	if a.listEnter() {
 		return nil
 	}
@@ -1339,7 +1360,13 @@ func (a *app) escape(ctx context.Context) {
 		}
 		return
 	}
-	if a.mailHere() == nil && a.mailHistoryTop() && len(a.hist) > 0 {
+	if nv := a.noteHere(); nv != nil && nv.level == noteMessage {
+		if err := a.noteBackToNotes(ctx, nv); err != nil {
+			a.msg = err.Error()
+		}
+		return
+	}
+	if a.mailHere() == nil && a.noteHere() == nil && (a.mailHistoryTop() || a.noteHistoryTop()) && len(a.hist) > 0 {
 		if err := a.back(ctx); err != nil {
 			a.msg = err.Error()
 		}
@@ -1492,9 +1519,9 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"mail", "mbox", "msg", "new", "next", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
+	"mail", "mbox", "msg", "new", "next", "note-edit", "notes", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
-	"saveImage", "savePdf", "send", "status",
+	"saveImage", "saveNote", "savePdf", "send", "status",
 }
 
 // commandCompletion hands the whole list over; the prompt filters by prefix and

@@ -2,9 +2,9 @@
 
 Stand: 2026-12-16. Die Pakete `suntoad-dqh.1` (`internal/mailnotes`),
 `suntoad-dqh.2` (`internal/mail/raw.go`), `suntoad-dqh.3`
-(`internal/mailnotes/store.go`) und `suntoad-dqh.6`
-(`internal/mailnotes/document.go`) sind gebaut und getestet; `.4` und `.5`
-sind offen.
+(`internal/mailnotes/store.go`), `suntoad-dqh.4` (`cmd/st/notes.go`) und
+`suntoad-dqh.6` (`internal/mailnotes/document.go`) sind gebaut und getestet;
+`.5` (iPhone-Abnahme) ist offen.
 
 Epic: `suntoad-dqh`. Pakete: `suntoad-dqh.1` (Format), `suntoad-dqh.2`
 (himalaya-IMAP-Naht), `suntoad-dqh.3` (Konfliktschutz), `suntoad-dqh.4`

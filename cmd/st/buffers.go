@@ -59,6 +59,11 @@ type buffer struct {
 	mail *mailView
 	// compose is set on a mail compose buffer (:send uses it).
 	compose *mailCompose
+	// note is the Apple-notes view shown in this buffer, or nil when the page
+	// is not a notes page. Its page pointer ties it to the buffer's page.
+	note *noteView
+	// noteCompose is set on a note new/edit buffer (:w uses it).
+	noteCompose *noteCompose
 }
 
 // conversation is one agent session living in a buffer: what is on screen and
