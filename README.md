@@ -156,10 +156,10 @@ Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
 `SENT`, `DRAFT`), weil der globale Alias `Papierkorb` dort nicht existiert und
 `dd` sonst an `mailbox-not-found` scheitert.
 
-    :mail [konto]              Konten oder Postfächer eines Kontos
+    :mail [konto]              Kontoliste oder Postfächer eines Kontos
     :folders [konto]           Postfachliste des Kontos in Ansicht oder genannten
     :mbox <postfach>           Envelopes (50 je Seite; im Mail-Puffer)
-    :new                       neue Mail schreiben
+    :new                       neue Mail schreiben; auf der Kontoliste erst Konto wählen
     :reply / :forward          offene Nachricht antworten/weiterleiten
     :seen / :mark              gelesen bzw. markiert umschalten
     :save <pfad>               Anhang unter dem Cursor speichern (nie überschreiben)
@@ -173,6 +173,14 @@ Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
     :back                      von der Nachricht zur Liste; sonst Verlauf zurück
     :close                     Mail-Puffer schließen
     dd                         löschen: erster d fragt, zweiter d löscht die Zeile
+
+Die Kontoliste prüft beim Öffnen jedes Konto über himalaya `account check`
+(parallel); nicht erreichbare oder nicht anmeldbare Konten stehen mit
+`(inactive: backend grund)` markiert am Ende der Liste, die Statuszeile nennt
+die Anzahl. Ein Sternchen für ein Standardkonto gibt es nicht mehr; der
+Default-Alias bleibt nur als Rückfall für `:mbox` ohne Mail-Ansicht. `:new` in
+einem Konto schreibt aus diesem Konto; auf der Kontoliste (ohne offenes Konto)
+erscheint eine Kontenauswahl, Enter wählt das Konto für die neue Mail.
 
 Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; HTML-Mail wird
 über die Engine wie eine HTML-Seite gelayoutet (HTML vor Text, Skripte aus,

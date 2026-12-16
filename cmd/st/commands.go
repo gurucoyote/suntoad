@@ -250,6 +250,10 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 		return false, a.pasteToFile(rest)
 	case "new":
 		if mv := a.mailHere(); mv != nil && strings.TrimSpace(rest) == "" {
+			if strings.TrimSpace(mv.account) == "" {
+				a.mailChooseAccount(ctx, mv)
+				return false, nil
+			}
 			a.startCompose(ctx, composeNew, mv.account, mv, nil)
 			return false, nil
 		}

@@ -37,6 +37,22 @@ type fakeMailSource struct {
 	deleteErr   error
 	flagCalls   []string
 	calls       []string
+	health      map[string]mail.AccountStatus
+	healthErr   map[string]error
+}
+
+// Check answers from the health map; without one the account looks active.
+func (f *fakeMailSource) Check(_ context.Context, account string) (mail.AccountStatus, error) {
+	if err, ok := f.healthErr[account]; ok {
+		return mail.AccountStatus{}, err
+	}
+	if st, ok := f.health[account]; ok {
+		return st, nil
+	}
+	return mail.AccountStatus{
+		Account:  account,
+		Backends: []mail.BackendCheck{{Backend: "imap", OK: true}},
+	}, nil
 }
 
 func (f *fakeMailSource) Accounts(context.Context) ([]mail.Account, error) {
@@ -170,6 +186,101 @@ func (f *fakeMailSource) envelopeCount() int {
 	return 0
 }
 
+// TestMailAccountsInactiveMarkedAndLast: an account whose check fails is
+// marked inactive and moved below the active ones; the status counts it.
+func TestMailAccountsInactiveMarkedAndLast(t *testing.T) {
+	src := testSource()
+	src.health = map[string]mail.AccountStatus{
+		"work": {
+			Account: "work",
+			Backends: []mail.BackendCheck{
+				{Backend: "imap", OK: false, Code: "auth-failed", Error: "login failed"},
+				{Backend: "smtp", OK: true},
+			},
+		},
+	}
+	a := mailTestApp(t, src)
+	if err := a.mailCommand(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	text := mailPageText(a)
+	lines := strings.Split(text, "\n")
+	rowWork, rowGmail := -1, -1
+	for i, l := range lines {
+		if strings.Contains(l, "work [imap, smtp]") {
+			rowWork = i
+		}
+		if strings.Contains(l, "gmail [gmail]") {
+			rowGmail = i
+		}
+	}
+	if rowWork < 0 || rowGmail < 0 {
+		t.Fatalf("accounts missing in:\n%s", text)
+	}
+	if rowGmail > rowWork {
+		t.Fatalf("inactive work should come after active gmail:\n%s", text)
+	}
+	if !strings.Contains(lines[rowWork], "(inactive: imap auth-failed)") {
+		t.Fatalf("work row lacks the inactive mark: %q", lines[rowWork])
+	}
+	if strings.Contains(lines[rowGmail], "inactive") {
+		t.Fatalf("active gmail is marked inactive: %q", lines[rowGmail])
+	}
+	if !strings.Contains(a.msg, "2 accounts, 1 inactive") {
+		t.Fatalf("status %q", a.msg)
+	}
+}
+
+// TestNewWithoutAccountChooses: :new on the account list (no account in
+// front) shows a chooser; Enter starts a compose from that account instead of
+// silently taking the default.
+func TestNewWithoutAccountChooses(t *testing.T) {
+	src := testSource()
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	a.curCtx = ctx
+	if err := a.mailCommand(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.command(ctx, "new"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if mv == nil || !mv.pickAccount {
+		t.Fatalf(":new on accounts did not open the chooser: %+v", mv)
+	}
+	if a.page.Title != "Mail: new mail - choose account" {
+		t.Fatalf("chooser title %q", a.page.Title)
+	}
+	if !strings.Contains(a.msg, "Enter starts a new mail") {
+		t.Fatalf("chooser status %q", a.msg)
+	}
+	if a.edit != nil {
+		t.Fatal("compose opened before choosing an account")
+	}
+	// Row 1 is inside the list: the second account, gmail.
+	gmailRow := -1
+	for i, l := range a.page.Runes() {
+		if strings.Contains(string(l), "gmail [gmail]") {
+			gmailRow = i
+			break
+		}
+	}
+	if gmailRow < 0 {
+		t.Fatalf("gmail row missing:\n%s", mailPageText(a))
+	}
+	a.view.CursorRow = gmailRow
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if a.edit == nil || len(a.bufs) == 0 || a.bufs[a.cur].compose == nil {
+		t.Fatal("no compose editor after choosing gmail")
+	}
+	if got := a.bufs[a.cur].compose.account; got != "gmail" {
+		t.Fatalf("compose account %q, want gmail", got)
+	}
+}
+
 // TestMailAccountsAndDrillDown: :mail lists the accounts, Enter opens the
 // INBOX of the account directly; :folders shows the mailboxes and Enter on one
 // lists its envelopes.
@@ -188,8 +299,11 @@ func TestMailAccountsAndDrillDown(t *testing.T) {
 		t.Fatalf("cursor starts on row %d, want the first row below the heading", a.view.CursorRow)
 	}
 	text := mailPageText(a)
-	if !strings.Contains(text, "* work") || !strings.Contains(text, "gmail") {
+	if !strings.Contains(text, "work [imap, smtp]") || !strings.Contains(text, "gmail") {
 		t.Fatalf("the account list is %q", text)
+	}
+	if strings.Contains(text, "*") {
+		t.Fatalf("the account list still has a default star: %q", text)
 	}
 
 	mv := a.mailHere()

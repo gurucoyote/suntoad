@@ -1,0 +1,11 @@
+{
+  "accounts": [
+    {
+      "account": "work",
+      "backends": [
+        {"backend": "imap", "ok": true, "code": null, "error": null, "tls": null},
+        {"backend": "smtp", "ok": false, "code": "auth-failed", "error": "login failed", "tls": null}
+      ]
+    }
+  ]
+}

@@ -30,6 +30,21 @@ type Account struct {
 	NotBuilt []string
 }
 
+// BackendCheck is one backend's answer to a connection check: OK is false
+// with the stable code and the human reason when it did not answer.
+type BackendCheck struct {
+	Backend string
+	OK      bool
+	Code    string
+	Error   string
+}
+
+// AccountStatus is the result of checking one account's backends.
+type AccountStatus struct {
+	Account  string
+	Backends []BackendCheck
+}
+
 // Mailbox is one folder of an account. Total and Unread are zero when the
 // backend does not report them.
 type Mailbox struct {
@@ -184,4 +199,6 @@ type Source interface {
 	Sender(ctx context.Context, account string) (Address, error)
 	Attachments(ctx context.Context, account, mailbox, id string) ([]Part, error)
 	Download(ctx context.Context, account, mailbox, id, partID string, w io.Writer) (int64, error)
+	// Check validates one account's connections and authentication.
+	Check(ctx context.Context, account string) (AccountStatus, error)
 }

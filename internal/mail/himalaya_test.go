@@ -39,6 +39,13 @@ func fakeHimalaya() int {
 	switch key {
 	case "account list":
 		return emitFixture(dir, "account_list.json", 0)
+	case "account check":
+		// A failed backend exits 3 but still prints the full report.
+		code := 0
+		if contains(args, "fail") {
+			code = 3
+		}
+		return emitFixture(dir, "account_check.json", code)
 	case "mailbox list":
 		return emitFixture(dir, "mailbox_list.json", 0)
 	case "envelope list":
@@ -197,6 +204,30 @@ func TestAccounts(t *testing.T) {
 	}
 	calls := readArgs(t, logPath)
 	if !hasSeq(calls[0], "account", "list", "--json") {
+		t.Errorf("args = %v", calls[0])
+	}
+}
+
+func TestAccountCheck(t *testing.T) {
+	h, logPath := newFake(t)
+	for _, account := range []string{"work", "fail"} {
+		st, err := h.Check(context.Background(), account)
+		if err != nil {
+			// The fake binary exits 3 for "fail"; the report still counts.
+			t.Fatalf("%s: %v", account, err)
+		}
+		if st.Account != "work" || len(st.Backends) != 2 {
+			t.Fatalf("%s: status %+v", account, st)
+		}
+		if !st.Backends[0].OK || st.Backends[1].OK {
+			t.Fatalf("%s: backends %+v", account, st.Backends)
+		}
+		if st.Backends[1].Backend != "smtp" || st.Backends[1].Code != "auth-failed" || st.Backends[1].Error != "login failed" {
+			t.Fatalf("%s: failed backend %+v", account, st.Backends[1])
+		}
+	}
+	calls := readArgs(t, logPath)
+	if !hasSeq(calls[0], "-a", "work", "account", "check", "--json") {
 		t.Errorf("args = %v", calls[0])
 	}
 }

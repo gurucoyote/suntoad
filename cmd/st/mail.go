@@ -13,7 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gurucoyote/suntoad/internal/browser"
@@ -77,6 +79,64 @@ type mailView struct {
 	filterMode searchMode
 	// page is the page this view built; it ties the view to the buffer page.
 	page *browser.Page
+	// pickAccount makes the account list a chooser for :new without an
+	// account: Enter starts a compose from the row instead of opening INBOX.
+	pickAccount bool
+}
+
+// accountState is the outcome of checking one account for the list: inactive
+// accounts are marked and sorted to the end.
+type accountState struct {
+	active bool
+	reason string
+}
+
+// accountStates checks all accounts in parallel through the source.
+func accountStates(ctx context.Context, src mail.Source, accs []mail.Account) map[string]accountState {
+	states := make(map[string]accountState, len(accs))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, acc := range accs {
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			st, err := src.Check(ctx, name)
+			state := accountState{active: true}
+			if err != nil {
+				state = accountState{active: false, reason: oneLine(err.Error(), 80)}
+			} else {
+				for _, b := range st.Backends {
+					if b.OK {
+						continue
+					}
+					why := strings.TrimSpace(b.Code)
+					if why == "" {
+						why = strings.TrimSpace(b.Error)
+					}
+					if why == "" {
+						why = "check failed"
+					}
+					state = accountState{active: false, reason: oneLine(b.Backend+" "+why, 80)}
+					break
+				}
+			}
+			mu.Lock()
+			states[name] = state
+			mu.Unlock()
+		}(acc.Name)
+	}
+	wg.Wait()
+	return states
+}
+
+// oneLine shortens a reason for the account row.
+func oneLine(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	r := []rune(s)
+	if len(r) > max {
+		return string(r[:max-1]) + "…"
+	}
+	return s
 }
 
 // pageSize is how many envelopes one list asks for.
@@ -156,8 +216,8 @@ func (a *app) mboxCommand(ctx context.Context, rest string) error {
 }
 
 // mailStart is the first page of "st mail [account [mailbox]]": no argument
-// opens INBOX in the default account, one argument that account's INBOX, two
-// arguments the named mailbox of the named account.
+// opens the account list, one argument that account's INBOX, two arguments
+// the named mailbox of the named account.
 func (a *app) mailStart(ctx context.Context, rest string) error {
 	fields := strings.Fields(rest)
 	switch len(fields) {
@@ -184,26 +244,71 @@ func (a *app) mailAccounts(ctx context.Context, mv *mailView) error {
 		a.msg = err.Error()
 		return err
 	}
-	rows := make([]string, 0, len(accs))
-	targets := make([]mailRow, 0, len(accs))
+	states := accountStates(ctx, mv.src, accs)
+	type accountEntry struct {
+		text     string
+		target   mailRow
+		inactive bool
+	}
+	entries := make([]accountEntry, 0, len(accs))
+	inactiveCount := 0
 	for _, acc := range accs {
-		mark := " "
-		if acc.Default {
-			mark = "*"
-		}
-		text := fmt.Sprintf("%s %s  [%s]", mark, acc.Name, strings.Join(acc.Backends, ", "))
+		text := fmt.Sprintf("%s  [%s]", acc.Name, strings.Join(acc.Backends, ", "))
 		if len(acc.NotBuilt) > 0 {
 			text += "  (not built: " + strings.Join(acc.NotBuilt, ", ") + ")"
 		}
-		rows = append(rows, text)
-		targets = append(targets, mailRow{account: acc.Name})
+		inactive := false
+		if st, ok := states[acc.Name]; ok && !st.active {
+			inactive = true
+			inactiveCount++
+			reason := st.reason
+			if reason == "" {
+				reason = "check failed"
+			}
+			text += "  (inactive: " + reason + ")"
+		}
+		entries = append(entries, accountEntry{
+			text:     text,
+			target:   mailRow{account: acc.Name},
+			inactive: inactive,
+		})
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		return !entries[i].inactive && entries[j].inactive
+	})
+	rows := make([]string, 0, len(entries))
+	targets := make([]mailRow, 0, len(entries))
+	for _, e := range entries {
+		rows = append(rows, e.text)
+		targets = append(targets, e.target)
 	}
 	mv.level = mailAccounts
 	mv.account = ""
 	mv.mailbox = ""
-	a.showMail(mv, "Mail: accounts", "mail:accounts", rows, targets,
-		fmt.Sprintf("%d accounts - Enter opens INBOX, :folders shows the folders, q closes", len(accs)))
+	title := "Mail: accounts"
+	status := fmt.Sprintf("%d accounts - Enter opens INBOX, :folders shows the folders, q closes", len(accs))
+	if inactiveCount > 0 {
+		status = fmt.Sprintf("%d accounts, %d inactive - Enter opens INBOX, :folders shows the folders, q closes", len(accs), inactiveCount)
+	}
+	if mv.pickAccount {
+		title = "Mail: new mail - choose account"
+		status = fmt.Sprintf("%d accounts - Enter starts a new mail from the account, q cancels", len(accs))
+		if inactiveCount > 0 {
+			status = fmt.Sprintf("%d accounts, %d inactive - Enter starts a new mail from the account, q cancels", len(accs), inactiveCount)
+		}
+	}
+	a.showMail(mv, title, "mail:accounts", rows, targets, status)
 	return nil
+}
+
+// mailChooseAccount turns the account list into the chooser for :new when no
+// account is selected yet.
+func (a *app) mailChooseAccount(ctx context.Context, mv *mailView) {
+	mv.pickAccount = true
+	if err := a.mailAccounts(ctx, mv); err != nil {
+		mv.pickAccount = false
+		a.msg = err.Error()
+	}
 }
 
 // foldersCommand runs :folders: the mailbox list of the account in view, or
@@ -253,6 +358,7 @@ func (a *app) mailMailboxes(ctx context.Context, mv *mailView, account string) e
 		targets = append(targets, mailRow{account: account, mailbox: box.ID})
 	}
 	mv.level = mailMailboxes
+	mv.pickAccount = false
 	mv.account = account
 	mv.mailbox = ""
 	a.showMail(mv, "Mail: mailboxes of "+account, "mail:mailboxes:"+account, rows, targets,
@@ -312,6 +418,7 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 		mv.allTargets = append(mv.allTargets, mailRow{account: account, mailbox: mailbox, id: env.ID, subject: subject})
 	}
 	mv.level = mailEnvelopes
+	mv.pickAccount = false
 	mv.account = account
 	mv.mailbox = mailbox
 	mv.pageToken = token
@@ -678,6 +785,11 @@ func (a *app) mailEnter(ctx context.Context, mv *mailView) error {
 	}
 	switch mv.level {
 	case mailAccounts:
+		if mv.pickAccount {
+			mv.pickAccount = false
+			a.startCompose(ctx, composeNew, row.account, mv, nil)
+			return nil
+		}
 		return a.mailEnvelopes(ctx, mv, row.account, "INBOX")
 	case mailMailboxes:
 		return a.mailEnvelopes(ctx, mv, row.account, row.mailbox)

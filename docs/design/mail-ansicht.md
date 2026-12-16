@@ -328,6 +328,17 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   einer Linkseite zurück zur Nachricht, und die Mail-Tasten sind danach
   wieder aktiv. Tests in `TestMailOpenAttachment` und
   `TestMailEnterOpensHTMLLink`.
+- Nachtrag 2026-12-16 (Kontenprüfung, Auswahl, kein Standardstern):
+  `mail.Source.Check` und `Himalaya.Check` lesen `account check --json` (auch
+  bei Exit 3); `accountStates` prüft alle Konten parallel.
+  `mailAccounts` markiert Fehlschläge mit `(inactive: backend code)` und
+  sortiert inaktive stabil ans Ende; Titel/Status zählen sie. Das
+  Default-Sternchen ist entfernt; `startCompose` nimmt ohne Konto keinen
+  Default mehr, sondern verlangt die Auswahl. `:new` auf der Kontoliste setzt
+  `pickAccount` und öffnet die Liste als Auswahl (`Mail: new mail - choose
+  account`), Enter startet Compose mit dem Zeilenkonto. Tests
+  `TestAccountCheck`, `TestMailAccountsInactiveMarkedAndLast`,
+  `TestNewWithoutAccountChooses`.
 
 ## Aufgaben
 

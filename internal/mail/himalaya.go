@@ -58,6 +58,47 @@ func (h *Himalaya) Accounts(ctx context.Context) ([]Account, error) {
 	return accs, nil
 }
 
+// Check validates one account's configuration and login. himalaya exits with
+// status 3 when a backend fails but still prints the whole report, so the JSON
+// in stdout is read before the process error is considered.
+func (h *Himalaya) Check(ctx context.Context, account string) (AccountStatus, error) {
+	out, runErr := h.run(ctx, account, nil, "account", "check")
+	var v struct {
+		Accounts []struct {
+			Account  string `json:"account"`
+			Backends []struct {
+				Backend string  `json:"backend"`
+				OK      bool    `json:"ok"`
+				Code    *string `json:"code"`
+				Error   *string `json:"error"`
+			} `json:"backends"`
+		} `json:"accounts"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil || len(v.Accounts) == 0 {
+		if runErr != nil {
+			return AccountStatus{}, runErr
+		}
+		if err != nil {
+			return AccountStatus{}, badJSON(err)
+		}
+		return AccountStatus{}, fmt.Errorf("mail: account check returned no account")
+	}
+	row := v.Accounts[0]
+	status := AccountStatus{Account: row.Account}
+	if status.Account == "" {
+		status.Account = account
+	}
+	for _, b := range row.Backends {
+		status.Backends = append(status.Backends, BackendCheck{
+			Backend: b.Backend,
+			OK:      b.OK,
+			Code:    str(b.Code),
+			Error:   str(b.Error),
+		})
+	}
+	return status, nil
+}
+
 // Mailboxes lists the folders of one account.
 func (h *Himalaya) Mailboxes(ctx context.Context, account string) ([]Mailbox, error) {
 	out, err := h.run(ctx, account, nil, "mailbox", "list")

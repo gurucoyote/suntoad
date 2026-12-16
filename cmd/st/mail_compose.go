@@ -240,25 +240,9 @@ func (a *app) startCompose(ctx context.Context, kind composeKind, account string
 			src = newMailSource()
 		}
 	}
-	if account == "" {
-		accs, err := src.Accounts(ctx)
-		if err != nil {
-			a.msg = err.Error()
-			return
-		}
-		for _, acc := range accs {
-			if acc.Default {
-				account = acc.Name
-				break
-			}
-		}
-		if account == "" && len(accs) > 0 {
-			account = accs[0].Name
-		}
-		if account == "" {
-			a.msg = "no account configured"
-			return
-		}
+	if strings.TrimSpace(account) == "" {
+		a.msg = "no account selected - :new in the account list chooses one"
+		return
 	}
 	from, _ := src.Sender(ctx, account)
 	if from.Email != "" {
