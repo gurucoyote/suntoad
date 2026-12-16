@@ -263,6 +263,47 @@ func TestTableFromColumns(t *testing.T) {
 	}
 }
 
+// TestFlateStreamWithoutChecksum: some writers leave the zlib trailer
+// incomplete; the inflated bytes before the error are still the page text.
+func TestFlateStreamWithoutChecksum(t *testing.T) {
+	want := "BT /F1 10 Tf 72 700 Td (Rechnung) Tj ET"
+	var buf bytes.Buffer
+	zw := zlib.NewWriter(&buf)
+	if _, err := zw.Write([]byte(want)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw := buf.Bytes()
+	if len(raw) < 6 {
+		t.Fatalf("short zlib stream: %d bytes", len(raw))
+	}
+	obj := &object{dict: "<</Filter/FlateDecode>>", stream: raw[:len(raw)-4]}
+	if got := string(decoded(obj)); got != want {
+		t.Fatalf("decoded %q, want %q", got, want)
+	}
+}
+
+// TestHTMLRendersMarkdownTables: the markdown table pdfmd guesses from columns
+// becomes a real HTML table, not literal pipe lines.
+func TestHTMLRendersMarkdownTables(t *testing.T) {
+	content := "BT /F1 10 Tf 72 700 Td (Name) Tj 100 0 Td (Ort) Tj 100 0 Td (Zeit) Tj ET " +
+		"BT /F1 10 Tf 72 680 Td (Anna) Tj 100 0 Td (Bremen) Tj 100 0 Td (10 Uhr) Tj ET"
+	page, err := HTML(pageWith("", content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<table>", "<th>Name</th>", "<td>Anna</td>", "<td>Bremen</td>"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("HTML lacks %q:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, "| Name |") {
+		t.Errorf("markdown table leaked as text:\n%s", page)
+	}
+}
+
 // TestProseStaysProse: a page without aligned cells must not become a table,
 // or every paragraph of a book would.
 func TestProseStaysProse(t *testing.T) {

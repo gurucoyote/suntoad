@@ -78,7 +78,12 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   nach dem Konto. Envelope-Liste sammelt Seiten kumulativ; j/Down am Ende lädt
   nach, geladene Seiten bleiben, :reload startet ab Seite 1; Löschen und
   Verschieben entfernen die Zeile lokal und setzen den Cursor auf die nächste
-  Mail.
+  Mail. PDF-Leser (pdfmd): unvollständige Flate-Streams (fehlender zlib-Trailer,
+  wie PDFsharp/MigraDoc ihn schreibt) liefern den entpackten Teil statt nil,
+  indirekte /Widths-Arrays werden aufgelöst, Zelltexte behalten Wortabstände,
+  und goldmark rendert die erkannten Markdown-Tabellen als HTML-Tabellen; eine
+  Rechnungs-PDF mit Tabellen wird dadurch über den Textlayer statt über OCR
+  gelesen und zeigt alle Spalten.
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

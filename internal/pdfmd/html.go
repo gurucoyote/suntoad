@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
 )
 
 // HTML returns the document as one HTML page.
@@ -40,7 +41,7 @@ func HTML(data []byte) (string, error) {
 		return "", err
 	}
 	var rendered bytes.Buffer
-	if err := goldmark.New().Convert([]byte(md), &rendered); err != nil {
+	if err := goldmark.New(goldmark.WithExtensions(extension.Table)).Convert([]byte(md), &rendered); err != nil {
 		return "", fmt.Errorf("markdown to html: %w", err)
 	}
 	return htmlPage(rendered.String(), ""), nil

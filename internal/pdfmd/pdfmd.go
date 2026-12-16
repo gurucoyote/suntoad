@@ -246,14 +246,26 @@ func decoded(obj *object) []byte {
 	if !hasTag(obj.dict, "/FlateDecode") {
 		return obj.stream
 	}
+	// Some writers emit a Flate stream without its complete checksum trailer
+	// (PDFsharp/MigraDoc does, measured on an invoice). zlib then returns the
+	// whole inflated body together with an unexpected-EOF error; keep the
+	// partial bytes so the page is read instead of falling back to OCR.
 	if zr, err := zlib.NewReader(bytes.NewReader(obj.stream)); err == nil {
-		if b, err := io.ReadAll(zr); err == nil {
+		b, rerr := io.ReadAll(zr)
+		if rerr == nil {
+			return b
+		}
+		if len(b) > 0 {
 			return b
 		}
 	}
 	// Some writers store raw deflate data without the zlib wrapper.
 	if fr := flate.NewReader(bytes.NewReader(obj.stream)); fr != nil {
-		if b, err := io.ReadAll(fr); err == nil {
+		b, rerr := io.ReadAll(fr)
+		if rerr == nil {
+			return b
+		}
+		if len(b) > 0 {
 			return b
 		}
 	}
@@ -572,10 +584,20 @@ func readWidths(d map[string]*object, obj *object) (map[uint32]float64, float64)
 	if raw != "" {
 		parseW(raw, out)
 	}
-	// A simple font lists the widths of a range of codes.
+	// A simple font lists the widths of a range of codes, usually in an
+	// indirect array object: /Widths 15 0 R. Resolve that reference before
+	// deciding there are no widths.
 	if raw == "" {
+		w := value(obj.dict, "Widths")
+		if w != "" && !strings.HasPrefix(w, "[") {
+			if refs := refsIn(w); len(refs) > 0 {
+				if arr := d[refs[0]]; arr != nil {
+					w = strings.TrimSpace(arr.dict)
+				}
+			}
+		}
 		first, _ := strconv.Atoi(value(obj.dict, "FirstChar"))
-		if w := value(obj.dict, "Widths"); strings.HasPrefix(w, "[") {
+		if strings.HasPrefix(w, "[") {
 			f := strings.Fields(strings.Trim(w, "[]"))
 			for i, tok := range f {
 				if v, err := strconv.ParseFloat(tok, 64); err == nil {
@@ -1472,6 +1494,9 @@ func cellsOf(l textLine) []string {
 			cells = append(cells, strings.TrimSpace(cur))
 			cur = pc.text
 		} else {
+			if pc.space && cur != "" && !strings.HasSuffix(cur, " ") && !strings.HasPrefix(pc.text, " ") {
+				cur += " "
+			}
 			cur += pc.text
 		}
 		lastEnd = pc.x + pc.w
