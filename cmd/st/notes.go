@@ -19,6 +19,7 @@ import (
 	"github.com/gurucoyote/suntoad/internal/htmlmd"
 	"github.com/gurucoyote/suntoad/internal/mail"
 	"github.com/gurucoyote/suntoad/internal/mailnotes"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 	"github.com/gurucoyote/suntoad/keymap"
 )
 
@@ -152,8 +153,9 @@ func (a *app) notesCommand(ctx context.Context, rest string) error {
 }
 
 // saveNoteCommand runs ":saveNote [account [mailbox]]": convert the page in
-// front and open a note compose buffer for it. Without an account the chooser
-// opens in its own buffer, so the document stays untouched behind it.
+// front, an active selection, a mail message or an open note and open a note
+// compose buffer for it. Without an account the chooser opens in its own
+// buffer, so the document stays untouched behind it.
 func (a *app) saveNoteCommand(ctx context.Context, rest string) error {
 	fields := strings.Fields(rest)
 	if len(fields) > 2 {
@@ -167,25 +169,11 @@ func (a *app) saveNoteCommand(ctx context.Context, rest string) error {
 	if len(fields) >= 2 {
 		mailbox = fields[1]
 	}
-	if a.page == nil || strings.TrimSpace(a.page.Source()) == "" {
-		a.msg = "this page has no source to put into a note"
-		return nil
-	}
-	filename := ""
-	if path := localPath(a.page.URL); path != "" {
-		filename = filepath.Base(path)
-	}
-	dn, err := mailnotes.FromDocument(doc.Document{
-		HTML:  []byte(a.page.Source()),
-		Base:  a.page.BaseURL(),
-		Title: a.page.Title,
-	}, pageVisibleText(a.page), filename)
+	dn, markdown, summary, err := a.noteDocumentFromFront()
 	if err != nil {
 		a.msg = err.Error()
 		return err
 	}
-	markdown := htmlmd.Convert(dn.HTML)
-	summary := documentNoteSummary(dn)
 	if account == "" {
 		account = a.currentIMAPAccount()
 	}
@@ -214,6 +202,136 @@ func (a *app) saveNoteCommand(ctx context.Context, rest string) error {
 	a.hist, a.fwd = nil, nil
 	a.setPage(b.page)
 	return a.noteAccounts(ctx, nv)
+}
+
+// noteDocumentFromFront chooses what :saveNote converts: an active selection
+// first, then an open mail message or note, then the page's own source. Built
+// pages without a message (lists, help, history) only work with a selection.
+func (a *app) noteDocumentFromFront() (mailnotes.DocumentNote, string, string, error) {
+	if a.page == nil {
+		return mailnotes.DocumentNote{}, "", "", errors.New("no page in front")
+	}
+	if a.view.SelectMode != viewer.SelNone {
+		sel := strings.TrimRight(a.view.SelectionText(), "\n")
+		if strings.TrimSpace(sel) == "" {
+			return mailnotes.DocumentNote{}, "", "", errors.New("the selection is empty")
+		}
+		title := selectionNoteTitle(sel, a.page)
+		a.view.ClearSelection()
+		dn, err := mailnotes.FromDocument(doc.Document{Title: title}, sel, "")
+		if err != nil {
+			return mailnotes.DocumentNote{}, "", "", err
+		}
+		lines := len(strings.Split(sel, "\n"))
+		return dn, htmlmd.Convert(dn.HTML), fmt.Sprintf("%d selected line(s)", lines), nil
+	}
+	if mv := a.mailHere(); mv != nil && mv.level == mailMessage && mv.msg != nil {
+		msg := mv.msg
+		subject := messageSubject(msg)
+		if strings.TrimSpace(subject) == "" {
+			subject = "(no subject)"
+		}
+		d := doc.Document{Title: subject, Base: a.page.BaseURL()}
+		text := msg.Text
+		if strings.TrimSpace(msg.HTML) != "" {
+			d.HTML = []byte(msg.HTML)
+			if strings.TrimSpace(text) == "" {
+				text = htmlmd.Convert(msg.HTML)
+			}
+		}
+		dn, err := mailnotes.FromDocument(d, text, "")
+		if err != nil {
+			return mailnotes.DocumentNote{}, "", "", err
+		}
+		markdown := htmlmd.Convert(dn.HTML)
+		if header := mailNoteHeaderText(msg); header != "" {
+			if strings.TrimSpace(markdown) != "" {
+				markdown = header + "\n\n" + markdown
+			} else {
+				markdown = header
+			}
+		}
+		return dn, markdown, documentNoteSummary(dn), nil
+	}
+	if nv := a.noteHere(); nv != nil && nv.level == noteMessage && nv.opened != nil && nv.opened.Note != nil {
+		note := nv.opened.Note
+		d := doc.Document{HTML: []byte(note.HTML), Title: note.Title}
+		dn, err := mailnotes.FromDocument(d, "", "")
+		if err != nil {
+			return mailnotes.DocumentNote{}, "", "", err
+		}
+		return dn, htmlmd.Convert(dn.HTML), documentNoteSummary(dn), nil
+	}
+	if strings.TrimSpace(a.page.Source()) == "" {
+		return mailnotes.DocumentNote{}, "", "", errors.New("this page has no source to put into a note")
+	}
+	filename := ""
+	if path := localPath(a.page.URL); path != "" {
+		filename = filepath.Base(path)
+	}
+	dn, err := mailnotes.FromDocument(doc.Document{
+		HTML:  []byte(a.page.Source()),
+		Base:  a.page.BaseURL(),
+		Title: a.page.Title,
+	}, pageVisibleText(a.page), filename)
+	if err != nil {
+		return mailnotes.DocumentNote{}, "", "", err
+	}
+	return dn, htmlmd.Convert(dn.HTML), documentNoteSummary(dn), nil
+}
+
+func selectionNoteTitle(sel string, p *browser.Page) string {
+	title := ""
+	if p != nil {
+		title = strings.TrimSpace(p.Title)
+	}
+	if title == "" {
+		for _, line := range strings.Split(sel, "\n") {
+			if t := strings.TrimSpace(line); t != "" {
+				title = t
+				break
+			}
+		}
+	}
+	title = strings.Join(strings.Fields(title), " ")
+	if title == "" {
+		title = "selection"
+	}
+	return title
+}
+
+func mailNoteHeaderText(msg *mail.Message) string {
+	if msg == nil {
+		return ""
+	}
+	h := msg.Headers
+	if len(h.From) == 0 {
+		h.From = msg.Envelope.From
+	}
+	if len(h.To) == 0 {
+		h.To = msg.Envelope.To
+	}
+	lines := make([]string, 0, 5)
+	if s := joinAddresses(h.From); s != "" {
+		lines = append(lines, "From: "+s)
+	}
+	if s := joinAddresses(h.To); s != "" {
+		lines = append(lines, "To: "+s)
+	}
+	if s := joinAddresses(h.Cc); s != "" {
+		lines = append(lines, "Cc: "+s)
+	}
+	if !h.Date.IsZero() || !msg.Envelope.Date.IsZero() {
+		d := h.Date
+		if d.IsZero() {
+			d = msg.Envelope.Date
+		}
+		lines = append(lines, "Date: "+d.Local().Format("2006-01-02 15:04"))
+	}
+	if attachments := messageAttachments(msg); len(attachments) > 0 {
+		lines = append(lines, fmt.Sprintf("Attachments: %d", len(attachments)))
+	}
+	return strings.Join(lines, "\n\n")
 }
 
 func pageVisibleText(p *browser.Page) string {

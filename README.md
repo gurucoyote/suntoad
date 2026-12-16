@@ -192,7 +192,8 @@ Die Notiz-Ansicht nutzt das Apple-IMAP-Notizformat (Ordner `Notes`) über
 dieselbe himalaya-Naht. Keine neuen Direkttasten; `dd` löscht die Notiz.
 
     :notes [konto [ordner]]    Notizliste öffnen (Standardordner Notes)
-    :saveNote [konto [ordner]] aktuelles Dokument als Notiz anlegen; :w speichert
+    :saveNote [konto [ordner]] aktuelle Seite, V-Auswahl, offene Mail oder Notiz
+                               als Notiz anlegen; :w speichert (fragt y)
     :note-edit                 offene Notiz bearbeiten; :w ersetzt sie (fragt y)
     :new                       in der Notizliste eine neue Notiz schreiben
     dd                         Notiz löschen (erster d fragt, zweiter d löscht)

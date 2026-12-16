@@ -807,7 +807,7 @@ func helpPage() *browser.Page {
 		":pandoc [full]   whether pandoc is there and which formats it reads",
 		":mail [account]  mail: accounts, or the mailboxes of one account",
 		":notes [account [mailbox]]  notes: list Apple notes (default Notes); without account: choose",
-		":saveNote [account [mailbox]]  put the current document into a new note; :w saves",
+		":saveNote [account [mailbox]]  put the page, selection, mail or note into a new note; :w saves",
 		":note-edit       edit the open note in a Title/Markdown buffer; :w replaces it",
 		":mbox <name>     the envelopes of a mailbox",
 		":folders [acc]   mail: the mailbox list of the account in view",

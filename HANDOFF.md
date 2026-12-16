@@ -55,7 +55,9 @@ nur example.org-Fixtures, ohne Netz.
 `cmd/st/notes.go` (Paket `suntoad-dqh.4`) steht und ist getestet: eigene
 Notizansicht (`noteView`, `noteCompose`) in cmd/st. `:notes [konto [ordner]]`
 öffnet die Liste (Standard `Notes`), ohne Konto die Kontoauswahl;
-`:saveNote [konto [ordner]]` wandelt die Seite über `FromDocument` und öffnet
+`:saveNote [konto [ordner]]` nimmt eine aktive `V`-Auswahl (Absätze, Titel
+vom Puffer), sonst eine geöffnete Mail (Betreff, From/To/Cc/Datum und Body),
+sonst eine offene Notiz, sonst die Seite über `FromDocument` und öffnet
 einen Titel/Markdown-Puffer; `:w` fragt mit `y` und nennt Konto, Ordner, Titel
 und Tabellen-/Bildhinweis. `:new` legt in der Liste eine Notiz an,
 `:note-edit` öffnet `Editability` oder nennt den Schreibschutzgrund, `:edit`

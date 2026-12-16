@@ -13,6 +13,7 @@ import (
 	"github.com/gurucoyote/suntoad/internal/editor"
 	"github.com/gurucoyote/suntoad/internal/mail"
 	"github.com/gurucoyote/suntoad/internal/mailnotes"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 	"github.com/gurucoyote/suntoad/keymap"
 )
 
@@ -586,4 +587,102 @@ func TestNoteAccountChooser(t *testing.T) {
 		t.Fatal("document buffer was lost behind the chooser")
 	}
 	composeHas(t, a2, "Title: Doku", "Überschrift", "Text")
+}
+
+// TestSaveNoteFromSelection: V selects lines and :saveNote turns only those
+// lines into paragraphs; the title comes from the page and the selection ends.
+func TestSaveNoteFromSelection(t *testing.T) {
+	src := newFakeNoteSource()
+	a := noteTestApp(t, src)
+	lines := []browser.Line{
+		{Text: "eins", Field: -1},
+		{Text: "zwei", Field: -1},
+		{Text: "drei", Field: -1},
+		{Text: "vier", Field: -1},
+	}
+	page := &browser.Page{Lines: lines, Title: "Liste"}
+	a.page = page
+	a.bufs[0].page = page
+	a.view.Lines = page.Runes()
+	a.view.CursorRow = 1
+	press(a, 'V')
+	a.view.CursorRow = 3
+	ctx := context.Background()
+	if _, err := a.command(ctx, "saveNote work Notes"); err != nil {
+		t.Fatal(err)
+	}
+	if a.view.SelectMode != viewer.SelNone {
+		t.Fatal("selection stayed active after :saveNote")
+	}
+	composeHas(t, a, "Title: Liste", "zwei", "drei", "vier")
+	if got := composeText(a.bufs[a.cur], a.edit); strings.Contains(got, "eins") {
+		t.Fatalf("unselected line leaked into note:\n%s", got)
+	}
+	if _, err := a.command(ctx, "w"); err != nil {
+		t.Fatal(err)
+	}
+	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if len(src.appended) != 1 {
+		t.Fatalf("appended = %d", len(src.appended))
+	}
+	parsed, err := mailnotes.Parse(src.appended[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Title != "Liste" {
+		t.Errorf("title = %q", parsed.Title)
+	}
+	for _, want := range []string{"<p>zwei</p>", "<p>drei</p>", "<p>vier</p>"} {
+		if !strings.Contains(parsed.HTML, want) {
+			t.Errorf("saved HTML lacks %q:\n%s", want, parsed.HTML)
+		}
+	}
+	if strings.Contains(parsed.HTML, "eins") {
+		t.Errorf("saved HTML contains unselected text:\n%s", parsed.HTML)
+	}
+}
+
+// TestSaveNoteFromMailMessage: an opened mail message has its subject, header
+// block and HTML body available to :saveNote.
+func TestSaveNoteFromMailMessage(t *testing.T) {
+	a, mailSrc := readApp(t)
+	msg := sampleMessage()
+	msg.HTML = "<h1>Wichtig</h1><p>HTML Text</p>"
+	msg.Text = ""
+	mailSrc.messages["101"] = msg
+	ctx := context.Background()
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if mv := a.mailHere(); mv == nil || mv.level != mailMessage {
+		t.Fatalf("not on a mail message: %+v", mv)
+	}
+	noteSrc := newFakeNoteSource()
+	old := newNoteSourceFunc
+	newNoteSourceFunc = func() noteSource { return noteSrc }
+	t.Cleanup(func() { newNoteSourceFunc = old })
+
+	if _, err := a.command(ctx, "saveNote work Notes"); err != nil {
+		t.Fatal(err)
+	}
+	composeHas(t, a, "Title: Hello", "From: Alice", "Wichtig", "HTML Text")
+	if _, err := a.command(ctx, "w"); err != nil {
+		t.Fatal(err)
+	}
+	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if len(noteSrc.appended) != 1 {
+		t.Fatalf("appended = %d", len(noteSrc.appended))
+	}
+	parsed, err := mailnotes.Parse(noteSrc.appended[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Title != "Hello" {
+		t.Errorf("title = %q", parsed.Title)
+	}
+	for _, want := range []string{"<h1>Wichtig</h1>", "HTML Text", "From: Alice"} {
+		if !strings.Contains(parsed.HTML, want) {
+			t.Errorf("saved HTML lacks %q:\n%s", want, parsed.HTML)
+		}
+	}
 }

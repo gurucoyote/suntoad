@@ -212,8 +212,12 @@ Grenze:
 
 Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
 
-- `:saveNote [konto [ordner]]` legt das aktuelle Dokument als neue Notiz an:
-  st öffnet einen Notiz-Puffer mit `Title:`-Zeile und angepasstem Text/HTML;
+- `:saveNote [konto [ordner]]` legt das, was vorn steht, als neue Notiz an:
+  eine aktive `V`-Auswahl hat Vorrang und wird zu Absätzen, sonst eine
+  geöffnete Mail (Betreff als Titel, From/To/Cc/Datum und HTML- oder
+  Textkörper) oder eine offene Notiz, sonst die aktuelle Seite mit Quelltext
+  (Listen, Hilfe und Verlauf haben keinen und brauchen eine Auswahl). st
+  öffnet einen Notiz-Puffer mit `Title:`-Zeile und angepasstem Text/HTML;
   `:w` schreibt. Ohne Konto gilt der aktuelle Account, sonst die
   Kontoauswahl. Tabellenumwandlung und weggelassene Bilder stehen vor dem
   Schreiben in der Statuszeile.
