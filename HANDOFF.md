@@ -32,10 +32,19 @@ Fehler statt einer geratenen UID; ohne UIDPLUS meldet `Capabilities` das.
 Tests laufen gegen ein Fake-Binary mit Fixtures, ohne Netz. Ein Live-Schreibtest
 auf dem Zielserver steht noch aus.
 
-Offen sind die Pakete `.3` bis `.6`: Konfliktschutz, st-Bedienung, Dokument zu
-Notiz und die iPhone-Abnahme. Der Entwurf steht in
-`docs/design/imap-notes.md`; als Nächstes sind `.3` (Konfliktschutz) und `.6`
-(Dokument nach Notiz) dran.
+`internal/mailnotes/store.go` (Paket `suntoad-dqh.3`) steht und ist getestet:
+`Open` hält Konto, Mailbox, UID, UIDVALIDITY, SHA-256 der Rohfassung und die
+geparste Notiz fest; `Create`, `Replace` und `Delete` prüfen vor dem Schreiben
+UIDVALIDITY, Rohfassung, UUID und Dubletten. Nach dem Append prüft `Replace`
+die alte Fassung erneut, nimmt die neue UID bei einem Konflikt zurück und
+meldet `ErrConflict`; scheitert das Expunge, bleibt die neue Fassung und
+`ErrOldStillPresent` nennt die alte UID als noch vorhanden. Fake-Store-Tests
+decken Reihenfolge, Append-Fehler, Konflikte vor/nach dem Append, Dublette,
+UIDVALIDITY-Wechsel und Expunge-Fehler ab; kein Test löscht eine andere UID.
+
+Offen sind die Pakete `.4` bis `.6`: st-Bedienung, Dokument zu Notiz und die
+iPhone-Abnahme. Der Entwurf steht in `docs/design/imap-notes.md`; als
+Nächstes ist `.6` (Dokument nach Notiz) dran, danach `.4` (st-Bedienung).
 
 ## Wo das Projekt steht
 

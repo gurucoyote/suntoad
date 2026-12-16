@@ -1,8 +1,9 @@
 # IMAP-Apple-Notes aus st
 
-Stand: 2026-12-16. Die Pakete `suntoad-dqh.1` (`internal/mailnotes`) und
-`suntoad-dqh.2` (`internal/mail/raw.go`) sind gebaut und getestet; `.3` bis
-`.6` sind offen.
+Stand: 2026-12-16. Die Pakete `suntoad-dqh.1` (`internal/mailnotes`),
+`suntoad-dqh.2` (`internal/mail/raw.go`) und `suntoad-dqh.3`
+(`internal/mailnotes/store.go`) sind gebaut und getestet; `.4` bis `.6` sind
+offen.
 
 Epic: `suntoad-dqh`. Pakete: `suntoad-dqh.1` (Format), `suntoad-dqh.2`
 (himalaya-IMAP-Naht), `suntoad-dqh.3` (Konfliktschutz), `suntoad-dqh.4`
