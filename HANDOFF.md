@@ -10,14 +10,17 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 ## IMAP-Apple-Notes geplant (2026-12-16)
 
 Nichts gebaut, nur entschieden und geschnitten. Der Entwurf
-`docs/design/imap-notes.md` beschreibt, wie st einen Apple-Notes-Ordner über
-himalaya liest und pflegt: eigenes Format- und Konfliktprotokoll (Append einer
-neuen Fassung mit gleicher UUID, danach gezieltes UID-EXPUNGE der alten),
-`text/html` mit enger bearbeitbarer Teilmenge, Bilder und komplexes HTML
-schreibgeschützt, `:notes`, `:note-edit`, `:w` und `dd` ohne neue Direkttasten.
-Offen und in der Abnahme zu belegen: Titel nur im Subject und der rohe
-UID-EXPUNGE-Batch über himalaya. Epic `suntoad-dqh`, Pakete `.1` bis `.5`;
-nächster Schritt ist `suntoad-dqh.1` (Format und Bearbeitbarkeit, ohne Netz).
+`docs/design/imap-notes.md` beschreibt, wie st beliebige Dokumente als Notiz
+in einen Apple-Notes-Ordner legt und den Ordner pflegt: Text als sicherer
+Träger, einfaches HTML für Überschriften und Struktur, Tabellen nur als
+lesbarer Text (Apple-IMAP-Notes kennen keine Tabellen), eigenes Format- und
+Konfliktprotokoll (Append einer neuen Fassung mit gleicher UUID, danach
+gezieltes UID-EXPUNGE der alten), Bilder und komplexes HTML schreibgeschützt,
+`:saveNote`, `:notes`, `:note-edit`, `:w` und `dd` ohne neue Direkttasten.
+Offen und in der Abnahme zu belegen: Titel nur im Subject, Überschriften als
+einfaches HTML und der rohe UID-EXPUNGE-Batch über himalaya. Epic
+`suntoad-dqh`, Pakete `.1` bis `.6`; nächster Schritt ist `suntoad-dqh.1`
+(Format und Bearbeitbarkeit, ohne Netz), danach `.6` (Dokument nach Notiz).
 
 ## Wo das Projekt steht
 

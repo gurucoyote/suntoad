@@ -4,12 +4,16 @@ Stand: 2026-12-16. Entwurf und Plan; nichts davon ist gebaut.
 
 Epic: `suntoad-dqh`. Pakete: `suntoad-dqh.1` (Format), `suntoad-dqh.2`
 (himalaya-IMAP-Naht), `suntoad-dqh.3` (Konfliktschutz), `suntoad-dqh.4`
-(st-Bedienung), `suntoad-dqh.5` (iPhone-Abnahme).
+(st-Bedienung), `suntoad-dqh.5` (iPhone-Abnahme), `suntoad-dqh.6`
+(Dokument nach Notiz).
 
 ## Ziel
 
-st soll einen Apple-Notes-Ordner auf einem IMAP-Konto lesen und pflegen:
-Notizen anzeigen, neue anlegen, bestehende bearbeiten und löschen. Dieselben
+Im Mittelpunkt steht: ein beliebiges Dokument, das st gerade liest (Webseite,
+PDF, DOCX, EPUB, Markdown, Text ...), als Notiz in einen Apple-Notes-Ordner
+legen. Der Inhalt wird dafür angepasst: Text ist der sichere Träger, einfaches
+HTML kommt dazu, wo es Überschriften, Absätze, Listen, Betonung und Links
+trägt. Notizen lassen sich im Ordner lesen, bearbeiten und löschen. Dieselben
 Notizen müssen im Apple-Notes-Client auf dem iPhone lesbar und schreibbar
 sein.
 
@@ -59,6 +63,13 @@ Apple-IMAP-Notizen können auf dem iPhone nur einen Teil der iCloud-Notizen:
 einfaches HTML und Bilder, aber keine Tags, intelligenten Ordner, gesperrten
 Notizen und keine iCloud-Wiederherstellung. Bilder und Anhänge sind in st
 lesbar, aber in dieser Ausbaustufe nicht bearbeitbar.
+
+Für die Übertragung heißt das vor allem: Apple-IMAP-Notizen kennen keine
+Tabellen. Tabellen sind eine Funktion der iCloud-Notizen; über IMAP bleiben
+nur einfaches HTML und Bilder. st schreibt deshalb kein `<table>` in eine
+Notiz. Aus jeder Tabellenzeile wird lesbarer Text, mit Spaltenbezug, wo eine
+Kopfzeile vorhanden ist, sonst mit klarem Trenner. Der Inhalt bleibt, die
+Tabellenstruktur nicht.
 
 Das Format ist undokumentiert. Die Referenzclients `ios-imap-notes` und
 `appletextnotes` wurden nur auf ihr Verhalten hin gelesen; der erste ist
@@ -134,15 +145,45 @@ Löschen läuft wie das Ersetzen ohne Schritt 4 bis 7: erst prüfen, dann die
 alte UID gezielt entfernen. `dd` bleibt die Zwei-Tasten-Regel; gelöschte
 Notizen sind danach fort.
 
-## Bearbeitbarer Inhalt
+## Dokument in eine Notiz legen
+
+Quelle ist der Dokumentstand, den st schon für Anzeige und Ausgabe nutzt:
+`doc.Document` mit HTML, Basisadresse und Titel, bei Seiten das HTML aus dem
+aktuellen Leseweg, bei Dateien die Ausgabe des Dokumentlesers. Es entsteht
+kein zweiter Leser und keine zweite Textaufbereitung.
+
+`internal/mailnotes` wandelt diesen Stand in den Notizinhalt um:
+
+- Text ist der Rückfall und die Wahrheit: fehlt HTML, ist es unklar oder
+  würde die Umwandlung Text verlieren, geht der Text aus st als Absätze in
+  die Notiz.
+- Einfaches HTML bleibt erhalten, soweit Apple Notes es verträgt: Absätze und
+  Zeilenumbrüche, Überschriften (`h1` bis `h3`), `b`/`strong`, `i`/`em`, `u`,
+  Listen, Blockzitate und Links mit `href`. Die iPhone-Abnahme prüft
+  Überschriften; falls Apple Notes sie nur als Absatz darstellt, bleibt der
+  Text richtig.
+- Tabellen werden nicht als `<table>` geschrieben. Jede Zeile wird zu Text;
+  Zellen werden mit Spaltenüberschrift oder einem klaren Trenner
+  wiedergegeben, so dass der Inhalt vollständig und mit dem Screenreader
+  lesbar bleibt. Wenn st die Tabelle bereits senkrecht aufbereitet, wird
+  dieser Text genutzt.
+- Bilder werden im ersten Schritt nicht eingebettet. Erhalten bleiben
+  Alternativtext und Bildadresse; ein Dokument ohne Text, aber mit Bild, wird
+  nicht als leere Notiz geschrieben.
+- Skripte, Stile, Formularelemente und unbekannte Steuerelemente fallen weg;
+  ihr sichtbarer Text bleibt.
+- Titel ist der Dokumenttitel, ersatzweise die erste Überschrift oder ein
+  Dateiname. Der Notiztitel steht im Subject; ein leerer Titel wird abgelehnt.
+
+## Bestehende Notizen bearbeiten
 
 Lesen kann st jede Notiz über den vorhandenen Mail-Renderer: HTML vor Text,
 Skripte aus, kein fremder Abruf. Für das Bearbeiten gilt eine bewusste enge
 Grenze:
 
-- Bearbeitbar sind einfache, einzelne `text/html`-Teile mit einer kleinen
-  HTML-Teilmenge: Absätze und Zeilenumbrüche, `b`/`strong`, `i`/`em`, `u`,
-  Listen, Blockzitate und Links mit `href`.
+- Bearbeitbar sind einfache, einzelne `text/html`-Teile mit derselben kleinen
+  HTML-Teilmenge (ohne Tabellen): Absätze und Zeilenumbrüche, Überschriften,
+  `b`/`strong`, `i`/`em`, `u`, Listen, Blockzitate und Links mit `href`.
 - Der Körper wird für den Editor über `internal/htmlmd` zu Markdown und beim
   Speichern über `goldmark` wieder zu HTML. Der ursprüngliche HTML-Wrapper
   samt `head` und unbekannten Headern bleibt erhalten; nur der Körperinhalt
@@ -150,7 +191,8 @@ Grenze:
 - `multipart/related`, Bilder, `<object>`, Tabellen, Stilattribute, Skripte,
   unbekannte Tags, fehlende UUID oder fehlende MIME-Klarheit machen die
   Notiz schreibgeschützt. Der Grund steht in der Statuszeile; der Editor
-  öffnet sich nicht.
+  öffnet sich nicht. Eine Tabelle aus einem Dokument wird also beim Anlegen
+  zu Text; eine fremde Notiz mit echtem Tabellen-HTML wird nicht angefasst.
 - Es wird nichts still entfernt: lieber schreibgeschützt als eine Notiz beim
   Speichern zu verkürzen.
 
@@ -158,6 +200,11 @@ Grenze:
 
 Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
 
+- `:saveNote [konto [ordner]]` legt das aktuelle Dokument als neue Notiz an:
+  st öffnet einen Notiz-Puffer mit `Title:`-Zeile und angepasstem Text/HTML;
+  `:w` schreibt. Ohne Konto gilt der aktuelle Account, sonst die
+  Kontoauswahl. Tabellenumwandlung und weggelassene Bilder stehen vor dem
+  Schreiben in der Statuszeile.
 - `:notes [konto [ordner]]` öffnet den Notizordner, standardmäßig `Notes`.
   Ohne Konto gilt der aktuelle Account, sonst die Kontoauswahl. Der Befehl
   legt keinen Ordner an; fehlt er, nennt die Statuszeile das.
@@ -170,8 +217,8 @@ Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
   `:reply`, `:forward` und `:move` sind für Notizen gesperrt.
 - Der Bearbeiten-Puffer hat eine `Title:`-Zeile, eine Leerzeile und den
   Markdown-/Textkörper, wie der Mail-Compose-Puffer. `:w` schreibt die Notiz
-  auf den Server; beim Ersetzen fragt st vorher mit `y`. `:w <pfad>` bleibt
-  für Dateien unverändert.
+  auf den Server; st fragt vorher mit `y` und nennt Konto, Ordner und Titel.
+  `:w <pfad>` bleibt für Dateien unverändert.
 - Die Notizansicht zeigt Titel, Datum und Körper, aber keine Mail-Felder wie
   An, Cc oder Anhänge. Die Statuszeile nennt `note` und gegebenenfalls den
   Schreibschutzgrund.
@@ -188,9 +235,12 @@ Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
 - Ohne `UIDPLUS` gibt es kein gezieltes UID-EXPUNGE. Dann bleibt der
   Notizordner in st schreibgeschützt, statt auf mailbox-weites Expunge
   auszuweichen.
-- Reiche Notizen mit Bildern, Tabellen oder Stilen sind in st nur lesbar.
-  Dafür gibt es keinen stillen Verlust; eine spätere Ausbaustufe kann Bilder
-  erhalten, muss das aber eigens beweisen.
+- Echte Tabellen lassen sich über Apple-IMAP-Notes nicht übertragen.
+  Tabelleninhalt wird zu Text; die Struktur geht verloren. Bilder werden in
+  dieser Stufe nur als Alternativtext oder Adresse übernommen. Reiche Notizen
+  mit Bildern, Tabellen oder Stilen bleiben in st lesbar, aber
+  schreibgeschützt. Es gibt keinen stillen Verlust; eine spätere Ausbaustufe
+  kann Bilder erhalten, muss das aber eigens beweisen.
 - Kein Offline-Betrieb, kein Verlauf, keine Wiederherstellung gelöschter
   Notizen.
 
@@ -202,13 +252,19 @@ Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
   insbesondere exakter UID-EXPUNGE und UID-Auflösung.
 - `suntoad-dqh.3` - `internal/mailnotes`: Anlegen, Ersetzen und Löschen mit
   Konfliktprüfung und Rücknahme.
-- `suntoad-dqh.4` - `cmd/st`: `:notes`, `:note-edit`, Notiz-Puffer, `:w`,
-  `dd`, Statusmeldungen, Hilfe und Tests.
+- `suntoad-dqh.6` - `internal/mailnotes`: Dokumentstand aus st in Notizinhalt
+  umsetzen: einfaches HTML mit Überschriften, Tabellen zu Text, Bilder als
+  Alternativtext/Adresse, Textrückfall.
+- `suntoad-dqh.4` - `cmd/st`: `:saveNote`, `:notes`, `:note-edit`, Notiz-Puffer,
+  `:w`, `dd`, Statusmeldungen, Hilfe und Tests.
 - `suntoad-dqh.5` - Abnahme mit Apple Notes auf dem iPhone und Messprotokoll
-  in `docs/messungen.md`, ohne Kontodaten.
+  in `docs/messungen.md`, ohne Kontodaten. Dazu gehört ein Dokument mit
+  Überschrift und Tabelle, das als Notiz angelegt und auf dem iPhone gelesen
+  wird.
 
-Die Abnahme klärt zwei Annahmen, die vorher nicht als bewiesen gelten: ob
-Apple Notes den Titel nur aus dem `Subject` nimmt und ob der rohe
-UID-EXPUNGE-Batch über himalaya auf dem Zielserver zuverlässig genau eine UID
-trifft. Fällt eine davon anders aus, wird dieses Dokument korrigiert, bevor
-der Code sie stillschweigend festschreibt.
+Die Abnahme klärt drei Annahmen, die vorher nicht als bewiesen gelten: ob
+Apple Notes den Titel nur aus dem `Subject` nimmt, wie es einfaches HTML mit
+Überschriften darstellt und ob der rohe UID-EXPUNGE-Batch über himalaya auf
+dem Zielserver zuverlässig genau eine UID trifft. Fällt eine davon anders
+aus, wird dieses Dokument korrigiert, bevor der Code sie stillschweigend
+festschreibt.
