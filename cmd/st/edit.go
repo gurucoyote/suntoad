@@ -32,6 +32,8 @@ type editSession struct {
 	final bool
 	// escCount counts Esc presses that would leave a changed buffer.
 	escCount int
+	// comp is the Tab completion cycle on a recipient line; nil after typing.
+	comp *addrCompletion
 }
 
 // editActive is true while the editor owns the buffer in front.
@@ -163,18 +165,25 @@ func (a *app) insertKey(k keymap.Key) bool {
 	}
 	switch k.Code {
 	case keymap.KeyEnter:
+		s.comp = nil
 		a.editChange(func() { s.ed.InsertNewline() })
 		return true
 	case keymap.KeyBackspace:
+		s.comp = nil
 		a.editChange(func() { s.ed.Backspace() })
 		return true
 	case keymap.KeyTab:
-		a.editChange(func() { s.ed.InsertRune('\t') })
+		if a.tryCompleteRecipient() {
+			return true
+		}
+		s.comp = nil
+		a.editChange(func() { s.ed.InsertRune('	') })
 		return true
 	case keymap.KeyRune:
 		if k.Mod == keymap.ModCtrl {
 			return false
 		}
+		s.comp = nil
 		r := k.Rune
 		a.editChange(func() { s.ed.InsertRune(r) })
 		return true

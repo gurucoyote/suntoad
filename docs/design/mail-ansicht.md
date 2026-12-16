@@ -295,6 +295,19 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   erst danach greifen die Zeilen-Zuordnungen für Anhänge/Konten/Postfächer.
   Tests `TestMailEnterOpensHTMLLink` und `TestMailEnterOpensPlainURL` mit
   einem Test-Renderer, der kein Netz berührt.
+- Nachtrag 2026-12-16 (Empfänger-Vervollständigung): `cmd/st/mail_addr.go`
+  sammelt Adressen (Name, Adresse, Zähler, letzte Sichtung) aus geladenen
+  Envelopes (`mailEnvelopesAt`), geöffneten Nachrichten (`mailRead`), dem
+  Absender beim Compose-Start und erfolgreich gesendeten To/Cc/Bcc
+  (`mailSendNow`). Die Liste liegt pro Konto in `mail-addresses.json` im
+  suntoad-Profil (0600, atomar geschrieben, max. 1000 je Konto); ohne Profil
+  (Tests) nur im Speicher. Tab im Compose-Editor (`insertKey`) ruft auf
+  To/Cc/Bcc `tryCompleteRecipient`: Präfixsuche über Name oder Adresse,
+  Sortierung nach Zähler, Datum, Adresse; Einfügen als `Name <adresse>`,
+  wiederholtes Tab schaltet die Treffer, Statuszeile nennt `i/n`; kein Treffer
+  meldet und lässt den Text stehen; andere Zeilen behalten Tab. Tests
+  `TestAddressBookRememberSortPersist`, `TestMailRemembersAddresses`,
+  `TestComposeRecipientCompletion`.
 
 ## Aufgaben
 

@@ -335,6 +335,8 @@ type app struct {
 	searchHist []string
 	// events is the one channel the terminal is read into (see pump).
 	events chan tcell.Event
+	// addrBook is the recipient list from seen mails (cmd/st/mail_addr.go).
+	addrBook *addressBook
 	// opTimeout is the limit for one fetch-and-layout, not for the session.
 	opTimeout time.Duration
 	hist      []entry // pages behind the visitor

@@ -194,7 +194,13 @@ gelegt, damit keine Gewohnheit umgebogen wird; q heißt in der Mail-Ansicht
 eine Stufe zurück (Nachricht, Liste, Konten, Puffer schließen). Schreiben: `:new` öffnet die
 Vorlage im Editor (From, To, Cc, Subject, Leerzeile, Text; `:reply` mit `Re:`
 und Zitat, `:forward` mit `Fwd:` und Original-Kopfblock); `:send` baut die
-RFC-5322-Nachricht und schickt sie nach `y`. Plan, Messungen und Grenzen:
+RFC-5322-Nachricht und schickt sie nach `y`. Tab auf einer To-, Cc- oder
+Bcc-Zeile vervollständigt Empfänger aus den Adressen, die in geladenen
+Envelopes, geöffneten Nachrichten und gesendeten Mails vorkamen; mehrere
+Treffer zeigt die Statuszeile, wiederholtes Tab schaltet weiter, auf anderen
+Zeilen bleibt Tab ein Tabulator. Die Liste steht pro Konto in
+`mail-addresses.json` im suntoad-Profil (nur Name, Adresse, Zähler, Datum; kein
+Adressbuch, keine Kontakte). Plan, Messungen und Grenzen:
 docs/design/mail-ansicht.md.
 
 ## Ansichten

@@ -5,6 +5,7 @@ package main
 // message and asks once before handing it to the adapter (suntoad-eb6.6).
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"mime"
@@ -260,6 +261,9 @@ func (a *app) startCompose(ctx context.Context, kind composeKind, account string
 		}
 	}
 	from, _ := src.Sender(ctx, account)
+	if from.Email != "" {
+		a.rememberMailAddresses(account, []mail.Address{from})
+	}
 	text := composeTemplate(kind, msg, from)
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	ends := make([]string, len(lines))
@@ -284,7 +288,7 @@ func (a *app) startCompose(ctx context.Context, kind composeKind, account string
 	a.hist, a.fwd = nil, nil
 	a.setPage(page)
 	a.startEdit()
-	a.msg = "compose: edit, :send sends, Esc ends insert"
+	a.msg = "compose: edit, :send sends, Esc ends insert, Tab completes recipients"
 }
 
 // composeText is the buffer's current text: the editor's when it is open, the
@@ -365,6 +369,18 @@ func (a *app) mailSendNow(ctx context.Context, b *buffer, raw []byte) {
 	if err != nil {
 		a.msg = err.Error()
 		return
+	}
+	// Remember the recipients that just went out.
+	if m, err := stdmail.ReadMessage(bytes.NewReader(raw)); err == nil {
+		var addrs []mail.Address
+		for _, h := range []string{"To", "Cc", "Bcc"} {
+			if v := m.Header.Get(h); v != "" {
+				if list, err := parseAddressList(v); err == nil {
+					addrs = append(addrs, list...)
+				}
+			}
+		}
+		a.rememberMailAddresses(b.compose.account, addrs)
 	}
 	msg := fmt.Sprintf("sent id=%s sent=%t saved=%t queued=%t errors=%d",
 		receipt.ID, receipt.Sent, receipt.Saved, receipt.Queued, len(receipt.Errors))

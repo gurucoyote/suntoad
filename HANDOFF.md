@@ -68,7 +68,9 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   sent=SENT, drafts=DRAFT, inbox=INBOX), weil der globale Alias Papierkorb
   als Gmail-Label nicht existiert; belegt mit nicht existierender ID, keine
   echte Mail gelöscht. Enter auf Links/URLs in einer Mail öffnet die Seite
-  (HTML-Links und http/https in Textmails).
+  (HTML-Links und http/https in Textmails). Empfänger-Vervollständigung in To/
+  Cc/Bcc per Tab aus lokalem Adressgedächtnis (`mail-addresses.json` im Profil,
+  gespeist aus Envelopes, Nachrichten, gesendeten Mails).
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

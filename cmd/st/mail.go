@@ -301,6 +301,8 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 	mv.allTargets = make([]mailRow, 0, len(page.Envelopes))
 	for _, env := range page.Envelopes {
 		mv.allRows = append(mv.allRows, envelopeRow(env, len(mv.allRows)+1))
+		addrs := append(append([]mail.Address{}, env.From...), env.To...)
+		a.rememberMailAddresses(account, addrs)
 		subject := env.Subject
 		if strings.TrimSpace(subject) == "" {
 			subject = "(no subject)"
@@ -693,6 +695,14 @@ func (a *app) mailRead(ctx context.Context, mv *mailView, row mailRow) error {
 	}
 	mv.account, mv.mailbox = row.account, row.mailbox
 	mv.msg = &msg
+	addrs := make([]mail.Address, 0, 16)
+	addrs = append(addrs, msg.Headers.From...)
+	addrs = append(addrs, msg.Headers.To...)
+	addrs = append(addrs, msg.Headers.Cc...)
+	addrs = append(addrs, msg.Headers.Bcc...)
+	addrs = append(addrs, msg.Envelope.From...)
+	addrs = append(addrs, msg.Envelope.To...)
+	a.rememberMailAddresses(row.account, addrs)
 	a.renderMessage(ctx, mv)
 	return nil
 }
