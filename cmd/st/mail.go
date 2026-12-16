@@ -55,14 +55,19 @@ type mailView struct {
 	rows    map[int]mailRow
 	// msg is the message shown on the message level (suntoad-eb6.5).
 	msg *mail.Message
-	// pageToken, tokenHist, pageNum and nextPage are the envelope paging
-	// state (suntoad-4lp): the token of the page in front, the tokens before
-	// it, the 1-based page number, and the token himalaya gave for the next
-	// page (empty on the last page).
-	pageToken string
-	tokenHist []string
-	pageNum   int
-	nextPage  string
+	// pageTokens and pageStarts describe the pages loaded so far: the token
+	// that fetched each page and the index of its first envelope in allRows
+	// (suntoad next page). pageNum is the page in front, pageToken its token;
+	// nextPage is the token himalaya gave for the next, not yet loaded page
+	// (empty on the last page). Loaded pages stay in allRows/allTargets.
+	pageTokens []string
+	pageStarts []int
+	pageToken  string
+	pageNum    int
+	nextPage   string
+	// listRow remembers the envelope line the cursor was on before a message
+	// opened, so going back lands there instead of on the first row.
+	listRow int
 	// query is the envelope search in front when non-empty (suntoad-0f8);
 	// r, paging and B keep it, :mbox clears it.
 	query string
@@ -369,13 +374,15 @@ func (a *app) mailMailboxes(ctx context.Context, mv *mailView, account string) e
 // mailEnvelopes lists the first page of a mailbox and resets the paging
 // history.
 func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox string) error {
-	mv.tokenHist = nil
+	mv.pageTokens = nil
+	mv.pageStarts = nil
 	mv.pageNum = 1
 	mv.pageToken = ""
 	mv.query = ""
 	mv.filterTerm = ""
 	mv.filterMode = 0
-	return a.mailEnvelopesAt(ctx, mv, account, mailbox, "")
+	mv.listRow = 0
+	return a.mailLoadPage(ctx, mv, account, mailbox, "", false)
 }
 
 // mailSearch starts a himalaya envelope search on the mailbox in front; the
@@ -383,18 +390,20 @@ func (a *app) mailEnvelopes(ctx context.Context, mv *mailView, account, mailbox 
 // and coming back from a message (suntoad-0f8). The local buffer filter is
 // dropped because the engine search brings its own hits.
 func (a *app) mailSearch(ctx context.Context, mv *mailView, query string) error {
-	mv.tokenHist = nil
+	mv.pageTokens = nil
+	mv.pageStarts = nil
 	mv.pageNum = 1
 	mv.pageToken = ""
 	mv.query = query
 	mv.filterTerm = ""
 	mv.filterMode = 0
-	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, "")
+	mv.listRow = 0
+	return a.mailLoadPage(ctx, mv, mv.account, mv.mailbox, "", false)
 }
 
-// mailEnvelopesAt lists one page of a mailbox: token is the PageToken the
-// engine gave for it (empty for the first page).
-func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbox, token string) error {
+// mailLoadPage fetches one page of a mailbox and appends it to the envelopes
+// already loaded when appendPage is true; a fresh list starts with no rows.
+func (a *app) mailLoadPage(ctx context.Context, mv *mailView, account, mailbox, token string, appendPage bool) error {
 	page, err := mv.src.Envelopes(ctx, account, mail.ListOptions{
 		Mailbox:   mailbox,
 		Query:     mv.query,
@@ -405,8 +414,12 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 		a.msg = err.Error()
 		return err
 	}
-	mv.allRows = make([]string, 0, len(page.Envelopes))
-	mv.allTargets = make([]mailRow, 0, len(page.Envelopes))
+	if !appendPage {
+		mv.allRows = nil
+		mv.allTargets = nil
+		mv.allTotal = ""
+	}
+	start := len(mv.allRows)
 	for _, env := range page.Envelopes {
 		mv.allRows = append(mv.allRows, envelopeRow(env, len(mv.allRows)+1))
 		addrs := append(append([]mail.Address{}, env.From...), env.To...)
@@ -417,14 +430,16 @@ func (a *app) mailEnvelopesAt(ctx context.Context, mv *mailView, account, mailbo
 		}
 		mv.allTargets = append(mv.allTargets, mailRow{account: account, mailbox: mailbox, id: env.ID, subject: subject})
 	}
+	mv.pageTokens = append(mv.pageTokens, token)
+	mv.pageStarts = append(mv.pageStarts, start)
+	mv.pageNum = len(mv.pageTokens)
+	mv.pageToken = token
+	mv.nextPage = page.NextPage
 	mv.level = mailEnvelopes
 	mv.pickAccount = false
 	mv.account = account
 	mv.mailbox = mailbox
-	mv.pageToken = token
-	mv.nextPage = page.NextPage
-	mv.allCount = len(page.Envelopes)
-	mv.allTotal = ""
+	mv.allCount = len(mv.allRows)
 	if page.Total != nil {
 		mv.allTotal = fmt.Sprintf(" of %d", *page.Total)
 	}
@@ -482,10 +497,10 @@ func (a *app) renderEnvelopes(mv *mailView) {
 	if mv.pageNum > 1 {
 		msg += fmt.Sprintf(", page %d", mv.pageNum)
 	}
-	if mv.nextPage != "" {
+	if mv.pageNum < len(mv.pageStarts) || mv.nextPage != "" {
 		msg += ", :page next"
 	}
-	if len(mv.tokenHist) > 0 {
+	if mv.pageNum > 1 {
 		msg += ", :page prev"
 	}
 	title := "Mail: " + mv.mailbox + " (" + mv.account + ")"
@@ -550,10 +565,18 @@ func (a *app) mailFilterPrompt(dir int, mode searchMode) {
 	a.mailFilterSet(mv, term, mode)
 }
 
-// mailNextPage is ] on the envelope list: the page himalaya's nextPage token
-// names. The token of the current page goes onto the history, so [ comes back.
+// mailNextPage is :page next on the envelope list: it jumps to the next page
+// already loaded, or loads himalaya's nextPage token at the end. Loaded pages
+// stay in the list, so coming back never asks the engine again.
 func (a *app) mailNextPage(ctx context.Context, mv *mailView) error {
 	if mv.level != mailEnvelopes {
+		return nil
+	}
+	if mv.pageNum < len(mv.pageStarts) {
+		mv.pageNum++
+		mv.pageToken = mv.pageTokens[mv.pageNum-1]
+		a.renderEnvelopes(mv)
+		a.mailSelectPageStart(mv, mv.pageNum)
 		return nil
 	}
 	if mv.nextPage == "" {
@@ -561,30 +584,88 @@ func (a *app) mailNextPage(ctx context.Context, mv *mailView) error {
 		return nil
 	}
 	token := mv.nextPage
-	mv.tokenHist = append(mv.tokenHist, mv.pageToken)
-	mv.pageNum++
-	if err := a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, token); err != nil {
-		mv.tokenHist = mv.tokenHist[:len(mv.tokenHist)-1]
-		mv.pageNum--
+	if err := a.mailLoadPage(ctx, mv, mv.account, mv.mailbox, token, true); err != nil {
 		return err
 	}
+	a.mailSelectPageStart(mv, mv.pageNum)
 	return nil
 }
 
-// mailPrevPage is [ on the envelope list: the page before, from the token
-// history.
+// mailPrevPage is :page prev on the envelope list: the page before, already
+// in the list. Nothing is unloaded and the engine is not asked.
 func (a *app) mailPrevPage(ctx context.Context, mv *mailView) error {
 	if mv.level != mailEnvelopes {
 		return nil
 	}
-	if len(mv.tokenHist) == 0 {
+	if mv.pageNum <= 1 {
 		a.msg = "first page"
 		return nil
 	}
-	token := mv.tokenHist[len(mv.tokenHist)-1]
-	mv.tokenHist = mv.tokenHist[:len(mv.tokenHist)-1]
 	mv.pageNum--
-	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, token)
+	mv.pageToken = mv.pageTokens[mv.pageNum-1]
+	a.renderEnvelopes(mv)
+	a.mailSelectPageStart(mv, mv.pageNum)
+	return nil
+}
+
+// mailSelectPageStart puts the cursor on the first envelope of a loaded page.
+// With a filter active the row may be hidden; then the render stays at the top.
+func (a *app) mailSelectPageStart(mv *mailView, page int) {
+	if page < 1 || page > len(mv.pageStarts) {
+		return
+	}
+	idx := mv.pageStarts[page-1]
+	if idx < 0 || idx >= len(mv.allTargets) {
+		return
+	}
+	target := mv.allTargets[idx]
+	for line, row := range mv.rows {
+		if row.account == target.account && row.mailbox == target.mailbox && row.id == target.id {
+			a.view.CursorRow = line
+			a.view.EnsureBounds()
+			return
+		}
+	}
+}
+
+// mailLoadAtBottom loads the next page when the cursor is on the last line of
+// the envelope list and himalaya has a nextPage token. It reports whether it
+// ran (the caller then moves down one row into the new page).
+func (a *app) mailLoadAtBottom() bool {
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailEnvelopes || mv.nextPage == "" {
+		return false
+	}
+	if len(a.view.Lines) == 0 || a.view.CursorRow < len(a.view.Lines)-1 {
+		return false
+	}
+	ctx := a.curCtx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	row := a.view.CursorRow
+	if err := a.mailLoadPage(ctx, mv, mv.account, mv.mailbox, mv.nextPage, true); err != nil {
+		a.msg = err.Error()
+		return true
+	}
+	a.view.CursorRow = row
+	a.view.EnsureBounds()
+	a.msg = fmt.Sprintf("loaded page %d - %d envelopes%s", mv.pageNum, len(mv.allRows), mv.allTotal)
+	return true
+}
+
+// moveDown is j, Down and Ctrl-N: at the end of the envelope list it loads
+// the next page first, then moves onto its first row.
+func (a *app) moveDown() {
+	a.mailLoadAtBottom()
+	a.view.MoveDown()
+}
+
+// pageDown is Space and PgDn: it loads the next page at the list end too.
+func (a *app) pageDown() {
+	a.mailLoadAtBottom()
+	a.view.CursorRow += a.height()
+	a.view.EnsureBounds()
 }
 
 // mailSelectedRow is the message m and d act on: the line under the cursor in
@@ -609,16 +690,26 @@ func (a *app) mailSelectedRow(mv *mailView) (mailRow, bool) {
 }
 
 // mailAfterChange lists the mailbox again after a move or delete: the message
-// level falls back to the list, and an emptied last page steps back one page.
+// level falls back to the list, and the loaded pages are dropped because the
+// mailbox changed; a fresh first page is fetched.
 func (a *app) mailAfterChange(ctx context.Context, mv *mailView) error {
 	mv.msg = nil
-	if err := a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken); err != nil {
+	if err := a.mailReloadEnvelopes(ctx, mv); err != nil {
 		return err
 	}
-	if len(mv.rows) == 0 && len(mv.tokenHist) > 0 {
+	if len(mv.rows) == 0 && mv.pageNum > 1 {
 		return a.mailPrevPage(ctx, mv)
 	}
 	return nil
+}
+
+// mailReloadEnvelopes fetches the envelope list from its first page again,
+// keeping the search query and account; loaded later pages are dropped.
+func (a *app) mailReloadEnvelopes(ctx context.Context, mv *mailView) error {
+	if mv.query != "" {
+		return a.mailSearch(ctx, mv, mv.query)
+	}
+	return a.mailEnvelopes(ctx, mv, mv.account, mv.mailbox)
 }
 
 // mailMoveConfirm is the y/n question after m: only y moves the message.
@@ -794,6 +885,7 @@ func (a *app) mailEnter(ctx context.Context, mv *mailView) error {
 	case mailMailboxes:
 		return a.mailEnvelopes(ctx, mv, row.account, row.mailbox)
 	case mailEnvelopes:
+		mv.listRow = a.view.CursorRow
 		return a.mailRead(ctx, mv, row)
 	case mailMessage:
 		if row.part != "" {
@@ -1024,6 +1116,14 @@ func (a *app) mailToggleFlag(ctx context.Context, mv *mailView, flag string) err
 		}
 		mv.msg.Envelope.Flags = kept
 	}
+	// Keep the loaded list row in step so :back shows the new unread mark
+	// without fetching the page again.
+	for i, row := range mv.allTargets {
+		if row.account == mv.account && row.mailbox == mv.mailbox && row.id == mv.msg.Envelope.ID && i < len(mv.allRows) {
+			mv.allRows[i] = envelopeRow(mv.msg.Envelope, i+1)
+			break
+		}
+	}
 	a.renderMessage(ctx, mv)
 	done := flag + " added"
 	if !on {
@@ -1168,11 +1268,18 @@ func (a *app) saveAttachmentFile(ctx context.Context, mv *mailView, partID, path
 	return n, nil
 }
 
-// mailBackToEnvelopes leaves the message and lists the mailbox again, so a
-// flag that was just changed shows in the list.
+// mailBackToEnvelopes leaves the message and draws the loaded envelope list
+// again, without asking the engine; the cursor returns to the envelope it
+// came from.
 func (a *app) mailBackToEnvelopes(ctx context.Context, mv *mailView) error {
 	mv.msg = nil
-	return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken)
+	mv.level = mailEnvelopes
+	a.renderEnvelopes(mv)
+	if mv.listRow > 0 && mv.listRow < len(a.view.Lines) {
+		a.view.CursorRow = mv.listRow
+		a.view.EnsureBounds()
+	}
+	return nil
 }
 
 // mailReload is r on a mail page: the same level again from the engine.
@@ -1183,7 +1290,7 @@ func (a *app) mailReload(ctx context.Context, mv *mailView) error {
 	case mailMailboxes:
 		return a.mailMailboxes(ctx, mv, mv.account)
 	case mailEnvelopes:
-		return a.mailEnvelopesAt(ctx, mv, mv.account, mv.mailbox, mv.pageToken)
+		return a.mailReloadEnvelopes(ctx, mv)
 	case mailMessage:
 		if mv.msg != nil {
 			return a.mailRead(ctx, mv, mailRow{account: mv.account, mailbox: mv.mailbox, id: mv.msg.Envelope.ID})

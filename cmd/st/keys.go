@@ -73,12 +73,9 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		})
 	}
 
-	down := func() { a.view.MoveDown() }
+	down := func() { a.moveDown() }
 	up := func() { a.view.MoveUp() }
-	pageDown := func() {
-		a.view.CursorRow += a.height()
-		a.view.EnsureBounds()
-	}
+	pageDown := func() { a.pageDown() }
 	pageUp := func() {
 		a.view.CursorRow -= a.height()
 		a.view.EnsureBounds()

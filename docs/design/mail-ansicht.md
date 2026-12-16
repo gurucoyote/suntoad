@@ -339,6 +339,16 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   account`), Enter startet Compose mit dem Zeilenkonto. Tests
   `TestAccountCheck`, `TestMailAccountsInactiveMarkedAndLast`,
   `TestNewWithoutAccountChooses`.
+- Nachtrag 2026-12-16 (kumulative Seiten, Nachladen beim Navigieren):
+  `mailView` hält `pageTokens`/`pageStarts`; `mailLoadPage` appends an
+  `allRows/allTargets` an. `:page next` springt zu geladenen Seiten oder lädt
+  an; `:page prev` bewegt nur Cursor/Seite, ohne Engine-Aufruf. `moveDown` und
+  `pageDown` rufen `mailLoadAtBottom` am Listenende: nächste Seite laden, Cursor
+  auf deren erste Zeile (`loaded page N`). `mailBackToEnvelopes` zeichnet die
+  geladene Liste ohne Fetch neu und stellt den Cursor über `listRow` wieder
+  her; `:seen`/`:mark` aktualisieren die geladene Zeile lokal. `:reload` und
+  Änderungen (Löschen/Verschieben) laden frisch ab Seite 1. Tests
+  `TestMailPaging`, `TestMailLoadNextOnDown`, `TestMailBackFromMessage`.
 
 ## Aufgaben
 

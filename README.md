@@ -167,12 +167,23 @@ Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
     :search <text>             Envelope-Suche über die ganze Mailbox (leer beendet)
     / und ?                    Buffersuche; auf der Envelope-Liste filtert sie
                                die geladene Seite (leer hebt den Filter auf)
-    :page next | :page prev    nächste/vorherige Seite der Liste
+    :page next | :page prev    nächste/vorherige Seite: geladene Seiten bleiben
+                               in der Liste, am Ende wird nachgeladen; j/Down
+                               am Listenende lädt die nächste Seite automatisch
     :reload                    neu laden
     :account                   nächstes Konto
     :back                      von der Nachricht zur Liste; sonst Verlauf zurück
     :close                     Mail-Puffer schließen
     dd                         löschen: erster d fragt, zweiter d löscht die Zeile
+
+Die Liste sammelt Seiten: einmal geladene Seiten bleiben mit allen Zeilen in
+der Envelope-Liste, `:page next` hängt die nächste Seite an (oder springt zu
+einer schon geladenen), `:page prev` springt zurück, ohne etwas zu entladen.
+Am Listenende lädt j/Down (auch Space/PgDn) die nächste Seite über den
+nextPage-Token nach und setzt den Cursor auf deren erste Zeile. `:reload`
+setzt die Liste wieder auf die erste Seite zurück; nach Löschen/Verschieben
+wird ebenso frisch ab Seite 1 geladen. Nach einer Nachricht führt q oder :back
+zurück in die geladene Liste am selben Cursor; die Seite wird nicht neu geholt.
 
 Die Kontoliste prüft beim Öffnen jedes Konto über himalaya `account check`
 (parallel); nicht erreichbare oder nicht anmeldbare Konten stehen mit

@@ -75,7 +75,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Anhang (Cache im Profil, PDF über den Dokumentleser; b, q, B, Esc und :back
   führen wieder zur Nachricht). Kontoliste prüft Konten (inaktiv markiert und
   ans Ende sortiert, kein Default-Stern mehr); :new auf der Kontoliste fragt
-  nach dem Konto.
+  nach dem Konto. Envelope-Liste sammelt Seiten kumulativ; j/Down am Ende lädt
+  nach, geladene Seiten bleiben, :reload startet ab Seite 1.
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

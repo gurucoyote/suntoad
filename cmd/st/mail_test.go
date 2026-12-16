@@ -958,8 +958,8 @@ func TestMailReadNotFound(t *testing.T) {
 	}
 }
 
-// TestMailBackFromMessage: q on a message returns to the envelope list and
-// asks the engine again, so a changed flag shows; :back does the same.
+// TestMailBackFromMessage: q and :back on a message return to the loaded
+// envelope list without asking the engine again.
 func TestMailBackFromMessage(t *testing.T) {
 	a, src := readApp(t)
 	src.messages["101"] = sampleMessage()
@@ -967,6 +967,7 @@ func TestMailBackFromMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.curCtx = context.Background()
+	calls := len(src.calls)
 	press(a, 'q')
 	mv := a.mailHere()
 	if mv == nil || mv.level != mailEnvelopes {
@@ -975,9 +976,8 @@ func TestMailBackFromMessage(t *testing.T) {
 	if mv.msg != nil {
 		t.Fatal("message kept after going back")
 	}
-	last := src.calls[len(src.calls)-1]
-	if !strings.HasPrefix(last, "envelopes:work:INBOX") {
-		t.Fatalf("last engine call %q", last)
+	if len(src.calls) != calls {
+		t.Fatalf("back asked the engine again: %v", src.calls[calls:])
 	}
 }
 
@@ -1221,8 +1221,10 @@ func TestMailMoveDelete(t *testing.T) {
 	}
 }
 
-// TestMailPaging: ] follows nextPage with its token, [ goes back through the
-// token history, r reloads the page in front and B from a message keeps it.
+// TestMailPaging: loaded pages stay in the list; :page next appends the next
+// page or jumps to one already loaded, :page prev jumps back without
+// unloading, :reload starts at the first page again, and going back from a
+// message keeps every loaded page and the cursor row.
 func TestMailPaging(t *testing.T) {
 	src := testSource()
 	src.pages["work/INBOX"] = mail.Page{
@@ -1244,6 +1246,7 @@ func TestMailPaging(t *testing.T) {
 	src.messages = map[string]mail.Message{"103": sampleMessage()}
 	a := mailTestApp(t, src)
 	ctx := context.Background()
+	a.curCtx = ctx
 	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
 		t.Fatal(err)
 	}
@@ -1260,7 +1263,7 @@ func TestMailPaging(t *testing.T) {
 	if _, err := a.command(ctx, "page next"); err != nil {
 		t.Fatal(err)
 	}
-	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page two") {
+	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page one") || !strings.Contains(mailPageText(a), "Page two") {
 		t.Fatalf("after :page next: token %q page %d page %q", mv.pageToken, mv.pageNum, mailPageText(a))
 	}
 	if a.page.Title != "Mail: INBOX (work), page 2" {
@@ -1272,42 +1275,124 @@ func TestMailPaging(t *testing.T) {
 	if _, err := a.command(ctx, "page next"); err != nil {
 		t.Fatal(err)
 	}
-	if mv.pageToken != "tok-3" || mv.nextPage != "" {
-		t.Fatalf("after second :page next: token %q next %q msg %q", mv.pageToken, mv.nextPage, a.msg)
+	if mv.pageToken != "tok-3" || mv.nextPage != "" || mv.pageNum != 3 {
+		t.Fatalf("after second :page next: token %q next %q page %d msg %q", mv.pageToken, mv.nextPage, mv.pageNum, a.msg)
 	}
+	tokensBefore := len(src.tokenCalls)
 	if _, err := a.command(ctx, "page next"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(a.msg, "no more pages") {
 		t.Fatalf(":page next on last page: %q", a.msg)
 	}
-	// :reload reloads the page in front with its token.
-	before := len(src.tokenCalls)
+	// :reload drops the loaded later pages and starts at the first page.
 	if _, err := a.command(ctx, "reload"); err != nil {
 		t.Fatal(err)
 	}
-	if len(src.tokenCalls) == before || src.tokenCalls[len(src.tokenCalls)-1] != "tok-3" {
-		t.Fatalf(":reload did not use the page token: %v", src.tokenCalls)
+	if mv.pageNum != 1 || strings.Contains(mailPageText(a), "Page two") || len(src.tokenCalls) != tokensBefore {
+		t.Fatalf("after :reload: page %d tokens %v page %q", mv.pageNum, src.tokenCalls, mailPageText(a))
 	}
-	// Enter opens a message; :back returns to the same page.
-	a.view.CursorRow = 1
+	// Load both further pages again and open the last envelope.
+	for _, cmd := range []string{"page next", "page next"} {
+		if _, err := a.command(ctx, cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.view.CursorRow = 3
 	if err := a.follow(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if mv.level != mailMessage {
 		t.Fatalf("did not open the message, level %d", mv.level)
 	}
+	calls := len(src.calls)
 	if _, err := a.command(ctx, "back"); err != nil {
 		t.Fatal(err)
 	}
 	if mv.level != mailEnvelopes || mv.pageToken != "tok-3" || mv.pageNum != 3 {
 		t.Fatalf("after :back: level %d token %q page %d", mv.level, mv.pageToken, mv.pageNum)
 	}
+	if len(src.calls) != calls {
+		t.Fatalf(":back asked the engine again: %v", src.calls[calls:])
+	}
+	if !strings.Contains(mailPageText(a), "Page one") || !strings.Contains(mailPageText(a), "Page three") || a.view.CursorRow != 3 {
+		t.Fatalf("loaded pages or cursor lost after :back: row %d page %q", a.view.CursorRow, mailPageText(a))
+	}
+	// :page prev only moves the page in front; nothing is unloaded.
+	tokens := len(src.tokenCalls)
 	if _, err := a.command(ctx, "page prev"); err != nil {
 		t.Fatal(err)
 	}
-	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page two") {
-		t.Fatalf("after :page prev: token %q page %d", mv.pageToken, mv.pageNum)
+	if mv.pageToken != "tok-2" || mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page three") || len(src.tokenCalls) != tokens {
+		t.Fatalf("after :page prev: token %q page %d tokens %v", mv.pageToken, mv.pageNum, src.tokenCalls)
+	}
+	// Going forward to the already loaded third page asks nothing.
+	if _, err := a.command(ctx, "page next"); err != nil {
+		t.Fatal(err)
+	}
+	if mv.pageNum != 3 || len(src.tokenCalls) != tokens {
+		t.Fatalf("jump to loaded page: page %d tokens %v", mv.pageNum, src.tokenCalls)
+	}
+}
+
+// TestMailLoadNextOnDown: pressing down on the last envelope loads the next
+// page and moves onto its first row; pages already loaded stay.
+func TestMailLoadNextOnDown(t *testing.T) {
+	src := testSource()
+	src.pages["work/INBOX"] = mail.Page{
+		Envelopes: []mail.Envelope{{ID: "101", Subject: "Page one"}},
+		NextPage:  "tok-2",
+		Total:     intPtr(60),
+	}
+	src.tokenPages = map[string]mail.Page{
+		"tok-2": {
+			Envelopes: []mail.Envelope{{ID: "102", Subject: "Page two"}},
+			NextPage:  "tok-3",
+			Total:     intPtr(60),
+		},
+		"tok-3": {
+			Envelopes: []mail.Envelope{{ID: "103", Subject: "Page three"}},
+			Total:     intPtr(60),
+		},
+	}
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	a.curCtx = ctx
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	if a.view.CursorRow != 1 {
+		t.Fatalf("cursor starts on %d", a.view.CursorRow)
+	}
+	press(a, 'j')
+	if mv.pageNum != 2 || !strings.Contains(mailPageText(a), "Page one") || !strings.Contains(mailPageText(a), "Page two") {
+		t.Fatalf("down did not load page 2: page %d %q", mv.pageNum, mailPageText(a))
+	}
+	if a.view.CursorRow != 2 {
+		t.Fatalf("cursor after load is row %d, want the first new envelope", a.view.CursorRow)
+	}
+	if !strings.Contains(a.msg, "loaded page 2") {
+		t.Fatalf("status after load %q", a.msg)
+	}
+	press(a, 'j')
+	if mv.pageNum != 3 || !strings.Contains(mailPageText(a), "Page three") || a.view.CursorRow != 3 {
+		t.Fatalf("second down: page %d row %d %q", mv.pageNum, a.view.CursorRow, mailPageText(a))
+	}
+	if len(src.tokenCalls) != 2 || src.tokenCalls[0] != "tok-2" || src.tokenCalls[1] != "tok-3" {
+		t.Fatalf("tokens fetched: %v", src.tokenCalls)
+	}
+	// No further token: down stays on the last row and asks nothing.
+	press(a, 'j')
+	if a.view.CursorRow != 3 || len(src.tokenCalls) != 2 {
+		t.Fatalf("down at the real end: row %d tokens %v", a.view.CursorRow, src.tokenCalls)
+	}
+	// :page prev jumps to the start of the previous loaded page.
+	if _, err := a.command(ctx, "page prev"); err != nil {
+		t.Fatal(err)
+	}
+	if mv.pageNum != 2 || a.view.CursorRow != 2 || len(src.tokenCalls) != 2 {
+		t.Fatalf("after page prev: page %d row %d tokens %v", mv.pageNum, a.view.CursorRow, src.tokenCalls)
 	}
 }
 
