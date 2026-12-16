@@ -7,20 +7,24 @@ Die Chronik von 2026-11-19 bis 2026-12-05 steht unverändert in
 `docs/handoff-archiv.md`; dort findet sich zu jeder Station Datum und Beleg.
 Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 
-## IMAP-Apple-Notes geplant (2026-12-16)
+## IMAP-Apple-Notes: Formatpaket gebaut (2026-12-16)
 
-Nichts gebaut, nur entschieden und geschnitten. Der Entwurf
-`docs/design/imap-notes.md` beschreibt, wie st beliebige Dokumente als Notiz
-in einen Apple-Notes-Ordner legt und den Ordner pflegt: Text als sicherer
-Träger, einfaches HTML für Überschriften und Struktur, Tabellen nur als
-lesbarer Text (Apple-IMAP-Notes kennen keine Tabellen), eigenes Format- und
-Konfliktprotokoll (Append einer neuen Fassung mit gleicher UUID, danach
-gezieltes UID-EXPUNGE der alten), Bilder und komplexes HTML schreibgeschützt,
-`:saveNote`, `:notes`, `:note-edit`, `:w` und `dd` ohne neue Direkttasten.
-Offen und in der Abnahme zu belegen: Titel nur im Subject, Überschriften als
-einfaches HTML und der rohe UID-EXPUNGE-Batch über himalaya. Epic
-`suntoad-dqh`, Pakete `.1` bis `.6`; nächster Schritt ist `suntoad-dqh.1`
-(Format und Bearbeitbarkeit, ohne Netz), danach `.6` (Dokument nach Notiz).
+`internal/mailnotes` (Paket `suntoad-dqh.1`) steht und ist getestet: eine
+Apple-Notiz wird als RFC 5322 mit `X-Uniform-Type-Identifier`, UUID,
+`X-Mail-Created-Date`, Subject, From, HTML-Wrapper und unbekannten Headern
+geparst und gebaut. Eine neue Fassung bekommt eine neue Message-ID und ein
+neues Datum, behält UUID und Created-Date, schreibt quoted-printable UTF-8 mit
+CRLF und hält den SHA-256 der Rohbytes fest. Bearbeitbar ist nur ein einfacher
+`text/html`-Teil mit enger Tag-Liste (Absätze, `h1` bis `h3`, Betonung, Listen,
+Blockzitate, Links); Markdown läuft über `internal/htmlmd` und goldmark.
+Tabellen, Bilder, Objekte, Styles, unbekanntes HTML, Multipart und fehlende
+UUID liefern einen klaren Schreibschutzgrund. `internal/htmlmd` gibt `<u>` jetzt
+als Roh-Tag aus, damit Unterstreichung erhalten bleibt.
+
+Offen sind die Pakete `.2` bis `.6`: himalaya-IMAP-Rohoperationen,
+Konfliktschutz, st-Bedienung, Dokument zu Notiz und die iPhone-Abnahme. Der
+Entwurf steht in `docs/design/imap-notes.md`; nächster Schritt ist
+`suntoad-dqh.2` (himalaya-IMAP-Naht), danach `.6` (Dokument nach Notiz).
 
 ## Wo das Projekt steht
 

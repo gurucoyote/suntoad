@@ -53,7 +53,12 @@ keeps a one-line trace to this repository. The prose that led there stays in
 - `internal/mathml/`: MathML to LaTeX before a page is read, so a formula stays a
   formula in the Markdown and article views (ported from lait, `docs/design/artikelansicht.md`).
 - `internal/htmlmd/`: HTML to Markdown, taken from akmesh 2026-11-25, the writer
-  behind `st any2md`.
+  behind `st any2md`; `<u>` stays as inline HTML so underline survives a round
+  trip.
+- `internal/mailnotes/`: Apple IMAP note format without network - parse/build
+  RFC 5322 with Apple headers, UUID, created date, HTML wrapper and unknown
+  headers; SHA-256 version digest; safe HTML subset and Markdown round trip.
+  Epic suntoad-dqh; package `.1` built, the rest open.
 - `internal/browser/`: an address into display lines - fetch or read, lay out
   at the terminal width, attach links and form fields to their lines, submit
   a form with fetch (GET and POST).

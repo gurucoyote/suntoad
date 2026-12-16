@@ -27,6 +27,7 @@ func TestInlineMarkup(t *testing.T) {
 	cases := map[string]string{
 		"<p><b>fett</b> und <i>kursiv</i></p>": "**fett** und *kursiv*\n",
 		"<p><strong>a</strong> <em>b</em></p>": "**a** *b*\n",
+		"<p><u>unterstrichen</u></p>":          "<u>unterstrichen</u>\n",
 		"<p><code>x := 1</code></p>":           "`x := 1`\n",
 		"<p><del>weg</del></p>":                "~~weg~~\n",
 	}

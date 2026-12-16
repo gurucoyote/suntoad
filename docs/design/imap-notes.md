@@ -1,6 +1,7 @@
 # IMAP-Apple-Notes aus st
 
-Stand: 2026-12-16. Entwurf und Plan; nichts davon ist gebaut.
+Stand: 2026-12-16. Paket `suntoad-dqh.1` (`internal/mailnotes`) gebaut und
+getestet; `.2` bis `.6` sind offen.
 
 Epic: `suntoad-dqh`. Pakete: `suntoad-dqh.1` (Format), `suntoad-dqh.2`
 (himalaya-IMAP-Naht), `suntoad-dqh.3` (Konfliktschutz), `suntoad-dqh.4`

@@ -329,6 +329,14 @@ func (p *parser) tag(name string, closing, selfClosing bool, attrs map[string]st
 		p.out.WriteString("**")
 	case "em", "i":
 		p.out.WriteString("*")
+	case "u":
+		// Markdown has no underline marker; raw inline HTML survives the
+		// round trip through our own writer and any HTML-aware reader.
+		if closing {
+			p.out.WriteString("</u>")
+		} else {
+			p.out.WriteString("<u>")
+		}
 	case "del", "s", "strike":
 		p.out.WriteString("~~")
 	case "code":
@@ -356,7 +364,7 @@ func (p *parser) tag(name string, closing, selfClosing bool, attrs map[string]st
 			p.cdata = name
 		}
 		return
-	case "span", "font", "small", "big", "u", "sup", "sub", "center", "body", "html", "head", "title":
+	case "span", "font", "small", "big", "sup", "sub", "center", "body", "html", "head", "title":
 		// Structure without a Markdown counterpart: keep the text.
 	default:
 		// Unknown element: keep the text, drop the tag. A block-level
