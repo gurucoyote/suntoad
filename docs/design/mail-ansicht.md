@@ -346,9 +346,12 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   `pageDown` rufen `mailLoadAtBottom` am Listenende: nächste Seite laden, Cursor
   auf deren erste Zeile (`loaded page N`). `mailBackToEnvelopes` zeichnet die
   geladene Liste ohne Fetch neu und stellt den Cursor über `listRow` wieder
-  her; `:seen`/`:mark` aktualisieren die geladene Zeile lokal. `:reload` und
-  Änderungen (Löschen/Verschieben) laden frisch ab Seite 1. Tests
-  `TestMailPaging`, `TestMailLoadNextOnDown`, `TestMailBackFromMessage`.
+  her; `:seen`/`:mark` aktualisieren die geladene Zeile lokal. `:reload` lädt
+  frisch ab Seite 1; Löschen/Verschieben entfernen die Zeile lokal aus
+  `allRows/allTargets` (Seiten bleiben, `pageSizes` schrumpft, Cursor auf die
+  nächste Mail; bei leerem Listenende wird die nächste Seite geladen). Tests
+  `TestMailPaging`, `TestMailLoadNextOnDown`, `TestMailDeleteOnLoadedPage`,
+  `TestMailBackFromMessage`.
 
 ## Aufgaben
 

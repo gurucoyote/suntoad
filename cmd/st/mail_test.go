@@ -958,6 +958,56 @@ func TestMailReadNotFound(t *testing.T) {
 	}
 }
 
+// TestMailDeleteOnLoadedPage: deleting on a later loaded page leaves the
+// pages in place and puts the cursor on the next envelope, without fetching.
+func TestMailDeleteOnLoadedPage(t *testing.T) {
+	src := testSource()
+	src.pages["work/INBOX"] = mail.Page{
+		Envelopes: []mail.Envelope{{ID: "101", Subject: "Page one"}},
+		NextPage:  "tok-2",
+		Total:     intPtr(60),
+	}
+	src.tokenPages = map[string]mail.Page{
+		"tok-2": {
+			Envelopes: []mail.Envelope{
+				{ID: "102", Subject: "Page two first"},
+				{ID: "103", Subject: "Page two second"},
+			},
+			Total: intPtr(60),
+		},
+	}
+	a := mailTestApp(t, src)
+	ctx := context.Background()
+	a.curCtx = ctx
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.command(ctx, "page next"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	a.view.CursorRow = 2
+	row, ok := a.mailSelectedRow(mv)
+	if !ok || row.id != "102" {
+		t.Fatalf("cursor before delete: row %d %+v", a.view.CursorRow, row)
+	}
+	press(a, 'd')
+	press(a, 'd')
+	if last := src.calls[len(src.calls)-1]; last != "delete:work:INBOX:102" {
+		t.Fatalf("delete fetched again, last call %q", last)
+	}
+	if text := mailPageText(a); strings.Contains(text, "Page two first") || !strings.Contains(text, "Page one") || !strings.Contains(text, "Page two second") {
+		t.Fatalf("list after delete on page 2: %q", text)
+	}
+	row, ok = a.mailSelectedRow(mv)
+	if !ok || row.id != "103" || a.view.CursorRow != 2 {
+		t.Fatalf("cursor after delete: row %d %+v ok %v", a.view.CursorRow, row, ok)
+	}
+	if mv.pageNum != 2 || len(mv.pageSizes) != 2 || mv.pageSizes[1] != 1 {
+		t.Fatalf("pages after delete: page %d sizes %v", mv.pageNum, mv.pageSizes)
+	}
+}
+
 // TestMailBackFromMessage: q and :back on a message return to the loaded
 // envelope list without asking the engine again.
 func TestMailBackFromMessage(t *testing.T) {
@@ -1139,7 +1189,15 @@ func TestMailSearch(t *testing.T) {
 // id, return to the list and say what happened.
 func TestMailMoveDelete(t *testing.T) {
 	src := testSource()
-	src.messages = map[string]mail.Message{"101": sampleMessage()}
+	src.pages["work/INBOX"] = mail.Page{Envelopes: []mail.Envelope{
+		{ID: "101", Subject: "Hello"},
+		{ID: "102", Subject: "Second"},
+		{ID: "103", Subject: "Third"},
+		{ID: "104", Subject: "Fourth"},
+	}}
+	msg := sampleMessage()
+	msg.Envelope.ID, msg.Envelope.Subject = "103", "Third"
+	src.messages = map[string]mail.Message{"103": msg}
 	a := mailTestApp(t, src)
 	ctx := context.Background()
 	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
@@ -1163,11 +1221,18 @@ func TestMailMoveDelete(t *testing.T) {
 		t.Fatalf("deleted %v", src.deletedIDs)
 	}
 	last := src.calls[len(src.calls)-1]
-	if last != "envelopes:work:INBOX" {
-		t.Fatalf("list not reloaded, last call %q", last)
+	if last != "delete:work:INBOX:101" {
+		t.Fatalf("delete fetched the list again, last call %q", last)
 	}
 	if a.msg != "deleted 1 message(s) (moved-to-trash)" || mv.level != mailEnvelopes {
 		t.Fatalf("msg %q level %d", a.msg, mv.level)
+	}
+	if text := mailPageText(a); strings.Contains(text, "Hello") || !strings.Contains(text, "Second") || !strings.Contains(text, "Third") {
+		t.Fatalf("list after delete: %q", text)
+	}
+	row, ok = a.mailSelectedRow(mv)
+	if !ok || row.id != "102" || a.view.CursorRow != 1 {
+		t.Fatalf("cursor after delete: row %d selected %+v ok %v", a.view.CursorRow, row, ok)
 	}
 	// :move <mailbox> asks y/n; only y moves.
 	a.confirm = nil
@@ -1190,6 +1255,13 @@ func TestMailMoveDelete(t *testing.T) {
 	if len(src.movedTo) != 1 || src.movedTo[0] != "Archive" || a.msg != "moved 1 message(s) to Archive" {
 		t.Fatalf("moved %v msg %q", src.movedTo, a.msg)
 	}
+	if text := mailPageText(a); strings.Contains(text, "Second") || !strings.Contains(text, "Third") {
+		t.Fatalf("list after move: %q", text)
+	}
+	row, ok = a.mailSelectedRow(mv)
+	if !ok || row.id != "103" || a.view.CursorRow != 1 {
+		t.Fatalf("cursor after move: row %d selected %+v ok %v", a.view.CursorRow, row, ok)
+	}
 	// On the message level :move acts on the open message and falls back to the list.
 	if err := a.follow(ctx); err != nil {
 		t.Fatal(err)
@@ -1198,7 +1270,7 @@ func TestMailMoveDelete(t *testing.T) {
 		t.Fatalf("not on message level, %d", mv.level)
 	}
 	row, ok = a.mailSelectedRow(mv)
-	if !ok || row.id != "101" {
+	if !ok || row.id != "103" {
 		t.Fatalf("message-level row %+v ok %v", row, ok)
 	}
 	if _, err := a.command(ctx, "move Archive"); err != nil {

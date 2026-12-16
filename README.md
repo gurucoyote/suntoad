@@ -181,9 +181,12 @@ der Envelope-Liste, `:page next` hängt die nächste Seite an (oder springt zu
 einer schon geladenen), `:page prev` springt zurück, ohne etwas zu entladen.
 Am Listenende lädt j/Down (auch Space/PgDn) die nächste Seite über den
 nextPage-Token nach und setzt den Cursor auf deren erste Zeile. `:reload`
-setzt die Liste wieder auf die erste Seite zurück; nach Löschen/Verschieben
-wird ebenso frisch ab Seite 1 geladen. Nach einer Nachricht führt q oder :back
-zurück in die geladene Liste am selben Cursor; die Seite wird nicht neu geholt.
+setzt die Liste wieder auf die erste Seite zurück. Löschen und Verschieben
+nehmen die Zeile lokal aus der geladenen Liste; die übrigen geladenen Seiten
+bleiben, der Cursor steht auf der nächsten Mail nach der entfernten (war sie
+die letzte geladene Zeile, wird bei vorhandenem Token die nächste Seite
+nachgeladen). Nach einer Nachricht führt q oder :back zurück in die geladene
+Liste am selben Cursor; die Seite wird nicht neu geholt.
 
 Die Kontoliste prüft beim Öffnen jedes Konto über himalaya `account check`
 (parallel); nicht erreichbare oder nicht anmeldbare Konten stehen mit
