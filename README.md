@@ -164,7 +164,12 @@ Seiten bleibt `v` kein Verlauf mehr: der Verlauf ist `:history`.
 Die Mail-Ansicht spricht himalaya als Motor an (`himalaya --json`, Binary aus
 `ST_HIMALAYA` oder PATH; Version 3); suntoad selbst spricht kein IMAP/SMTP.
 Konten, Passwörter und Token stehen in `~/.config/himalaya/`, nicht im Repo.
-Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
+Die Konten werden über `himalaya account list --json` gelesen, jedes beim
+Öffnen der Kontoliste mit `himalaya account check` geprüft. Voraussetzung ist
+also ein mit himalaya v3 eingerichtetes Konto (Config-Datei nach der
+himalaya-Dokumentation, Passwörter per `password.command` oder externem
+Speicher, nicht im Repo); `st mail` zeigt danach die Konten und Enter öffnet
+das INBOX. Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
 (`mailbox.alias.trash = "TRASH"`, dazu `inbox`/`sent`/`drafts` auf `INBOX`,
 `SENT`, `DRAFT`), weil der globale Alias `Papierkorb` dort nicht existiert und
 `dd` sonst an `mailbox-not-found` scheitert.
@@ -200,23 +205,6 @@ bleiben, der Cursor steht auf der nächsten Mail nach der entfernten (war sie
 die letzte geladene Zeile, wird bei vorhandenem Token die nächste Seite
 nachgeladen). Nach einer Nachricht führt q oder :back zurück in die geladene
 Liste am selben Cursor; die Seite wird nicht neu geholt.
-
-Die Notiz-Ansicht nutzt das Apple-IMAP-Notizformat (Ordner `Notes`) über
-dieselbe himalaya-Naht. Keine neuen Direkttasten; `dd` löscht die Notiz.
-
-    :notes [konto [ordner]]    Notizliste öffnen (Standardordner Notes)
-    :saveNote [konto [ordner]] aktuelle Seite, V-Auswahl, offene Mail oder Notiz
-                               als Notiz anlegen; :w speichert
-    :note-edit                 offene Notiz bearbeiten; :w ersetzt sie
-    :new                       in der Notizliste eine neue Notiz schreiben
-    dd                         Notiz löschen (erster d fragt, zweiter d löscht)
-
-Ohne Konto gilt das Konto der offenen Notizansicht, sonst fragt st über die
-Kontoauswahl. Das Mail-Konto einer offenen Nachricht wird nicht übernommen.
-
-In einer Notiz zeigt die Statuszeile `note` und bei Bedarf den
-Schreibschutzgrund; `:reply`, `:forward` und `:move` sind dort gesperrt.
-`:edit` bleibt in Notizen der Reload-Alias.
 
 Die Kontoliste prüft beim Öffnen jedes Konto über himalaya `account check`
 (parallel); nicht erreichbare oder nicht anmeldbare Konten stehen mit
@@ -260,6 +248,54 @@ Zeilen bleibt Tab ein Tabulator. Die Liste steht pro Konto in
 `mail-addresses.json` im suntoad-Profil (nur Name, Adresse, Zähler, Datum; kein
 Adressbuch, keine Kontakte). Plan, Messungen und Grenzen:
 docs/design/mail-ansicht.md.
+
+### Notizen
+
+Notizen werden als Apple-IMAP-Notizen im Ordner `Notes` über dieselbe
+himalaya-Naht gelesen und geschrieben (kein eigener IMAP-Client, kein
+CloudKit, kein lokaler Notiz-Cache und kein Polling). Voraussetzung ist ein
+mit himalaya v3 erreichbares IMAP-Konto, dessen Ordner `Notes` existiert, etwa
+ein Apple-Mail-Konto mit aktivierten Notizen; Konto und Ordner lassen sich
+mit `:notes [konto [ordner]]` auch ausdrücklich nennen. Zum Schreiben muss der
+Server `UIDPLUS` können; sonst bleibt die Notizansicht schreibgeschützt und die
+Statuszeile nennt den Grund. Tabellen werden als lesbarer Text übertragen;
+Mail-Anhänge werden nicht in die Notiz übernommen.
+
+    :notes [konto [ordner]]    Notizliste öffnen (Standardordner Notes)
+    :saveNote [konto [ordner]] aktuelle Seite, V-Auswahl, offene Mail oder Notiz
+                               als Notiz anlegen; :w speichert
+    :note-edit                 offene Notiz bearbeiten; :w ersetzt sie
+    :new                       in der Notizliste eine neue Notiz schreiben
+    dd                         Notiz löschen (erster d fragt, zweiter d löscht)
+
+`:notes` öffnet die Liste; Enter liest die Notiz, `:new` legt in der Liste eine
+neue an. `:note-edit` öffnet den Titel-/Text-Puffer einer Notiz, `:w` schreibt
+eine neue Fassung mit derselben Apple-UUID und ersetzt die alte Nachricht
+gezielt (APPEND mit neuer UID, danach UID-EXPUNGE der alten UID); die
+Statuszeile nennt Konto, Ordner und Titel. Ein Konflikt (geänderte
+UIDVALIDITY, geänderter Serverstand oder Dublette) lässt den Puffer offen und
+schreibt nichts. `dd` löscht in Liste und Notiz genau die gewählte UID, nicht
+den ganzen Ordner.
+
+`:saveNote` nimmt in dieser Reihenfolge: eine aktive Auswahl (`v` oder `V`,
+Absätze, Titel vom Puffer), eine geöffnete Mail-Nachricht (Betreff wird Titel,
+From, To, Cc, Datum und Anhangszahl stehen als Kopfdaten vorn, der HTML-Body
+bleibt HTML, Anhänge werden nicht übernommen), eine offene Notiz (deren
+HTML-Body) oder die aktuelle Seite über `FromDocument`. Aus HTML werden nur
+einfache Notiz-Tags übernommen (Absätze, Zeilenumbrüche, `h1` bis `h3`, fett,
+kursiv, unterstrichen, Listen, Zitat, Links); unbekannte Tags und Skripte
+fallen weg, der Text bleibt. Tabellen werden zu Text (Kopfzeile als
+`Spalte: Wert`, unregelmäßige Tabellen als `a | b`), Bilder zu Alternativtext
+plus Adresse, relative Links werden aufgelöst; die Obergrenze liegt bei 1 MiB
+HTML.
+
+Ohne Konto gilt das Konto der offenen Notizansicht; sonst fragt st über die
+Kontoauswahl. Das Mail-Konto einer offenen Nachricht wird ausdrücklich nicht
+übernommen, damit eine Mail aus einem anderen Postfach die Notiz nicht in
+dieses Konto leitet. `:w` speichert sofort (keine zusätzliche y-Frage), `q`
+fragt bei ungespeicherten Änderungen mit y nach. In einer Notiz zeigt die
+Statuszeile `note` und bei Bedarf den Schreibschutzgrund; `:reply`,
+`:forward` und `:move` sind dort gesperrt, `:edit` bleibt der Reload-Alias.
 
 ## Ansichten
 
@@ -494,6 +530,9 @@ Ohne veraPDF, mit den Werkzeugen von poppler und qpdf:
 - OCR braucht die Modelle, und die Güte an echten Scans ist nur historisch
   gemessen; die Testbilder dafür sind aus dem Repo entfernt.
 - Der CDP-Weg braucht Obscura oder Chrome auf einem Endpunkt.
+- Notizen: Das Apple-IMAP-Format, die Konfliktsperre und die Schreibbefehle
+  sind mit Fixtures und einem Fake-Server getestet; die Anzeige und
+  Bearbeitung in Apple Notes auf dem iPhone ist noch nicht abgenommen.
 
 ## Was das Projekt nicht ist
 
