@@ -218,12 +218,14 @@ Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
   Textkörper) oder eine offene Notiz, sonst die aktuelle Seite mit Quelltext
   (Listen, Hilfe und Verlauf haben keinen und brauchen eine Auswahl). st
   öffnet einen Notiz-Puffer mit `Title:`-Zeile und angepasstem Text/HTML;
-  `:w` schreibt. Ohne Konto gilt der aktuelle Account, sonst die
-  Kontoauswahl. Tabellenumwandlung und weggelassene Bilder stehen vor dem
-  Schreiben in der Statuszeile.
+  `:w` schreibt sofort und nennt Konto, Ordner und Titel in der Statuszeile.
+  Ohne Konto gilt das Konto der offenen Notizansicht, sonst die
+  Kontoauswahl; das Mail-Konto einer offenen Nachricht wird nicht übernommen.
+  Tabellenumwandlung und weggelassene Bilder stehen in der Statuszeile.
 - `:notes [konto [ordner]]` öffnet den Notizordner, standardmäßig `Notes`.
-  Ohne Konto gilt der aktuelle Account, sonst die Kontoauswahl. Der Befehl
-  legt keinen Ordner an; fehlt er, nennt die Statuszeile das.
+  Ohne Konto gilt das Konto der offenen Notizansicht, sonst die
+  Kontoauswahl. Der Befehl legt keinen Ordner an; fehlt er, nennt die
+  Statuszeile das.
 - In der Notizliste: `Enter` liest, `:new` legt eine neue Notiz an, `dd`
   löscht die Notiz nach dem Notizprotokoll, `:reload` und `:back` wie bei
   Mail. Nach dem Speichern bleibt der Cursor bei derselben Notiz; es gibt
@@ -233,7 +235,7 @@ Keine neuen Direkttasten; die Mail-Tasten behalten ihre Bedeutung.
   `:reply`, `:forward` und `:move` sind für Notizen gesperrt.
 - Der Bearbeiten-Puffer hat eine `Title:`-Zeile, eine Leerzeile und den
   Markdown-/Textkörper, wie der Mail-Compose-Puffer. `:w` schreibt die Notiz
-  auf den Server; st fragt vorher mit `y` und nennt Konto, Ordner und Titel.
+  sofort auf den Server und nennt Konto, Ordner und Titel in der Statuszeile.
   `:w <pfad>` bleibt für Dateien unverändert.
 - Die Notizansicht zeigt Titel, Datum und Körper, aber keine Mail-Felder wie
   An, Cc oder Anhänge. Die Statuszeile nennt `note` und gegebenenfalls den

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gurucoyote/suntoad/internal/browser"
 	"github.com/gurucoyote/suntoad/internal/editor"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 	"github.com/gurucoyote/suntoad/keymap"
 )
 
@@ -473,27 +474,92 @@ func (a *app) newFile(name string) {
 	a.msg = "new buffer - i writes, :w <file> saves"
 }
 
-// editDeleteLine asks before dd removes a line, the way the history asks before
-// dd removes an entry.
+// editDeleteLine deletes dd lines at once, as in vim; the history's dd keeps
+// its own question, because it drops a visited page rather than text.
 func (a *app) editDeleteLine(count int) {
 	s := a.edit
 	if s == nil {
 		return
 	}
-	what := "diese Zeile"
-	if count > 1 {
-		what = fmt.Sprintf("%d Zeilen", count)
-	}
-	a.msg = what + " löschen? j oder y bestätigt, jede andere Taste bricht ab"
-	a.confirm = func(k keymap.Key) {
-		if k.Code != keymap.KeyRune || (k.Rune != 'j' && k.Rune != 'y') {
-			a.msg = "abgebrochen"
-			return
+	a.editOp(count, func(n int) {
+		for i := 0; i < n; i++ {
+			s.ed.DeleteLine()
 		}
-		a.editOp(count, func(n int) {
+	})
+}
+
+// viewToSource maps a view row and column (wrapped source display) back to the
+// source line and rune column of the editor.
+func (a *app) viewToSource(row, col int) (int, int) {
+	doc := a.sourceDoc()
+	if a.src == nil || len(a.src.rows) == 0 || doc == nil || doc.Src == nil {
+		return row, col
+	}
+	if row < 0 {
+		row = 0
+	}
+	if row >= len(a.src.rows) {
+		row = len(a.src.rows) - 1
+	}
+	srow := a.src.rows[row]
+	if srow < 0 {
+		srow = 0
+	}
+	if srow >= len(doc.Src.Lines) {
+		return srow, col
+	}
+	line := doc.Src.Lines[srow]
+	offsets := browser.WrapOffsets(line, a.src.cols)
+	piece := row - a.rowOfSource(srow)
+	off := 0
+	if piece >= 0 && piece < len(offsets) {
+		off = offsets[piece]
+	}
+	col += off
+	if n := len([]rune(line)); col > n {
+		col = n
+	}
+	if col < 0 {
+		col = 0
+	}
+	return srow, col
+}
+
+// deleteEditorSelection is s with an active v/V selection: remove exactly the
+// selected text (or whole lines for V), end the selection and enter insert so
+// the visitor can type a replacement, as visual s in vim does.
+func (a *app) deleteEditorSelection() bool {
+	s := a.edit
+	if s == nil || a.view.SelectMode == viewer.SelNone {
+		return false
+	}
+	sr, sc, er, ec, ok := a.view.SelectionRange()
+	if !ok {
+		return false
+	}
+	mode := a.view.SelectMode
+	srow, scol := a.viewToSource(sr, sc)
+	erow, ecol := a.viewToSource(er, ec)
+	if mode == viewer.SelChar {
+		if srow > erow || (srow == erow && scol > ecol) {
+			srow, scol, erow, ecol = erow, ecol, srow, scol
+		}
+	}
+	a.view.ClearSelection()
+	a.editOp(1, func(int) {
+		if mode == viewer.SelLine {
+			n := erow - srow + 1
+			if n < 1 {
+				n = 1
+			}
 			for i := 0; i < n; i++ {
+				s.ed.SetCursor(srow, 0)
 				s.ed.DeleteLine()
 			}
-		})
-	}
+			return
+		}
+		s.ed.DeleteRange(srow, scol, erow, ecol)
+	})
+	a.setInsert(true)
+	return true
 }

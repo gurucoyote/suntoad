@@ -518,6 +518,11 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 	ebind([]keymap.Key{keymap.Rune('V')}, func(int) { a.startLineSelection() })
 	ebind([]keymap.Key{keymap.Rune('y')}, func(int) { a.yankSelection("") })
 	ebind([]keymap.Key{keymap.Rune('p')}, func(int) { a.pasteRegister("") })
+	ebind([]keymap.Key{keymap.Rune('s')}, func(int) {
+		if !a.deleteEditorSelection() {
+			a.msg = "select with v or V first, then s deletes the selection"
+		}
+	})
 
 	// Leaving and the rest of the browser keys.
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyEsc)}, func(int) { a.leaveEdit() })

@@ -189,7 +189,7 @@ Editor und Schreiben
 | --- | --- | --- | --- |
 | Rohzeilen als Dokument | viewer.Document | gebaut (browser.Source, Taste R) | .7 |
 | Edit-Modus i/a/A/I, Esc | run/run_edit.go | gebaut | .8 |
-| o/O/x/X, dd, dw/diw/daw | run/keys.go | gebaut (dd fragt vorher) | .8 |
+| o/O/x/X, dd, dw/diw/daw | run/keys.go | gebaut (dd loescht sofort; `s` auf Auswahl loescht und insertet) | .8 |
 | Undo u, Redo Ctrl-R | editor.go | gebaut | .8 |
 | :w, :w >>, :w !cmd, :new | run.writeCommand | gebaut | .8 |
 | Dirty-Merker, nur volles :w löscht ihn, Wechsel blockiert | buffers.go | gebaut | .8 |

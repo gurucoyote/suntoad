@@ -145,6 +145,8 @@ holt es zurück.
 Im Editor schreibt `:w <datei>` den Text, `:w >>datei` hängt an, `:w !befehl`
 schickt den Puffer an einen Befehl (er läuft wirklich), `:new` öffnet einen
 leeren Textpuffer (in der Mail-Ansicht schreibt `:new` eine neue Mail), und `:pa` hängt einen Registerinhalt an eine Datei.
+Mit aktiver `v`- oder `V`-Auswahl löscht `s` die Auswahl und beginnt den
+Insertmodus wie in vim; `dd` (auch `3dd`) löscht Zeilen sofort, ohne Rückfrage.
 
 ### Mail
 
@@ -193,10 +195,13 @@ dieselbe himalaya-Naht. Keine neuen Direkttasten; `dd` löscht die Notiz.
 
     :notes [konto [ordner]]    Notizliste öffnen (Standardordner Notes)
     :saveNote [konto [ordner]] aktuelle Seite, V-Auswahl, offene Mail oder Notiz
-                               als Notiz anlegen; :w speichert (fragt y)
-    :note-edit                 offene Notiz bearbeiten; :w ersetzt sie (fragt y)
+                               als Notiz anlegen; :w speichert
+    :note-edit                 offene Notiz bearbeiten; :w ersetzt sie
     :new                       in der Notizliste eine neue Notiz schreiben
     dd                         Notiz löschen (erster d fragt, zweiter d löscht)
+
+Ohne Konto gilt das Konto der offenen Notizansicht, sonst fragt st über die
+Kontoauswahl. Das Mail-Konto einer offenen Nachricht wird nicht übernommen.
 
 In einer Notiz zeigt die Statuszeile `note` und bei Bedarf den
 Schreibschutzgrund; `:reply`, `:forward` und `:move` sind dort gesperrt.

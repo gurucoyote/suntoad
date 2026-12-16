@@ -54,12 +54,13 @@ nur example.org-Fixtures, ohne Netz.
 
 `cmd/st/notes.go` (Paket `suntoad-dqh.4`) steht und ist getestet: eigene
 Notizansicht (`noteView`, `noteCompose`) in cmd/st. `:notes [konto [ordner]]`
-öffnet die Liste (Standard `Notes`), ohne Konto die Kontoauswahl;
+öffnet die Liste (Standard `Notes`), ohne Konto der offenen Notizansicht die
+Kontoauswahl (nie das Mail-Konto der Nachricht);
 `:saveNote [konto [ordner]]` nimmt eine aktive `V`-Auswahl (Absätze, Titel
 vom Puffer), sonst eine geöffnete Mail (Betreff, From/To/Cc/Datum und Body),
 sonst eine offene Notiz, sonst die Seite über `FromDocument` und öffnet
-einen Titel/Markdown-Puffer; `:w` fragt mit `y` und nennt Konto, Ordner, Titel
-und Tabellen-/Bildhinweis. `:new` legt in der Liste eine Notiz an,
+einen Titel/Markdown-Puffer; `:w` speichert sofort und nennt Konto, Ordner,
+Titel und Tabellen-/Bildhinweis. `:new` legt in der Liste eine Notiz an,
 `:note-edit` öffnet `Editability` oder nennt den Schreibschutzgrund, `:edit`
 bleibt Reload-Alias, `dd` löscht genau die gewählte UID über `mailnotes.Open`
 und `Delete`. Nach Speichern bleibt die Zeile beim selben Eintrag und trägt die
@@ -72,6 +73,9 @@ am Ende der `Title:`-Zeile; Pfeile, Home, End und PgUp/PgDn bewegen auch im
 Insertmodus (allgemein im Editor, `suntoad-e8g`), und `q` schließt den
 Notizpuffer im Normalmodus (bei Änderungen mit `y`-Rückfrage). Der
 Quellansichtstitel von Puffern ohne Datei ist der Puffertitel statt `Quelle: .`.
+Im Editor löscht `s` mit aktiver `v`/`V`-Auswahl die Auswahl und geht in
+Insert; `dd` löscht Zeilen sofort; ein Mail-Konto wird nicht als Notizkonto
+übernommen (`suntoad-5yb`).
 
 Offen ist noch `.5` (iPhone-Abnahme); sie wartet auf ein iPhone bei Martin. Der
 Entwurf steht in `docs/design/imap-notes.md`.

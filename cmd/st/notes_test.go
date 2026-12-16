@@ -16,7 +16,6 @@ import (
 	"github.com/gurucoyote/suntoad/internal/mail"
 	"github.com/gurucoyote/suntoad/internal/mailnotes"
 	"github.com/gurucoyote/suntoad/internal/viewer"
-	"github.com/gurucoyote/suntoad/keymap"
 )
 
 type fakeNoteSource struct {
@@ -195,7 +194,8 @@ func composeHas(t *testing.T, a *app, want ...string) {
 }
 
 // TestSaveNoteFromDocument: :saveNote converts heading and table, opens the
-// note buffer, :w asks with account/mailbox/title and only y appends.
+// note buffer, :w saves at once and the status names account, mailbox, title
+// and the table summary.
 func TestSaveNoteFromDocument(t *testing.T) {
 	src := newFakeNoteSource()
 	a := noteTestApp(t, src)
@@ -221,16 +221,9 @@ func TestSaveNoteFromDocument(t *testing.T) {
 	if _, err := a.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirm == nil || !strings.Contains(a.msg, "work/Notes") || !strings.Contains(a.msg, "Seitentitel") {
-		t.Fatalf("confirmation = %q", a.msg)
+	if a.confirm != nil {
+		t.Fatal(":w asked for confirmation")
 	}
-	if !strings.Contains(a.msg, "table(s) flattened") {
-		t.Fatalf("table note not mentioned before saving: %q", a.msg)
-	}
-	if len(src.appended) != 0 {
-		t.Fatal("note appended before confirmation")
-	}
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
 	if len(src.appended) != 1 {
 		t.Fatalf("appended = %d", len(src.appended))
 	}
@@ -249,8 +242,11 @@ func TestSaveNoteFromDocument(t *testing.T) {
 	if strings.Contains(strings.ToLower(parsed.HTML), "<table") {
 		t.Errorf("saved HTML still has a table:\n%s", parsed.HTML)
 	}
-	if !strings.Contains(a.msg, "note saved: UID 9") {
+	if !strings.Contains(a.msg, "note saved: UID 9") || !strings.Contains(a.msg, "work/Notes") || !strings.Contains(a.msg, "Seitentitel") {
 		t.Errorf("status = %q", a.msg)
+	}
+	if !strings.Contains(a.msg, "table(s) flattened") {
+		t.Errorf("table summary missing in status: %q", a.msg)
 	}
 	if a.bufs[a.cur].noteCompose != nil {
 		t.Fatal("compose buffer still open after saving")
@@ -304,10 +300,12 @@ func TestNotesListReadAndEdit(t *testing.T) {
 	if _, err := a.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirm == nil || !strings.Contains(a.msg, "replace note") || !strings.Contains(a.msg, "work/Notes") {
-		t.Fatalf("replace confirmation = %q", a.msg)
+	if a.confirm != nil {
+		t.Fatal(":w asked for confirmation")
 	}
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if !strings.Contains(a.msg, "note replaced") || !strings.Contains(a.msg, "work/Notes") {
+		t.Fatalf("replace status = %q", a.msg)
+	}
 	if len(src.appended) != 1 || len(src.expunged) != 1 || src.expunged[0] != 7 {
 		t.Fatalf("append %d expunge %v", len(src.appended), src.expunged)
 	}
@@ -361,7 +359,6 @@ func TestNoteConflictKeepsBuffer(t *testing.T) {
 	if _, err := a.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
 	if !strings.Contains(a.msg, "conflict") {
 		t.Fatalf("status = %q", a.msg)
 	}
@@ -456,7 +453,6 @@ func TestNoteNewCommand(t *testing.T) {
 	if _, err := a.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
 	if len(src.appended) != 1 {
 		t.Fatalf("appended = %d", len(src.appended))
 	}
@@ -507,6 +503,10 @@ func TestNoteEditAliasAndLockedMailCommands(t *testing.T) {
 	}
 	// A missing mailbox is named, not created.
 	src2 := newFakeNoteSource()
+	src2.accounts = []mail.Account{
+		{Name: "work", Default: true, Backends: []string{"imap"}},
+		{Name: "gmail", Backends: []string{"imap"}},
+	}
 	a2 := noteTestApp(t, src2)
 	if _, err := a2.command(ctx, "notes work Fehlt"); err == nil {
 		t.Fatal("missing mailbox returned no error")
@@ -532,17 +532,20 @@ func TestNoteEditAliasAndLockedMailCommands(t *testing.T) {
 	if _, err := a3.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	a3.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
 	if !strings.Contains(a3.msg, "append refused") || a3.bufs[a3.cur].noteCompose == nil {
 		t.Fatalf("append error status %q, compose open %v", a3.msg, a3.bufs[a3.cur].noteCompose != nil)
 	}
 }
 
-// TestNoteAccountChooser: without a current account both :notes and :saveNote
-// show the account list; Enter continues, and :saveNote keeps the document
-// buffer behind the chooser.
+// TestNoteAccountChooser: without a current account and without a default
+// account both :notes and :saveNote show the account list; Enter continues,
+// and :saveNote keeps the document buffer behind the chooser.
 func TestNoteAccountChooser(t *testing.T) {
 	src := newFakeNoteSource()
+	src.accounts = []mail.Account{
+		{Name: "work", Default: true, Backends: []string{"imap"}},
+		{Name: "gmail", Backends: []string{"imap"}},
+	}
 	addNote(t, src, 7, "Eins", "<p>eins</p>")
 	a := noteTestApp(t, src)
 	ctx := context.Background()
@@ -563,6 +566,10 @@ func TestNoteAccountChooser(t *testing.T) {
 	// :saveNote without an account opens a chooser buffer and returns to the
 	// document before opening the note buffer.
 	src2 := newFakeNoteSource()
+	src2.accounts = []mail.Account{
+		{Name: "work", Backends: []string{"imap"}},
+		{Name: "gmail", Backends: []string{"imap"}},
+	}
 	a2 := noteTestApp(t, src2)
 	docPage, err := browser.LoadHTML(ctx, fetch.New(), "https://example.org/doc.html",
 		`<html><head><title>Doku</title></head><body><h1>Überschrift</h1><p>Text</p></body></html>`,
@@ -623,7 +630,6 @@ func TestSaveNoteFromSelection(t *testing.T) {
 	if _, err := a.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
 	if len(src.appended) != 1 {
 		t.Fatalf("appended = %d", len(src.appended))
 	}
@@ -645,33 +651,56 @@ func TestSaveNoteFromSelection(t *testing.T) {
 }
 
 // TestSaveNoteFromMailMessage: an opened mail message has its subject, header
-// block and HTML body available to :saveNote.
+// block and HTML body available to :saveNote; an email from the gmail mailbox
+// still saves into the default notes account instead of gmail.
 func TestSaveNoteFromMailMessage(t *testing.T) {
 	a, mailSrc := readApp(t)
+	mailSrc.pages["gmail/INBOX"] = mail.Page{Envelopes: []mail.Envelope{
+		{ID: "201", Subject: "Hello", From: []mail.Address{{Name: "Alice", Email: "alice@example.org"}}},
+	}}
 	msg := sampleMessage()
+	msg.Envelope = mail.Envelope{ID: "201", Subject: "Hello"}
 	msg.HTML = "<h1>Wichtig</h1><p>HTML Text</p>"
 	msg.Text = ""
-	mailSrc.messages["101"] = msg
+	mailSrc.messages["201"] = msg
 	ctx := context.Background()
+	if err := a.mailCommand(ctx, "gmail INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	a.view.CursorRow = 1
 	if err := a.follow(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if mv := a.mailHere(); mv == nil || mv.level != mailMessage {
-		t.Fatalf("not on a mail message: %+v", mv)
+	mv := a.mailHere()
+	if mv == nil || mv.level != mailMessage || mv.account != "gmail" {
+		t.Fatalf("not on a gmail mail message: %+v", mv)
 	}
 	noteSrc := newFakeNoteSource()
 	old := newNoteSourceFunc
 	newNoteSourceFunc = func() noteSource { return noteSrc }
 	t.Cleanup(func() { newNoteSourceFunc = old })
 
-	if _, err := a.command(ctx, "saveNote work Notes"); err != nil {
+	if _, err := a.command(ctx, "saveNote"); err != nil {
 		t.Fatal(err)
+	}
+	nv := a.noteHere()
+	if nv == nil || nv.level != noteAccounts {
+		t.Fatalf("no account chooser for a mail from gmail: %+v", nv)
+	}
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	nc := a.bufs[a.cur].noteCompose
+	if nc == nil || nc.account != "work" {
+		t.Fatalf("note compose account = %+v, want chosen account work", nc)
 	}
 	composeHas(t, a, "Title: Hello", "From: Alice", "Wichtig", "HTML Text")
 	if _, err := a.command(ctx, "w"); err != nil {
 		t.Fatal(err)
 	}
-	a.confirm(keymap.Key{Code: keymap.KeyRune, Rune: 'y'})
+	if a.confirm != nil {
+		t.Fatal(":w asked for confirmation")
+	}
 	if len(noteSrc.appended) != 1 {
 		t.Fatalf("appended = %d", len(noteSrc.appended))
 	}

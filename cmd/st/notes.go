@@ -108,14 +108,12 @@ func (a *app) noteComposeHere() *noteCompose {
 	return a.bufs[a.cur].noteCompose
 }
 
-// currentIMAPAccount is the account the view in front already works with, if
-// any. Mail and notes share the same account names.
+// currentIMAPAccount is the notes account the view in front already works
+// with, if any. A mail account is deliberately not taken: an email from there
+// is no reason to put a note into that account.
 func (a *app) currentIMAPAccount() string {
 	if nv := a.noteHere(); nv != nil && nv.account != "" {
 		return nv.account
-	}
-	if mv := a.mailHere(); mv != nil && mv.account != "" {
-		return mv.account
 	}
 	return ""
 }
@@ -174,12 +172,12 @@ func (a *app) saveNoteCommand(ctx context.Context, rest string) error {
 		a.msg = err.Error()
 		return err
 	}
-	if account == "" {
-		account = a.currentIMAPAccount()
-	}
 	src := newNoteSourceFunc()
 	if nv := a.noteHere(); nv != nil && nv.src != nil {
 		src = nv.src
+	}
+	if account == "" {
+		account = a.currentIMAPAccount()
 	}
 	if account != "" {
 		return a.startNoteCompose(ctx, src, account, mailbox, dn.Title, markdown, nil, summary)
@@ -801,15 +799,14 @@ func parseNoteCompose(text string) (title, markdown string, err error) {
 	return title, markdown, nil
 }
 
-// noteComposeSavePrompt is bare :w in a note buffer: parse, show account,
-// mailbox and title, and wait for y.
+// noteComposeSavePrompt is bare :w in a note buffer: parse the Title line and
+// body and write immediately, naming the result in the status.
 func (a *app) noteComposeSavePrompt(ctx context.Context) error {
 	if len(a.bufs) == 0 || a.cur >= len(a.bufs) {
 		return nil
 	}
 	b := a.bufs[a.cur]
-	nc := b.noteCompose
-	if nc == nil {
+	if b.noteCompose == nil {
 		return nil
 	}
 	title, markdown, err := parseNoteCompose(a.noteComposeText(b))
@@ -817,22 +814,7 @@ func (a *app) noteComposeSavePrompt(ctx context.Context) error {
 		a.msg = err.Error()
 		return err
 	}
-	action := "save new note"
-	if nc.opened != nil {
-		action = "replace note"
-	}
-	msg := fmt.Sprintf("%s %q in %s/%s? y saves, any other key cancels", action, title, nc.account, nc.mailbox)
-	if nc.summary != "" {
-		msg += " - " + nc.summary
-	}
-	a.msg = msg
-	a.confirm = func(k keymap.Key) {
-		if k.Code == keymap.KeyRune && (k.Rune == 'y' || k.Rune == 'Y') {
-			a.noteComposeSaveNow(a.curCtx, b, title, markdown)
-			return
-		}
-		a.msg = "save cancelled"
-	}
+	a.noteComposeSaveNow(a.curCtx, b, title, markdown)
 	return nil
 }
 
@@ -851,8 +833,12 @@ func (a *app) noteComposeSaveNow(ctx context.Context, b *buffer, title, markdown
 			a.msg = noteWriteError(err)
 			return
 		}
+		suffix := ""
+		if nc.summary != "" {
+			suffix = " - " + nc.summary
+		}
 		a.finishNoteCompose(ctx, b, title, nc.opened.UID, res.NewUID)
-		a.msg = fmt.Sprintf("note replaced: UID %d -> UID %d in %s/%s: %q", nc.opened.UID, res.NewUID, nc.account, nc.mailbox, title)
+		a.msg = fmt.Sprintf("note replaced: UID %d -> UID %d in %s/%s: %q%s", nc.opened.UID, res.NewUID, nc.account, nc.mailbox, title, suffix)
 		return
 	}
 	html, err := mailnotes.HTMLFromMarkdown(markdown)
@@ -870,8 +856,12 @@ func (a *app) noteComposeSaveNow(ctx context.Context, b *buffer, title, markdown
 		a.msg = noteWriteError(err)
 		return
 	}
+	suffix := ""
+	if nc.summary != "" {
+		suffix = " - " + nc.summary
+	}
 	a.finishNoteCompose(ctx, b, title, 0, res.UID)
-	a.msg = fmt.Sprintf("note saved: UID %d in %s/%s: %q", res.UID, nc.account, nc.mailbox, title)
+	a.msg = fmt.Sprintf("note saved: UID %d in %s/%s: %q%s", res.UID, nc.account, nc.mailbox, title, suffix)
 }
 
 func noteWriteError(err error) string {

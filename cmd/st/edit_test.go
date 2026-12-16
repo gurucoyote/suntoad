@@ -9,6 +9,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/gurucoyote/suntoad/internal/browser"
+	"github.com/gurucoyote/suntoad/internal/viewer"
 )
 
 // editApp writes content to a temp file, loads it as a source page and returns
@@ -133,37 +134,75 @@ func TestEditAppends(t *testing.T) {
 	}
 }
 
-// TestEditDeleteLineAsksFirst: dd asks, j confirms, another key cancels.
-func TestEditDeleteLineAsksFirst(t *testing.T) {
+// TestEditDDDeletesAtOnce: dd deletes the line immediately, as in vim, and
+// 3dd deletes three lines without a question.
+func TestEditDDDeletesAtOnce(t *testing.T) {
 	a, _ := editApp(t, "notiz.txt", "eins\nzwei\ndrei\n")
 	key(a, tcell.KeyEscape)
 	press(a, 'd')
 	press(a, 'd')
-	if a.confirm == nil {
-		t.Fatal("dd did not ask")
+	if a.confirm != nil {
+		t.Fatal("dd asked for confirmation")
 	}
-	press(a, 'n')
-	if got := lines(a); got != "eins|zwei|drei" {
-		t.Fatalf("a cancelled dd changed the text: %q", got)
-	}
-	press(a, 'd')
-	press(a, 'd')
-	press(a, 'j')
 	if got := lines(a); got != "zwei|drei" {
 		t.Fatalf("dd deleted wrongly: %q", got)
 	}
 }
 
-// TestEditCountsRepeat: 3dd deletes three lines after one confirmation.
+// TestEditCountsRepeat: 3dd deletes three lines immediately.
 func TestEditCountsRepeat(t *testing.T) {
 	a, _ := editApp(t, "notiz.txt", "eins\nzwei\ndrei\nvier\n")
 	key(a, tcell.KeyEscape)
 	press(a, '3')
 	press(a, 'd')
 	press(a, 'd')
-	press(a, 'j')
 	if got := lines(a); got != "vier" {
 		t.Fatalf("3dd left %q", got)
+	}
+}
+
+// TestEditSelectionSDeletesChar: v selects characters, s removes them and
+// enters insert so a replacement can be typed.
+func TestEditSelectionSDeletesChar(t *testing.T) {
+	a, _ := editApp(t, "notiz.txt", "hallo welt\nzeile zwei\n")
+	key(a, tcell.KeyEscape)
+	a.view.CursorRow, a.view.CursorCol = 0, 0
+	press(a, 'v')
+	for i := 0; i < 5; i++ {
+		key(a, tcell.KeyRight)
+	}
+	press(a, 's')
+	if got := lines(a); got != " welt|zeile zwei" {
+		t.Fatalf("s left %q", got)
+	}
+	if a.view.SelectMode != viewer.SelNone {
+		t.Fatal("s left the selection active")
+	}
+	if a.edit == nil || !a.edit.insert {
+		t.Fatal("s did not enter insert mode")
+	}
+	typeText(a, "HI ")
+	if got := lines(a); got != "HI  welt|zeile zwei" {
+		t.Fatalf("replacement gave %q", got)
+	}
+}
+
+// TestEditSelectionSDeletesLines: V selects whole lines, s removes them at
+// once and enters insert.
+func TestEditSelectionSDeletesLines(t *testing.T) {
+	a, _ := editApp(t, "notiz.txt", "eins\nzwei\ndrei\n")
+	key(a, tcell.KeyEscape)
+	a.view.CursorRow, a.view.CursorCol = 1, 0
+	press(a, 'V')
+	press(a, 's')
+	if got := lines(a); got != "eins|drei" {
+		t.Fatalf("V then s left %q", got)
+	}
+	if a.view.SelectMode != viewer.SelNone {
+		t.Fatal("s left the line selection active")
+	}
+	if a.edit == nil || !a.edit.insert {
+		t.Fatal("s did not enter insert mode")
 	}
 }
 
