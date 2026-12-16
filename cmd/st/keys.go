@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"github.com/gurucoyote/suntoad/keymap"
 	"github.com/gurucoyote/suntoad/nav"
 	"strings"
@@ -15,6 +16,31 @@ import (
 // Counts are deliberately not switched on. 1 to 6 are the heading levels of the
 // reading view and a digit cannot be both a level and a count; the conflict is
 // written down in docs/design/ui-aus-vannevar.md and waits for a decision.
+// mailBackStep walks the mail view one level up when a mail page is in front:
+// message to envelopes, envelopes or folders to the account list, and the
+// account list closes the mail buffer. It reports false outside mail.
+func (a *app) mailBackStep(ctx context.Context) (bool, error) {
+	mv := a.mailHere()
+	if mv == nil {
+		return false, nil
+	}
+	return true, a.mailUp(ctx, mv)
+}
+
+// mailUp is one step up the mail view. b, B and q use it, so the browser's
+// back habit works inside mail too.
+func (a *app) mailUp(ctx context.Context, mv *mailView) error {
+	switch mv.level {
+	case mailMessage:
+		return a.mailBackToEnvelopes(ctx, mv)
+	case mailEnvelopes, mailMailboxes:
+		return a.mailAccounts(ctx, mv)
+	case mailAccounts:
+		a.mailClose()
+	}
+	return nil
+}
+
 func (a *app) buildKeymap() *keymap.Keymap {
 	km := keymap.New()
 	km.AddMode(keymap.ModeNormal)
@@ -53,7 +79,14 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'p', Mod: keymap.ModCtrl}, up)
 	bind(keymap.Rune(' '), pageDown)
 	bind(keymap.KeyOf(keymap.KeyPgDn), pageDown)
-	bind(keymap.Rune('b'), pageUp)
+	// In a mail page b steps up the mail view; elsewhere it stays page up.
+	km.Bind(keymap.ModeNormal, keymap.Rune('b'), func(int) (bool, error) {
+		if ok, err := a.mailBackStep(a.curCtx); ok {
+			return true, err
+		}
+		pageUp()
+		return false, nil
+	})
 	bind(keymap.KeyOf(keymap.KeyPgUp), pageUp)
 
 	// g waits for a second g. Any other key drops the state and is looked up
@@ -161,7 +194,12 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Rune('R'), a.toggleSource)
 	// Ctrl-Z hands the terminal back and stops the process; fg brings it back.
 	bindErr(keymap.Key{Code: keymap.KeyRune, Rune: 'z', Mod: keymap.ModCtrl}, a.suspend)
-	bindErr(keymap.Rune('B'), func() error { return a.back(a.curCtx) })
+	bindErr(keymap.Rune('B'), func() error {
+		if ok, err := a.mailBackStep(a.curCtx); ok {
+			return err
+		}
+		return a.back(a.curCtx)
+	})
 	bindErr(keymap.Rune('F'), func() error { return a.forward(a.curCtx) })
 	bindErr(keymap.Rune('o'), a.readImage)
 	bindErr(keymap.Rune('r'), func() error { return a.morePages() })
@@ -169,20 +207,7 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	// folders to the account list, and the account list closes the mail buffer.
 	// Outside the mail view q is not ours.
 	km.Bind(keymap.ModeNormal, keymap.Rune('q'), func(int) (bool, error) {
-		mv := a.mailHere()
-		if mv == nil {
-			return false, nil
-		}
-		switch mv.level {
-		case mailMessage:
-			return true, a.mailBackToEnvelopes(a.curCtx, mv)
-		case mailEnvelopes, mailMailboxes:
-			return true, a.mailAccounts(a.curCtx, mv)
-		case mailAccounts:
-			a.mailClose()
-			return true, nil
-		}
-		return false, nil
+		return a.mailBackStep(a.curCtx)
 	})
 
 	// d asks once and deletes on the second press, only on a page the browser

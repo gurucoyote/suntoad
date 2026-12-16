@@ -70,7 +70,9 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   echte Mail gelöscht. Enter auf Links/URLs in einer Mail öffnet die Seite
   (HTML-Links und http/https in Textmails). Empfänger-Vervollständigung in To/
   Cc/Bcc per Tab aus lokalem Adressgedächtnis (`mail-addresses.json` im Profil,
-  gespeist aus Envelopes, Nachrichten, gesendeten Mails).
+  gespeist aus Envelopes, Nachrichten, gesendeten Mails). In der Mail-Ansicht
+  gehen b, B und q eine Ebene hoch; Enter auf einer Anhangszeile öffnet den
+  Anhang (Cache im Profil, PDF über den Dokumentleser, B zurück).
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit

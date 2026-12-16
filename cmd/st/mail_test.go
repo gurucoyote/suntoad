@@ -346,6 +346,83 @@ func TestMailQHierarchy(t *testing.T) {
 	}
 }
 
+// TestMailBWalksUp: lowercase b is the browser back habit and steps up the
+// mail view like q; outside mail it remains page up.
+func TestMailBWalksUp(t *testing.T) {
+	src := testSource()
+	src.messages = map[string]mail.Message{"101": sampleMessage()}
+	a := mailTestApp(t, src)
+	back := &buffer{page: a.page, name: "behind"}
+	a.bufs = append(a.bufs, back)
+	ctx := context.Background()
+	a.curCtx = ctx
+	if err := a.mailCommand(ctx, "work INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	mv := a.mailHere()
+	a.view.CursorRow = 1
+	if err := a.follow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if mv.level != mailMessage {
+		t.Fatalf("not on message level: %d", mv.level)
+	}
+	press(a, 'b')
+	if mv.level != mailEnvelopes {
+		t.Fatalf("b from message: level %d", mv.level)
+	}
+	press(a, 'b')
+	if mv.level != mailAccounts {
+		t.Fatalf("b from envelopes: level %d", mv.level)
+	}
+	press(a, 'b')
+	if len(a.bufs) != 1 || a.cur != 0 || a.mailHere() != nil {
+		t.Fatalf("b from accounts: %d buffers, cur %d, mail %v", len(a.bufs), a.cur, a.mailHere())
+	}
+}
+
+// TestMailOpenAttachment: Enter on an attachment line downloads it and opens
+// it like a local file; a PDF gets its extension from the filename or MIME
+// type and is read by the document reader.
+func TestMailOpenAttachment(t *testing.T) {
+	a, src := readApp(t)
+	msg := sampleMessage()
+	msg.Parts[1].Filename = "scan.pdf"
+	msg.Parts[1].MIME = "application/pdf"
+	src.messages["101"] = msg
+	src.downloads["2"] = []byte("%PDF-1.4 test attachment")
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	row := -1
+	for i, l := range a.page.Lines {
+		if strings.Contains(l.Text, "scan.pdf") {
+			row = i
+			break
+		}
+	}
+	if row < 0 {
+		t.Fatalf("attachment line not found:\n%s", mailPageText(a))
+	}
+	a.view.CursorRow = row
+	a.view.CursorCol = 0
+	r := &testRenderer{}
+	a.ways = map[string]renderer{"engine": r}
+	if err := a.follow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r.got == "" || !strings.HasSuffix(r.got, ".pdf") {
+		t.Fatalf("opened %q, want a .pdf path", r.got)
+	}
+	data, err := os.ReadFile(r.got)
+	if err != nil || string(data) != "%PDF-1.4 test attachment" {
+		t.Fatalf("cached attachment %q, err %v", data, err)
+	}
+	if a.page.URL != r.got || !strings.Contains(a.msg, "attachment scan.pdf") {
+		t.Fatalf("after Enter: url %q msg %q", a.page.URL, a.msg)
+	}
+}
+
 // TestMboxWithoutViewUsesDefaultAccount: :mbox INBOX before any :mail picks the
 // default account.
 func TestMboxWithoutViewUsesDefaultAccount(t *testing.T) {

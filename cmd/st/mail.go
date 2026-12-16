@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -681,6 +683,10 @@ func (a *app) mailEnter(ctx context.Context, mv *mailView) error {
 		return a.mailEnvelopes(ctx, mv, row.account, row.mailbox)
 	case mailEnvelopes:
 		return a.mailRead(ctx, mv, row)
+	case mailMessage:
+		if row.part != "" {
+			return a.mailReadAttachment(ctx, mv, row)
+		}
 	}
 	return nil
 }
@@ -759,14 +765,16 @@ func (a *app) renderMessage(ctx context.Context, mv *mailView) {
 		if strings.TrimSpace(name) == "" {
 			name = "(unnamed)"
 		}
+		first := len(lines)
 		mime := part.MIME
 		if mime == "" {
 			mime = "unknown"
 		}
 		addLine(fmt.Sprintf("  %s (%s, %s)", name, mime, humanSize(part.Size)))
-		// The line just added is the last one of this attachment's wrap.
-		if len(lines) > 0 {
-			mapping[len(lines)-1] = mailRow{account: mv.account, mailbox: mv.mailbox, id: msg.Envelope.ID, part: part.ID}
+		// Every wrapped line of this attachment resolves to the same part, so
+		// Enter works wherever the cursor sits on the name.
+		for i := first; i < len(lines); i++ {
+			mapping[i] = mailRow{account: mv.account, mailbox: mv.mailbox, id: msg.Envelope.ID, part: part.ID}
 		}
 	}
 	// The HTML part wins over text/plain: the rendered page is what the
@@ -914,6 +922,94 @@ func (a *app) mailToggleFlag(ctx context.Context, mv *mailView, flag string) err
 	}
 	a.msg = fmt.Sprintf("%s - %d changed", done, res.Count)
 	return nil
+}
+
+// mailReadAttachment downloads one attachment into the profile's cache and
+// opens it like a local file, so PDFs and text files are read by the same
+// document readers as everywhere else. The cached file stays there for the
+// session; :save still writes a chosen copy with O_EXCL.
+func (a *app) mailReadAttachment(ctx context.Context, mv *mailView, row mailRow) error {
+	if mv.msg == nil {
+		return fmt.Errorf("no open message")
+	}
+	var part *mail.Part
+	for i := range mv.msg.Parts {
+		if mv.msg.Parts[i].ID == row.part {
+			part = &mv.msg.Parts[i]
+			break
+		}
+	}
+	if part == nil {
+		err := fmt.Errorf("attachment %s not found", row.part)
+		a.msg = err.Error()
+		return err
+	}
+	name := strings.TrimSpace(part.Filename)
+	if name == "" {
+		name = "attachment"
+	}
+	ext := filepath.Ext(name)
+	if ext == "" && part.MIME != "" {
+		if exts, err := mime.ExtensionsByType(part.MIME); err == nil && len(exts) > 0 {
+			ext = exts[0]
+		}
+	}
+	if ext == "" {
+		ext = ".bin"
+	}
+	dir := ""
+	if a.prof != nil {
+		dir = filepath.Join(a.prof.Dir(), "mail-attachments")
+	} else {
+		dir = filepath.Join(os.TempDir(), "suntoad-mail-attachments")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		a.msg = err.Error()
+		return err
+	}
+	base := sanitizeAttachmentName(name)
+	if filepath.Ext(base) == "" {
+		base += ext
+	}
+	path := filepath.Join(dir, sanitizeAttachmentName(row.id)+"-"+sanitizeAttachmentName(row.part)+"-"+base)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		a.msg = err.Error()
+		return err
+	}
+	n, err := mv.src.Download(ctx, row.account, row.mailbox, row.id, row.part, f)
+	closeErr := f.Close()
+	if err != nil {
+		os.Remove(path)
+		a.msg = err.Error()
+		return err
+	}
+	if closeErr != nil {
+		a.msg = closeErr.Error()
+		return closeErr
+	}
+	if err := a.open(ctx, path); err != nil {
+		a.msg = err.Error()
+		return err
+	}
+	a.msg = fmt.Sprintf("attachment %s (%s) - B back", name, humanSize(int(n)))
+	return nil
+}
+
+// sanitizeAttachmentName keeps a cache file name inside its directory: no
+// separators, no control characters, no empty name.
+func sanitizeAttachmentName(name string) string {
+	name = strings.ReplaceAll(name, "\\", "/")
+	name = filepath.Base(name)
+	if name == "." || name == "/" || name == "" {
+		return "attachment"
+	}
+	return strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || r < 32 || r == 127 {
+			return '_'
+		}
+		return r
+	}, name)
 }
 
 // mailSaveAttachmentTo is :save <path>: the attachment under the cursor (or

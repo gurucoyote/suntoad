@@ -308,6 +308,17 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   meldet und lässt den Text stehen; andere Zeilen behalten Tab. Tests
   `TestAddressBookRememberSortPersist`, `TestMailRemembersAddresses`,
   `TestComposeRecipientCompletion`.
+- Nachtrag 2026-12-16 (b zurück, Anhang lesen): `mailBackStep`/`mailUp` in
+  `cmd/st/keys.go` sind der gemeinsame Aufstieg für b, B und q (Nachricht ->
+  Liste -> Konten -> Puffer schließen); b bleibt außerhalb der Mail-Ansicht
+  Seite aufwärts. Enter auf einer Anhangszeile (`mailEnter`, `row.part`)
+  ruft `mailReadAttachment`: lädt die Bytes über `Source.Download` in
+  `<profil>/mail-attachments/` (0600, Name bereinigt, Endung aus Dateiname
+  oder MIME) und öffnet die Datei über `a.open`, also mit denselben
+  Dokumentlesern wie `st datei.pdf`; `:save` schreibt weiterhin eine eigene
+  Kopie mit O_EXCL. Alle umgebrochenen Zeilen einer Anhangszeile zeigen auf
+  denselben Part. Tests `TestMailBWalksUp`, `TestMailOpenAttachment` (mit
+  Test-Renderer und Download-Fake).
 
 ## Aufgaben
 

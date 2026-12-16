@@ -177,21 +177,26 @@ Gmail braucht in seinem Himalaya-Konto eigene Ordner-Aliase
 Enter liest die Nachricht unter dem Cursor: Kopfblock, Text; HTML-Mail wird
 über die Engine wie eine HTML-Seite gelayoutet (HTML vor Text, Skripte aus,
 kein fremder Abruf), Text ist der Rückfall; mehrfache Leerzeilen werden auf
-eine zusammengezogen; Anhangszeilen. q geht in der Mail-Ansicht eine Stufe
-hoch: Nachricht zur Liste, Liste oder Ordner zur Kontenliste, Kontenliste
-schließt den Mail-Puffer. Esc und :back führen von der Nachricht zur Liste
-zurück. Eine Envelope-Zeile beginnt
-mit Nummer, Absender und Betreff, dann folgen Datum und Marken ([unread],
-[attachment]). Enter auf einem Link oder einer URL in der Nachricht öffnet die
-Seite im Browser (HTML-Links und http/https-URLs in Textmails; B führt zurück). `/` und `?` sind die normale Buffersuche:
+eine zusammengezogen; Anhangszeilen. Enter auf einer Anhangszeile lädt den
+Anhang in den Cache im suntoad-Profil (`mail-attachments`) und öffnet ihn wie
+eine lokale Datei: PDFs und Textdateien liest derselbe Dokumentleser wie bei
+`st datei.pdf`; B führt zurück, `:save <pfad>` speichert eine eigene Kopie.
+b, B und q gehen in der Mail-Ansicht eine Stufe hoch: Nachricht zur Liste,
+Liste oder Ordner zur Kontenliste, Kontenliste schließt den Mail-Puffer. b ist
+dort die normale Rück-Taste (außerhalb der Mail-Ansicht bleibt b Seite
+aufwärts); Esc und :back führen von der Nachricht zur Liste zurück. Eine
+Envelope-Zeile beginnt mit Nummer, Absender und Betreff, dann folgen Datum und
+Marken ([unread], [attachment]). Enter auf einem Link oder einer URL in der
+Nachricht öffnet die Seite im Browser (HTML-Links und http/https-URLs in
+Textmails; B führt zurück). `/` und `?` sind die normale Buffersuche:
 in der Envelope-Liste filtern sie die geladene Seite (Groß-/Kleinschreibung
 egal, `\` und `|` als Regex), ein leerer Ausdruck hebt den Filter auf; in der
 Nachricht springen sie wie gewohnt zum Treffer. `:search <text>` bleibt die
-Suche über die ganze Mailbox in himalaya. j/k, Leertaste und b bleiben die normalen
-Lesetasten; Mail-Aktionen und die Tasten, die sonst etwas anderes in st
-bedeuten (R, F, !, /, r, B, a, u, s, m, d), sind als Doppelpunkt-Befehle
-gelegt, damit keine Gewohnheit umgebogen wird; q heißt in der Mail-Ansicht
-eine Stufe zurück (Nachricht, Liste, Konten, Puffer schließen). Schreiben: `:new` öffnet die
+Suche über die ganze Mailbox in himalaya. j/k und Leertaste bleiben die
+normalen Lesetasten; Mail-Aktionen und die Tasten, die sonst etwas anderes in
+st bedeuten (R, F, !, /, r, B, a, u, s, m, d), sind als Doppelpunkt-Befehle
+gelegt, damit keine Gewohnheit umgebogen wird; b, B und q heißen in der
+Mail-Ansicht eine Stufe zurück (Nachricht, Liste, Konten, Puffer schließen). Schreiben: `:new` öffnet die
 Vorlage im Editor (From, To, Cc, Subject, Leerzeile, Text; `:reply` mit `Re:`
 und Zitat, `:forward` mit `Fwd:` und Original-Kopfblock); `:send` baut die
 RFC-5322-Nachricht und schickt sie nach `y`. Tab auf einer To-, Cc- oder
