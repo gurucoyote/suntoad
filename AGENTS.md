@@ -96,6 +96,9 @@ keeps a one-line trace to this repository. The prose that led there stays in
   really needs (settle, refs, relayout). Tickets, no code (suntoad-dsj).
 - `docs/design/pdf-forms.md`: fillable PDF forms (AcroForm) from HTML forms,
   with what the two libraries do and do not offer. Epic suntoad-kpo.
+- `docs/design/imap-notes.md`: the plan for Apple IMAP notes from st - format,
+  conflict-safe append and exact UID expunge, editable HTML subset, commands.
+  Epic suntoad-dqh; nothing built.
 - `docs/messungen.md`: measured numbers with the command that produced them.
 - `HANDOFF.md`: state for the next session.
 

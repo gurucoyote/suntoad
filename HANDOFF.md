@@ -7,6 +7,18 @@ Die Chronik von 2026-11-19 bis 2026-12-05 steht unverändert in
 `docs/handoff-archiv.md`; dort findet sich zu jeder Station Datum und Beleg.
 Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 
+## IMAP-Apple-Notes geplant (2026-12-16)
+
+Nichts gebaut, nur entschieden und geschnitten. Der Entwurf
+`docs/design/imap-notes.md` beschreibt, wie st einen Apple-Notes-Ordner über
+himalaya liest und pflegt: eigenes Format- und Konfliktprotokoll (Append einer
+neuen Fassung mit gleicher UUID, danach gezieltes UID-EXPUNGE der alten),
+`text/html` mit enger bearbeitbarer Teilmenge, Bilder und komplexes HTML
+schreibgeschützt, `:notes`, `:note-edit`, `:w` und `dd` ohne neue Direkttasten.
+Offen und in der Abnahme zu belegen: Titel nur im Subject und der rohe
+UID-EXPUNGE-Batch über himalaya. Epic `suntoad-dqh`, Pakete `.1` bis `.5`;
+nächster Schritt ist `suntoad-dqh.1` (Format und Bearbeitbarkeit, ohne Netz).
+
 ## Wo das Projekt steht
 
 - `st` ist ein benutzbarer Terminal-Browser (w3m-Tasten), mit `--plain` als
