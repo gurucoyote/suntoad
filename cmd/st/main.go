@@ -1519,7 +1519,7 @@ func (a *app) runPrompt() (string, bool) {
 // as well as in command(), in helpPage() and in the saveName table.
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
-	"mail", "mbox", "msg", "new", "next", "note-edit", "notes", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
+	"history", "mail", "mbox", "msg", "new", "next", "note-edit", "notes", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
 	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "saveNote", "savePdf", "send", "status",
 }
@@ -1608,13 +1608,21 @@ func numbersOf(idx []int) string {
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
-// dropVisit is the second d in the history: it removes that visit from the
-// profile and leaves the cursor on the next line. The first d only asks; that
-// half lives in the key table (keys.go), so this command is the delete alone.
-// On a page that is not the history it does nothing and says so.
+// isHistoryPage reports whether the page in front is the history list (:history).
+func (a *app) isHistoryPage() bool {
+	return a.page != nil && a.page.Built && strings.HasPrefix(a.page.Title, "history - Profil ")
+}
+
+// dropVisit is dd in the history: it removes that visit from the profile at
+// once, like dd removes a line in the editor, and leaves the cursor on the
+// next line. On a page that is not the history it does nothing and says so.
 func (a *app) dropVisit() error {
-	if !a.page.Built {
-		a.msg = "dd deletes only in the history (v)"
+	if !a.isHistoryPage() {
+		a.msg = "dd deletes only in the history (:history)"
+		return nil
+	}
+	if a.prof == nil {
+		a.msg = "without a profile there is no history"
 		return nil
 	}
 	entries := a.prof.History()

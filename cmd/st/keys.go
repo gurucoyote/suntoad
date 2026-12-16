@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
-	"github.com/gurucoyote/suntoad/keymap"
-	"github.com/gurucoyote/suntoad/nav"
 	"strings"
 	"time"
+
+	"github.com/gurucoyote/suntoad/internal/viewer"
+	"github.com/gurucoyote/suntoad/keymap"
+	"github.com/gurucoyote/suntoad/nav"
 )
 
 // buildKeymap is the one table of the reading view (suntoad-5ah.2). It replaced
@@ -102,7 +104,11 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.KeyOf(keymap.KeyDown), down)
 	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'n', Mod: keymap.ModCtrl}, down)
 	bind(keymap.Rune('k'), up)
+	// Left and right move the cursor through the line so a character selection
+	// works on read-only pages too, not only in the editor.
 	bind(keymap.KeyOf(keymap.KeyUp), up)
+	bind(keymap.KeyOf(keymap.KeyLeft), func() { a.view.MoveLeft() })
+	bind(keymap.KeyOf(keymap.KeyRight), func() { a.view.MoveRight() })
 	bind(keymap.Key{Code: keymap.KeyRune, Rune: 'p', Mod: keymap.ModCtrl}, up)
 	bind(keymap.Rune(' '), pageDown)
 	bind(keymap.KeyOf(keymap.KeyPgDn), pageDown)
@@ -216,7 +222,17 @@ func (a *app) buildKeymap() *keymap.Keymap {
 	bind(keymap.Rune('+'), func() { a.changeFilterContext(1) })
 	bind(keymap.Rune('-'), func() { a.changeFilterContext(-1) })
 
-	bind(keymap.Rune('v'), a.showHistory)
+	// v and V select globally, like vim: v character-wise, V line-wise. In an
+	// editable buffer they open the source view and an edit session so s can
+	// delete the selection; on a read-only page they select the displayed text
+	// for y and Esc. The history is a command now (:history).
+	km.Bind(keymap.ModeNormal, keymap.Rune('v'), func(int) (bool, error) {
+		if !a.beginNormalSelection(viewer.SelChar) {
+			a.startCharSelection()
+			a.msg = "char selection - y copies, Esc ends it"
+		}
+		return false, nil
+	})
 	// R shows the file's own lines (source) and back again.
 	bind(keymap.Rune('R'), a.toggleSource)
 	// Ctrl-Z hands the terminal back and stops the process; fg brings it back.
@@ -237,17 +253,8 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return a.mailBackStep(a.curCtx)
 	})
 
-	// d asks once and deletes on the second press, only on a page the browser
-	// built itself (the history, the help). On a fetched page it says where it
-	// works instead of doing nothing.
-	km.Bind(keymap.ModeNormal, keymap.Rune('d'), func(int) (bool, error) {
-		if !a.page.Built {
-			a.msg = "dd deletes only in the history (v)"
-			return false, nil
-		}
-		a.msg = "press d again to delete this line"
-		return true, nil
-	})
+	// dd deletes the line under the cursor at once, as in vim and in the
+	// editor. On a page that is not the history list it says where it works.
 	km.Add(keymap.ModeNormal, []keymap.Key{keymap.Rune('d'), keymap.Rune('d')}, func(int) (bool, error) {
 		return false, a.dropVisit()
 	})
@@ -315,10 +322,35 @@ func (a *app) buildKeymap() *keymap.Keymap {
 
 	// i enters the editor on a text or Markdown file (suntoad-5ah.8).
 	bind(keymap.Rune('i'), a.startEdit)
-	// V selects whole lines, y puts them into the register, p sets it down; the
-	// reading view has no charwise selection because v is the history here
-	// (suntoad-5ah.9).
-	bind(keymap.Rune('V'), a.startLineSelection)
+	// V selects whole lines, y puts them into the register, p sets it down.
+	// In an editable buffer V also opens the source view and edit session so
+	// s can delete the selected lines; on a read-only page it selects the
+	// displayed lines for y, as before.
+	km.Bind(keymap.ModeNormal, keymap.Rune('V'), func(int) (bool, error) {
+		if !a.beginNormalSelection(viewer.SelLine) {
+			a.startLineSelection()
+		}
+		return false, nil
+	})
+	// s removes an active selection in editable buffers and enters insert;
+	// a read-only selection can only be copied with y.
+	km.Bind(keymap.ModeNormal, keymap.Rune('s'), func(int) (bool, error) {
+		if a.view.SelectMode == viewer.SelNone {
+			a.msg = "select with v or V first, then s deletes the selection"
+			return false, nil
+		}
+		if !a.editableBuffer() {
+			a.msg = "read only: y copies the selection, s deletes only in editable buffers"
+			return false, nil
+		}
+		if a.edit == nil {
+			a.beginNormalSelection(a.view.SelectMode)
+		}
+		if !a.deleteEditorSelection() {
+			a.msg = "selection could not be deleted"
+		}
+		return false, nil
+	})
 	bind(keymap.Rune('y'), func() { a.yankSelection("") })
 	bind(keymap.Rune('p'), func() { a.pasteRegister("") })
 

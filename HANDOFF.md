@@ -75,7 +75,13 @@ Notizpuffer im Normalmodus (bei Änderungen mit `y`-Rückfrage). Der
 Quellansichtstitel von Puffern ohne Datei ist der Puffertitel statt `Quelle: .`.
 Im Editor löscht `s` mit aktiver `v`/`V`-Auswahl die Auswahl und geht in
 Insert; `dd` löscht Zeilen sofort; ein Mail-Konto wird nicht als Notizkonto
-übernommen (`suntoad-5yb`).
+übernommen (`suntoad-5yb`). Dasselbe `v`/`V`/`s` gilt seit `suntoad-byc` global
+im Normalmodus jedes Puffers: `v`/`V` wählen zeichen- bzw. zeilenweise (in
+editierbaren Puffern in der Quellansicht mit Editiersitzung im
+Edit-Normalmodus), `s` löscht die Auswahl dort und geht in Insert; auf
+nicht editierbaren Seiten wählt `v`/`V` den angezeigten Text zum Kopieren mit
+`y`. Der Verlauf liegt nicht mehr auf `v`, sondern auf `:history`, und `dd`
+löscht auch dort sofort eine Zeile.
 
 Offen ist noch `.5` (iPhone-Abnahme); sie wartet auf ein iPhone bei Martin. Der
 Entwurf steht in `docs/design/imap-notes.md`.

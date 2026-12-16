@@ -51,6 +51,105 @@ func lines(a *app) string {
 	return strings.Join(a.sourceDoc().Src.Lines, "|")
 }
 
+// readingEditableApp writes content to a temp file and loads it as the
+// reading view of an editable buffer, with no edit session open yet.
+func readingEditableApp(t *testing.T, name, content string) *app {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newTestApp(t, textLines(2))
+	a.page.Src = browser.SplitSource(path, []byte(content))
+	a.page.URL = "file://" + path
+	return a
+}
+
+// TestNormalModeVDeletesCharSelection: in the reading view of an editable
+// buffer v starts a character selection in the source view (not history), and
+// s removes the selected characters and enters insert.
+func TestNormalModeVDeletesCharSelection(t *testing.T) {
+	a := readingEditableApp(t, "notiz.txt", "hallo welt\nzeile zwei\n")
+	if a.edit != nil {
+		t.Fatal("editor opened before v")
+	}
+	a.view.CursorRow, a.view.CursorCol = 0, 0
+	press(a, 'v')
+	if a.edit == nil {
+		t.Fatal("v did not open the edit session on an editable buffer")
+	}
+	if a.view.SelectMode != viewer.SelChar {
+		t.Fatalf("v selected mode %v, want char", a.view.SelectMode)
+	}
+	for i := 0; i < 5; i++ {
+		key(a, tcell.KeyRight)
+	}
+	press(a, 's')
+	if got := lines(a); got != " welt|zeile zwei" {
+		t.Fatalf("v then s left %q", got)
+	}
+	if !a.insertMode() {
+		t.Fatal("s did not enter insert mode")
+	}
+}
+
+// TestNormalModeVLineDeletesLines: V in the reading view of an editable buffer
+// also opens the source view and selects the whole line; s deletes it.
+func TestNormalModeVLineDeletesLines(t *testing.T) {
+	a := readingEditableApp(t, "notiz.txt", "eins\nzwei\ndrei\n")
+	a.view.CursorRow, a.view.CursorCol = 1, 0
+	press(a, 'V')
+	if a.edit == nil || a.view.SelectMode != viewer.SelLine {
+		t.Fatalf("V did not start a line selection in the editor (edit=%v mode=%v)", a.edit != nil, a.view.SelectMode)
+	}
+	press(a, 's')
+	if got := lines(a); got != "eins|drei" {
+		t.Fatalf("V then s left %q", got)
+	}
+	if !a.insertMode() {
+		t.Fatal("s did not enter insert mode")
+	}
+}
+
+// TestNormalModeVSelectionOnReadOnlyPage: v and V select globally, also on a
+// page without editable source; arrow keys move the character cursor, y copies,
+// and s says that deletion needs an editable buffer.
+func TestNormalModeVSelectionOnReadOnlyPage(t *testing.T) {
+	a := newTestApp(t, []browser.Line{{Text: "hallo welt", Field: -1}})
+	press(a, 'v')
+	if a.edit != nil {
+		t.Fatal("v opened an editor on a read-only page")
+	}
+	if a.view.SelectMode != viewer.SelChar {
+		t.Fatalf("v did not start a char selection (%v, %q)", a.view.SelectMode, a.msg)
+	}
+	for i := 0; i < 5; i++ {
+		key(a, tcell.KeyRight)
+	}
+	press(a, 's')
+	if a.view.SelectMode != viewer.SelChar || !strings.Contains(a.msg, "read only") {
+		t.Fatalf("s on a read-only selection said %q (mode %v)", a.msg, a.view.SelectMode)
+	}
+	press(a, 'y')
+	if got, ok := a.getReg(""); !ok || got != "hallo" {
+		t.Fatalf("y copied %q (ok=%v), want %q", got, ok, "hallo")
+	}
+}
+
+// TestHistoryCommand: history is :history now, not v.
+func TestHistoryCommand(t *testing.T) {
+	a := newTestApp(t, textLines(2))
+	if _, err := a.command(a.curCtx, "history"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(a.msg, "profile") && !strings.Contains(a.msg, "history") {
+		t.Fatalf(":history said %q", a.msg)
+	}
+	if a.view.SelectMode != viewer.SelNone {
+		t.Fatal(":history started a selection")
+	}
+}
+
 // TestEditTypesAndWrites: typing goes into the file's lines and :w writes them,
 // byte for byte, line ends included.
 func TestEditTypesAndWrites(t *testing.T) {

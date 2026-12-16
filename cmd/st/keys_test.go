@@ -83,14 +83,11 @@ func TestKeysEscDropsTheFirstG(t *testing.T) {
 	}
 }
 
-// TestKeysDDOnlyInTheHistory: on a fetched page d says where it works and does
-// not arm a delete.
+// TestKeysDDOnlyInTheHistory: on a fetched page dd says where it works and
+// does not delete anything; there is no first-press confirmation.
 func TestKeysDDOnlyInTheHistory(t *testing.T) {
 	a := newTestApp(t, textLines(3))
 	press(a, 'd')
-	if !strings.Contains(a.msg, "history") {
-		t.Fatalf("d on a fetched page said %q", a.msg)
-	}
 	press(a, 'd')
 	if a.prof != nil {
 		t.Fatal("dd ran without a profile")

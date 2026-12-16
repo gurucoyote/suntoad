@@ -36,7 +36,7 @@ func (a *app) getReg(name string) (string, bool) {
 // selection ends. Without a selection it says so instead of doing nothing.
 func (a *app) yankSelection(name string) {
 	if a.view.SelectMode == viewer.SelNone {
-		a.msg = "no selection - V selects lines, v in the editor character by character"
+		a.msg = "no selection - v selects characters, V lines"
 		return
 	}
 	text := a.view.SelectionText()
@@ -73,7 +73,7 @@ func (a *app) pasteRegister(name string) {
 func (a *app) yankToFile(args string) error {
 	name, rest := splitRegister(args)
 	if a.view.SelectMode == viewer.SelNone {
-		return fmt.Errorf("no selection - V selects lines")
+		return fmt.Errorf("no selection - v selects characters, V lines")
 	}
 	target := strings.TrimSpace(rest)
 	if target == "" {

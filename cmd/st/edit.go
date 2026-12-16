@@ -47,6 +47,38 @@ func (a *app) insertMode() bool {
 	return a.edit != nil && a.edit.insert
 }
 
+// editableBuffer reports whether the buffer in front has source lines the
+// editor may change. A fetched page, a PDF or a built list has none.
+func (a *app) editableBuffer() bool {
+	doc := a.sourceDoc()
+	return doc != nil && doc.Src != nil
+}
+
+// beginNormalSelection is v/V in normal mode on an editable buffer: open the
+// source view and an edit session in edit-normal mode (not insert), then start
+// the visual selection, so s can delete exactly the selected source text.
+// Without editable source it answers false and v keeps its history meaning.
+func (a *app) beginNormalSelection(mode viewer.SelMode) bool {
+	if !a.editableBuffer() {
+		return false
+	}
+	if a.edit == nil {
+		a.startEdit()
+		if a.edit == nil {
+			return true
+		}
+		a.setInsert(false)
+	}
+	if mode == viewer.SelChar {
+		a.startCharSelection()
+		a.msg = "char selection - s deletes, Esc ends it"
+	} else {
+		a.startLineSelection()
+		a.msg = "line selection - s deletes, Esc ends it"
+	}
+	return true
+}
+
 // startEdit is i: edit the file's own lines. A page without source lines - a
 // fetched page, a PDF, a DOCX - is read only.
 func (a *app) startEdit() {

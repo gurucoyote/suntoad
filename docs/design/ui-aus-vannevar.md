@@ -179,7 +179,7 @@ Dokumente
 | Datei auf Platte geändert -> melden | buffers.fileChanged | gebaut | .4 |
 | Öffnen-Dialog (Dateibaum) | run/open_view.go | gebaut | .5 |
 | Fuzzy-Öffnen über den Baum | run/fzopen.go | gebaut | .5 |
-| Verlauf als Liste, Cursorzeile | run/showHistory | gebaut (v) | .3 |
+| Verlauf als Liste, Cursorzeile | run/showHistory | gebaut (:history) | .3 |
 | Esc verwirft Sequenzen, schliesst Dialoge | shell, handleEscape | gebaut | .2/.5 |
 | Ctrl-Z suspendieren | run/suspendApp | gebaut | .3 |
 
@@ -225,9 +225,13 @@ mit dem Leerzeichen davor.
 
 ## Auswahl und Register (gebaut in .9)
 
-`V` waehlt ganze Zeilen (in Lesesicht und Editor), `v` waehlt zeichenweise im
-Editor; in der Lesesicht bleibt `v` der Verlauf, weil das seit .1 so belegt
-ist - eine bewusste Abweichung von vim, im Entwurf und in `.9` festgehalten.
+`V` waehlt ganze Zeilen, `v` zeichenweise - global in jedem Puffer wie in vim.
+In editierbaren Puffern (Text, Markdown, Notiz-, Mail-Compose) oeffnen `v`/`V`
+die Quellansicht mit Editiersitzung im Edit-Normalmodus, und `s` loescht die
+Auswahl und geht in Insert. Auf nicht editierbaren Seiten waehlen `v` und `V`
+den angezeigten Text zum Kopieren mit `y`; `s` sagt dort, dass Loeschen nur in
+editierbaren Puffern geht. Der Verlauf ist kein Tastenkuerzel mehr, sondern
+`:history` (`suntoad-byc`); `dd` loescht auch dort sofort eine Zeile.
 Die Statuszeile zeigt `VISUAL LINE 3-5` bzw. `VISUAL 3:1-4:9`, auch wenn eine
 Meldung ansteht.
 
@@ -270,12 +274,12 @@ nicht gegen Unit-Tests.
 | geaenderte Datei | Datei von aussen geaendert, :b 1 | "Datei auf der Platte geaendert" |
 | Oeffnen-Dialog | :open | "Verzeichnis: testdata" mit ".." |
 | Fuzzy-Oeffnen | :fzopen probe | "probe.html", Enter oeffnet sie |
-| Verlauf | v | Liste der besuchten Seiten |
+| Verlauf | :history | Liste der besuchten Seiten |
 | Esc | Esc auf Auswahl, Dialog, Sequenz | Auswahl weg, Dialog zu, Sequenz weg |
 | Ctrl-Z | Ctrl-Z, dann Shell, dann fg | "[1]+ Stopped ./st", Shell nimmt Befehle, fg holt st zurueck |
 | Rohzeilen | R auf einer .txt | Linkziel sichtbar, das die Leseansicht verbirgt |
 | Editor | i, tippen, :w | Datei geaendert, sonst byte-gleich |
-| o/O/x/X/dd/dw | dd, 3dd, dw | Rueckfrage, Loeschen, Wort weg |
+| o/O/x/X/dd/dw | dd, 3dd, dw | sofortiges Loeschen, Wort weg |
 | u/Ctrl-R | u, Ctrl-R | Aenderung weg und wieder da |
 | :w, :w >>, :w !cmd, :new | :w, :w kopie, :w >>anhang, :new | Datei, Kopie, Anhang, leerer Puffer |
 | Dirty | Pufferwechsel mit Aenderung | "ungeschriebene Änderungen", Wechsel gestoppt |

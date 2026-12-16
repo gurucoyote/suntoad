@@ -83,12 +83,13 @@ Ein paar Schalter, die ein Leser braucht:
     Shift+Enter          Link in einem neuen Puffer öffnen
     S                    Formular mit den dastehenden Werten abschicken
     B, F                 zurück, vor
-    v                    der Verlauf; dd löscht eine Zeile daraus
+    v                    Zeichenauswahl beginnen, y kopiert sie, Esc beendet sie
+    V                    Zeilenauswahl beginnen, y kopiert sie, Esc beendet sie
+    s                    aktive Auswahl löschen und Insert beginnen (editierbare Puffer)
     /, ?                 vorwärts, rückwärts suchen
     n, N                 nächster Treffer, voriger Treffer
     R                    den Quelltext der Datei zeigen
     i                    den Text bearbeiten
-    V                    Auswahl beginnen, y schreibt sie weg
     o                    den Text im Bild dieser Zeile lesen
     r                    die nächsten Seiten eines Scans lesen
     q                    beendet
@@ -122,6 +123,7 @@ Ein paar Schalter, die ein Leser braucht:
     :send              die Mail-Vorlage im Puffer senden (fragt vorher)
     :cdp [on|off]      die Seite mit dem Headless-Browser lesen oder zurück
     :help              die Liste der Befehle (auch h)
+    :history           die besuchten Seiten als Liste (dd löscht eine Zeile)
     :quit              beenden (auch q)
 
 Ohne Dateinamen nehmen saveHtml, savePdf, saveDocx und saveEpub den Titel der
@@ -147,6 +149,9 @@ schickt den Puffer an einen Befehl (er läuft wirklich), `:new` öffnet einen
 leeren Textpuffer (in der Mail-Ansicht schreibt `:new` eine neue Mail), und `:pa` hängt einen Registerinhalt an eine Datei.
 Mit aktiver `v`- oder `V`-Auswahl löscht `s` die Auswahl und beginnt den
 Insertmodus wie in vim; `dd` (auch `3dd`) löscht Zeilen sofort, ohne Rückfrage.
+In jedem editierbaren Puffer (Text, Markdown, Notiz- und Mail-Compose) gilt das
+auch im Normalmodus: `v` oder `V` öffnen die Quellansicht mit Auswahl, `s`
+löscht sie. Auf nicht editierbaren Seiten bleibt `v` der Verlauf.
 
 ### Mail
 

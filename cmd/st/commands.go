@@ -139,6 +139,9 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			}
 		}
 		return false, a.reload(ctx)
+	case "history", "hist":
+		a.showHistory()
+		return false, nil
 	case "rh", "rmh", "removehistory":
 		return false, a.clearHistory()
 	case "p", "prev", "previous":
@@ -830,6 +833,7 @@ func helpPage() *browser.Page {
 		":reload          load the page again (also: r, :e)",
 		":prev [n]        n pages back, like B (default 1)",
 		":next [n]        n pages forward, like F (default 1)",
+		":history         list the visited pages (dd deletes a line there)",
 		":removeHistory   clear the whole history (also: rh)",
 		":saveHtml <file>  save the source of the page",
 		":savePdf <file>   save a tagged PDF of the page",
@@ -859,7 +863,8 @@ func helpPage() *browser.Page {
 		"Without a file name, saveHtml, savePdf and saveDocx take the title of the page,",
 		"saveImage takes the file name from the picture address.",
 		"Links are clickable references in the Word document.",
-		"Keys: v history, / and ? search, dd deletes a history line, B and F page back and forward,",
+		"Keys: v starts a character selection, V a line selection; s deletes the selection in editable buffers;",
+		"/ and ? search, dd deletes a history line, B and F page back and forward,",
 		"r reads the next pages of a scan, o reads the text in the picture of the line.",
 		"",
 		"read shows the page as text (default), md as Markdown, html as source.",
