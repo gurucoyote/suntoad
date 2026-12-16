@@ -750,6 +750,11 @@ func (a *app) startNoteCompose(ctx context.Context, src noteSource, account, mai
 	a.hist, a.fwd = nil, nil
 	a.setPage(page)
 	a.startEdit()
+	if a.edit != nil {
+		// Start at the end of the Title line, so the title can be changed at once.
+		a.edit.ed.SetCursor(0, len([]rune("Title: "))+len([]rune(title)))
+		a.drawEditView()
+	}
 	msg := "note: edit, :w saves, Esc ends insert"
 	if summary != "" {
 		msg += " - " + summary
@@ -947,9 +952,17 @@ func (a *app) noteEdit(ctx context.Context, nv *noteView) error {
 	return a.startNoteCompose(ctx, nv.src, nv.account, nv.mailbox, nv.opened.Note.Title, edit.Markdown, nv.opened, "")
 }
 
-// noteKey handles the only direct key of the notes view: dd deletes the note
-// under the cursor (or the open note) after asking once.
+// noteKey handles the direct keys of a note compose buffer (q closes it in
+// normal mode, with a question when text changed) and the notes view: dd
+// deletes the note under the cursor (or the open note) after asking once.
 func (a *app) noteKey(k keymap.Key) bool {
+	if a.noteComposeHere() != nil {
+		if k.Code == keymap.KeyRune && k.Mod == keymap.ModNone && k.Rune == 'q' {
+			a.noteComposeQuit()
+			return true
+		}
+		return false
+	}
 	nv := a.noteHere()
 	if nv == nil {
 		return false
@@ -961,6 +974,39 @@ func (a *app) noteKey(k keymap.Key) bool {
 		return a.noteDeleteKey(a.curCtx, nv)
 	}
 	return false
+}
+
+func (a *app) noteComposeQuit() {
+	if a.edit != nil && a.edit.dirty {
+		a.msg = "unsaved note - y discards and closes, any other key keeps editing"
+		a.confirm = func(k keymap.Key) {
+			if k.Code == keymap.KeyRune && (k.Rune == 'y' || k.Rune == 'Y') {
+				a.noteComposeCloseNow()
+				return
+			}
+			a.msg = "kept editing the note"
+		}
+		return
+	}
+	a.noteComposeCloseNow()
+}
+
+func (a *app) noteComposeCloseNow() {
+	if a.noteComposeHere() == nil {
+		return
+	}
+	a.endEditSilently()
+	i := a.cur
+	if len(a.bufs) <= 1 {
+		a.msg = "last buffer - :q quits st"
+		return
+	}
+	a.bufs = append(a.bufs[:i], a.bufs[i+1:]...)
+	if i >= len(a.bufs) {
+		i = len(a.bufs) - 1
+	}
+	a.restoreBuffer(i)
+	a.msg = "note closed - " + a.msg
 }
 
 func (a *app) noteDeleteKey(ctx context.Context, nv *noteView) bool {

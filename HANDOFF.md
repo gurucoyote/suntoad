@@ -67,7 +67,11 @@ neue UID; Konflikte lassen den Puffer offen. Der Mail-Renderer (`mailBodyLines`)
 wird geteilt, Notizen zeigen Titel, Datum und Körper ohne Mail-Felder. Test mit
 Fake-Store deckt Dokument/Überschrift/Tabelle, Liste, Lesen, `:new`,
 `:note-edit`/`:w`, Konflikt, Schreibschutz, genaues `dd`, Zurück und
-Kontoauswahl ab. Hilfe und README nennen die Befehle.
+Kontoauswahl ab. Hilfe und README nennen die Befehle. Der Notizpuffer öffnet mit dem Cursor
+am Ende der `Title:`-Zeile; Pfeile, Home, End und PgUp/PgDn bewegen auch im
+Insertmodus (allgemein im Editor, `suntoad-e8g`), und `q` schließt den
+Notizpuffer im Normalmodus (bei Änderungen mit `y`-Rückfrage). Der
+Quellansichtstitel von Puffern ohne Datei ist der Puffertitel statt `Quelle: .`.
 
 Offen ist noch `.5` (iPhone-Abnahme); sie wartet auf ein iPhone bei Martin. Der
 Entwurf steht in `docs/design/imap-notes.md`.

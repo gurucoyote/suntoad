@@ -46,8 +46,17 @@ func (a *app) toggleSource() {
 		return
 	}
 	cols := a.pageWidth()
+	title := "Quelle: " + filepath.Base(doc.Src.Path)
+	if doc.Src.Path == "" {
+		// A buffer without a file, such as a mail or note compose buffer, keeps
+		// its own name instead of "Quelle: ." (suntoad-4qb regression).
+		title = doc.Title
+		if title == "" {
+			title = "source"
+		}
+	}
 	lines, rows := doc.Src.View(cols)
-	page := &browser.Page{Title: "Quelle: " + filepath.Base(doc.Src.Path), Lines: lines, Built: true}
+	page := &browser.Page{Title: title, Lines: lines, Built: true}
 	a.pushHist(entry{page: a.page, row: a.view.CursorRow})
 	a.fwd = nil
 	a.setPage(page)

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gdamore/tcell/v2"
+
 	"github.com/gurucoyote/suntoad/fetch"
 	"github.com/gurucoyote/suntoad/internal/browser"
 	"github.com/gurucoyote/suntoad/internal/editor"
@@ -684,5 +686,61 @@ func TestSaveNoteFromMailMessage(t *testing.T) {
 		if !strings.Contains(parsed.HTML, want) {
 			t.Errorf("saved HTML lacks %q:\n%s", want, parsed.HTML)
 		}
+	}
+}
+
+// TestNoteComposeArrowKeys: after :saveNote the note buffer opens in insert
+// mode with the cursor at the end of Title, and arrow keys move it; the former
+// "Quelle: ." source title is gone.
+func TestNoteComposeArrowKeys(t *testing.T) {
+	src := newFakeNoteSource()
+	a := noteTestApp(t, src)
+	lines := []browser.Line{{Text: "eins", Field: -1}, {Text: "zwei", Field: -1}}
+	page := &browser.Page{Lines: lines, Title: "Liste"}
+	a.page = page
+	a.bufs[0].page = page
+	a.view.Lines = page.Runes()
+	a.view.CursorRow = 0
+	press(a, 'V')
+	if _, err := a.command(context.Background(), "saveNote work Notes"); err != nil {
+		t.Fatal(err)
+	}
+	if a.edit == nil || !a.edit.insert {
+		t.Fatal("note compose did not open in insert mode")
+	}
+	row, col := a.edit.ed.Cursor()
+	if row != 0 || col != len([]rune("Title: Liste")) {
+		t.Fatalf("cursor = %d,%d, want end of Title line", row, col)
+	}
+	before := col
+	a.dispatch(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModNone))
+	_, col = a.edit.ed.Cursor()
+	if col != before-1 {
+		t.Fatalf("Left moved col to %d, want %d", col, before-1)
+	}
+	a.dispatch(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModNone))
+	_, col = a.edit.ed.Cursor()
+	if col != before {
+		t.Fatalf("Right moved col to %d, want %d", col, before)
+	}
+	a.dispatch(tcell.NewEventKey(tcell.KeyHome, 0, tcell.ModNone))
+	_, col = a.edit.ed.Cursor()
+	if col != 0 {
+		t.Fatalf("Home moved col to %d", col)
+	}
+	if a.page.Title == "Quelle: ." || strings.Contains(a.page.Title, "Quelle:") {
+		t.Fatalf("source title = %q", a.page.Title)
+	}
+	// Esc ends insert; q then closes the unchanged note buffer.
+	a.dispatch(tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone))
+	if a.edit == nil || a.edit.insert {
+		t.Fatal("Esc did not end insert mode")
+	}
+	a.dispatch(tcell.NewEventKey(tcell.KeyRune, 'q', tcell.ModNone))
+	if a.noteComposeHere() != nil || a.edit != nil {
+		t.Fatal("q did not close the note compose buffer")
+	}
+	if len(a.bufs) != 1 {
+		t.Fatalf("buffers after q = %d", len(a.bufs))
 	}
 }

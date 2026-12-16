@@ -179,6 +179,30 @@ func (a *app) insertKey(k keymap.Key) bool {
 		s.comp = nil
 		a.editChange(func() { s.ed.InsertRune('	') })
 		return true
+	case keymap.KeyLeft:
+		a.insertMove(s.ed.MoveLeft)
+		return true
+	case keymap.KeyRight:
+		a.insertMove(s.ed.MoveRight)
+		return true
+	case keymap.KeyUp:
+		a.insertMove(s.ed.MoveUp)
+		return true
+	case keymap.KeyDown:
+		a.insertMove(s.ed.MoveDown)
+		return true
+	case keymap.KeyHome:
+		a.insertMove(s.ed.MoveHome)
+		return true
+	case keymap.KeyEnd:
+		a.insertMove(s.ed.MoveEnd)
+		return true
+	case keymap.KeyPgUp:
+		a.insertMove(func() { s.ed.MovePageUp(a.height()) })
+		return true
+	case keymap.KeyPgDn:
+		a.insertMove(func() { s.ed.MovePageDown(a.height()) })
+		return true
 	case keymap.KeyRune:
 		if k.Mod == keymap.ModCtrl {
 			return false
@@ -189,6 +213,19 @@ func (a *app) insertKey(k keymap.Key) bool {
 		return true
 	}
 	return false
+}
+
+// insertMove moves the cursor inside insert mode, where the keymap has no
+// motion bindings: arrows, Home and End would otherwise do nothing.
+func (a *app) insertMove(f func()) {
+	s := a.edit
+	if s == nil {
+		return
+	}
+	a.syncEditorCursor()
+	s.group = false
+	f()
+	a.drawEditView()
 }
 
 // editChange runs one change inside the current undo group and redraws. A whole
