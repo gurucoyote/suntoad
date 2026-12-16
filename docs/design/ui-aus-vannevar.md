@@ -232,6 +232,12 @@ Auswahl und geht in Insert. Auf nicht editierbaren Seiten waehlen `v` und `V`
 den angezeigten Text zum Kopieren mit `y`; `s` sagt dort, dass Loeschen nur in
 editierbaren Puffern geht. Der Verlauf ist kein Tastenkuerzel mehr, sondern
 `:history` (`suntoad-byc`); `dd` loescht auch dort sofort eine Zeile.
+`h`/`H` und `l`/`L` bleiben in st ueberall Ueberschrift- und Listen-Navigation,
+wo die Ansicht sie hat; im Editor sind sie nicht links/rechts (dafuer die
+Pfeiltasten), weil Martin j/k/h/l nicht zum Bewegen nutzt (`suntoad-e3l`).
+`o` und `O` oeffnen global eine Zeile darunter bzw. darueber und gehen in
+Insert (in Gespraechen bleibt `o` der Kommentar darunter); den Bildtext liest
+`T` oder `:readImage` (`suntoad-e3l`).
 Die Statuszeile zeigt `VISUAL LINE 3-5` bzw. `VISUAL 3:1-4:9`, auch wenn eine
 Meldung ansteht.
 

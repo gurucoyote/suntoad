@@ -90,7 +90,9 @@ Ein paar Schalter, die ein Leser braucht:
     n, N                 nächster Treffer, voriger Treffer
     R                    den Quelltext der Datei zeigen
     i                    den Text bearbeiten
-    o                    den Text im Bild dieser Zeile lesen
+    o, O                 in editierbaren Puffern eine Zeile darunter/darüber öffnen und Insert
+                         (in Gesprächen o: Kommentar darunter)
+    T                    den Text im Bild dieser Zeile lesen (auch :readImage)
     r                    die nächsten Seiten eines Scans lesen
     q                    beendet
 
@@ -151,7 +153,11 @@ Mit aktiver `v`- oder `V`-Auswahl löscht `s` die Auswahl und beginnt den
 Insertmodus wie in vim; `dd` (auch `3dd`) löscht Zeilen sofort, ohne Rückfrage.
 In jedem editierbaren Puffer (Text, Markdown, Notiz- und Mail-Compose) gilt das
 auch im Normalmodus: `v` oder `V` öffnen die Quellansicht mit Auswahl, `s`
-löscht sie. Auf nicht editierbaren Seiten bleibt `v` der Verlauf.
+löscht sie. `o` und `O` öffnen global eine Zeile darunter oder darüber und
+gehen in Insert (in Gesprächen bleibt `o` der Kommentar darunter). `h`/`H` und
+`l`/`L` bleiben überall Überschrift- und Listen-Navigation, wo die Ansicht sie
+hat; links und rechts bewegen im Editor die Pfeiltasten. Auf nicht editierbaren
+Seiten bleibt `v` kein Verlauf mehr: der Verlauf ist `:history`.
 
 ### Mail
 
@@ -305,9 +311,9 @@ Seite. Die OCR-Modelle holt einmalig
 Sie liegen im Profil und werden beim Holen geprüft, zusammen rund 31 MB; die
 Schriftsammlung für Dokumente (17,8 MB) kommt beim ersten Dokument mit Schrift
 dazu. Danach
-liest der Browser ein Bild als Eingabe, und `o` liest den Text im Bild unter dem
-Cursor; bei einem Scan mit mehreren Seiten liest `r` die nächsten. Gelesene
-Seiten bleiben im Cache, ein zweiter Besuch kostet nichts
+liest der Browser ein Bild als Eingabe, und `T` (oder `:readImage`) liest den
+Text im Bild unter dem Cursor; bei einem Scan mit mehreren Seiten liest `r` die
+nächsten. Gelesene Seiten bleiben im Cache, ein zweiter Besuch kostet nichts
 (`--ocr-cache=false` schaltet das ab).
 
 Aus einem Scan ein durchsuchbares PDF machen:

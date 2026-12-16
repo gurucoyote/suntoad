@@ -65,6 +65,70 @@ func readingEditableApp(t *testing.T, name, content string) *app {
 	return a
 }
 
+// TestNormalOpenLineBelowInsertsText: o in the reading view of an editable
+// buffer opens the editor, inserts a line below and enters insert; typing goes
+// onto that new line, as in vim.
+func TestNormalOpenLineBelowInsertsText(t *testing.T) {
+	a := readingEditableApp(t, "notiz.txt", "eins\nzwei\n")
+	a.view.CursorRow, a.view.CursorCol = 0, 0
+	press(a, 'o')
+	if a.edit == nil || !a.insertMode() {
+		t.Fatalf("o did not open the editor in insert (edit=%v, msg=%q)", a.edit != nil, a.msg)
+	}
+	typeText(a, "neu ")
+	if got := lines(a); got != "eins|neu |zwei" {
+		t.Fatalf("o and typing left %q", got)
+	}
+}
+
+// TestNormalOpenLineAboveInsertsText: O does the same above the cursor line.
+func TestNormalOpenLineAboveInsertsText(t *testing.T) {
+	a := readingEditableApp(t, "notiz.txt", "eins\nzwei\n")
+	a.view.CursorRow, a.view.CursorCol = 1, 0
+	press(a, 'O')
+	if a.edit == nil || !a.insertMode() {
+		t.Fatalf("O did not open the editor in insert (edit=%v, msg=%q)", a.edit != nil, a.msg)
+	}
+	typeText(a, "neu ")
+	if got := lines(a); got != "eins|neu |zwei" {
+		t.Fatalf("O and typing left %q", got)
+	}
+}
+
+// TestNormalOpenLineReadOnly and T: on a read-only page o refuses to open a
+// line (and no longer reads a picture); T is the picture text key.
+func TestNormalOpenLineReadOnlyAndPictureKey(t *testing.T) {
+	a := newTestApp(t, []browser.Line{{Text: "kein Bild", Field: -1}})
+	press(a, 'o')
+	if a.edit != nil || !strings.Contains(a.msg, "read only") {
+		t.Fatalf("o on a read-only page: edit=%v msg=%q", a.edit != nil, a.msg)
+	}
+	press(a, 'T')
+	if !strings.Contains(a.msg, "no picture here") {
+		t.Fatalf("T on a line without picture said %q", a.msg)
+	}
+}
+
+// TestEditHLDoNotMoveLeftRight: h and l are not left/right in the editor;
+// arrows still move the cursor column.
+func TestEditHLDoNotMoveLeftRight(t *testing.T) {
+	a, _ := editApp(t, "notiz.txt", "hallo welt\n")
+	a.setInsert(false)
+	a.view.CursorRow, a.view.CursorCol = 0, 0
+	press(a, 'l')
+	if a.view.CursorCol != 0 {
+		t.Fatalf("l moved the cursor column to %d", a.view.CursorCol)
+	}
+	key(a, tcell.KeyRight)
+	if a.view.CursorCol != 1 {
+		t.Fatalf("Right moved the cursor column to %d", a.view.CursorCol)
+	}
+	key(a, tcell.KeyLeft)
+	if a.view.CursorCol != 0 {
+		t.Fatalf("Left moved the cursor column to %d", a.view.CursorCol)
+	}
+}
+
 // TestNormalModeVDeletesCharSelection: in the reading view of an editable
 // buffer v starts a character selection in the source view (not history), and
 // s removes the selected characters and enters insert.
@@ -414,9 +478,9 @@ func TestEditEnterMidLineKeepsTheNextLine(t *testing.T) {
 	key(a, tcell.KeyEscape)
 	press(a, 'g')
 	press(a, 'g')
-	press(a, 'l')
-	press(a, 'l')
-	press(a, 'l')
+	key(a, tcell.KeyRight)
+	key(a, tcell.KeyRight)
+	key(a, tcell.KeyRight)
 	press(a, 'i')
 	key(a, tcell.KeyEnter)
 	key(a, tcell.KeyEscape)

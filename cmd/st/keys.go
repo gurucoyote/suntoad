@@ -244,7 +244,20 @@ func (a *app) buildKeymap() *keymap.Keymap {
 		return a.back(a.curCtx)
 	})
 	bindErr(keymap.Rune('F'), func() error { return a.forward(a.curCtx) })
-	bindErr(keymap.Rune('o'), a.readImage)
+	// o and O open a line below or above and enter insert, globally, as in
+	// vim; in a conversation o comments below the block, which is the same
+	// "below" in a buffer where no source line can be opened.
+	km.Bind(keymap.ModeNormal, keymap.Rune('o'), func(int) (bool, error) {
+		a.normalOpenLine(true)
+		return false, nil
+	})
+	km.Bind(keymap.ModeNormal, keymap.Rune('O'), func(int) (bool, error) {
+		a.normalOpenLine(false)
+		return false, nil
+	})
+	// T reads the text in the picture on the line. The letter is free and
+	// mnemonic for text; the old o moved to opening a line.
+	bindErr(keymap.Rune('T'), a.readImageText)
 	bindErr(keymap.Rune('r'), func() error { return a.morePages() })
 	// q walks the mail view one level up: message to envelopes, envelopes or
 	// folders to the account list, and the account list closes the mail buffer.
@@ -391,9 +404,10 @@ func (a *app) buildEditKeymap(km *keymap.Keymap) {
 	ebind([]keymap.Key{keymap.Rune('k')}, up)
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyUp)}, up)
 	ebind([]keymap.Key{keymap.Key{Code: keymap.KeyRune, Rune: 'p', Mod: keymap.ModCtrl}}, up)
-	ebind([]keymap.Key{keymap.Rune('h')}, left)
+	// h/l are heading and list keys where the view has them, not vim's
+	// left/right (Martin does not use j/k/h/l for movement); in the source
+	// view they are not applicable. Arrow Left/Right move the cursor here.
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyLeft)}, left)
-	ebind([]keymap.Key{keymap.Rune('l')}, right)
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyRight)}, right)
 	ebind([]keymap.Key{keymap.Rune('0')}, func(int) { a.view.MoveLineStart() })
 	ebind([]keymap.Key{keymap.KeyOf(keymap.KeyHome)}, func(int) { a.view.MoveLineStart() })

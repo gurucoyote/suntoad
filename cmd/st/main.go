@@ -1149,13 +1149,12 @@ func (a *app) moveFilterHit(dir int) {
 	}
 }
 
-// readImage reads the picture on the current line on request: a page can hide
-// its words in an image (suntoad-rnj). Never automatic - every picture is an
-// OCR run.
-func (a *app) readImage() error {
-	// On a conversation, o comments below the block under the cursor.
-	if a.ai != nil {
-		a.startCommentEdit(true)
+// readImageText is T: read the picture on the current line on request. A page
+// can hide its pictures; pressing T puts the text of the picture under the
+// cursor on a page of its own with B back. The command :readImage does the same.
+func (a *app) readImageText() error {
+	if a.view.CursorRow < 0 || a.view.CursorRow >= len(a.page.Lines) {
+		a.msg = "no picture here"
 		return nil
 	}
 	line := a.page.Lines[a.view.CursorRow]
@@ -1520,7 +1519,7 @@ func (a *app) runPrompt() (string, bool) {
 var commandNames = []string{
 	"bn", "bp", "buffers", "display", "e", "fc", "fv", "fvf", "fvr", "fzopen", "fzs", "help",
 	"history", "mail", "mbox", "msg", "new", "next", "note-edit", "notes", "onew", "open", "pa", "pandoc", "prev", "raw", "w", "y",
-	"quit", "reload", "removeHistory", "saveDocx", "saveEpub", "saveHtml",
+	"quit", "reload", "removeHistory", "readImage", "saveDocx", "saveEpub", "saveHtml",
 	"saveImage", "saveNote", "savePdf", "send", "status",
 }
 

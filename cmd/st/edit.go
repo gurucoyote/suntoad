@@ -54,6 +54,39 @@ func (a *app) editableBuffer() bool {
 	return doc != nil && doc.Src != nil
 }
 
+// normalOpenLine is o/O in the reading view of an editable buffer: open the
+// editor if needed, insert a line below or above the cursor and enter insert.
+// On a read-only page it says why it cannot. On a conversation block o keeps
+// its comment-below meaning (there is no source line to open).
+func (a *app) normalOpenLine(below bool) {
+	if a.ai != nil {
+		a.startCommentEdit(below)
+		return
+	}
+	if !a.editableBuffer() {
+		key := "o"
+		if !below {
+			key = "O"
+		}
+		a.msg = fmt.Sprintf("read only: %s opens a line only in editable buffers", key)
+		return
+	}
+	if a.edit == nil {
+		a.startEdit()
+		if a.edit == nil {
+			return
+		}
+	}
+	a.editOp(1, func(int) {
+		if below {
+			a.edit.ed.InsertLineBelow()
+		} else {
+			a.edit.ed.InsertLineAbove()
+		}
+	})
+	a.setInsert(true)
+}
+
 // beginNormalSelection is v/V in normal mode on an editable buffer: open the
 // source view and an edit session in edit-normal mode (not insert), then start
 // the visual selection, so s can delete exactly the selected source text.

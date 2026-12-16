@@ -81,7 +81,11 @@ editierbaren Puffern in der Quellansicht mit Editiersitzung im
 Edit-Normalmodus), `s` löscht die Auswahl dort und geht in Insert; auf
 nicht editierbaren Seiten wählt `v`/`V` den angezeigten Text zum Kopieren mit
 `y`. Der Verlauf liegt nicht mehr auf `v`, sondern auf `:history`, und `dd`
-löscht auch dort sofort eine Zeile.
+löscht auch dort sofort eine Zeile. `h`/`H` und `l`/`L` bleiben Überschrift-
+und Listen-Navigation (nicht links/rechts im Editor; dort gelten die
+Pfeiltasten). `o`/`O` öffnen global eine Zeile darunter/darüber und Insert
+(in Gesprächen bleibt `o` Kommentar darunter); Bildtext liest `T` oder
+`:readImage` (`suntoad-e3l`).
 
 Offen ist noch `.5` (iPhone-Abnahme); sie wartet auf ein iPhone bei Martin. Der
 Entwurf steht in `docs/design/imap-notes.md`.

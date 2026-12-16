@@ -139,6 +139,8 @@ func (a *app) command(ctx context.Context, line string) (done bool, err error) {
 			}
 		}
 		return false, a.reload(ctx)
+	case "readimage", "imagetext":
+		return false, a.readImageText()
 	case "history", "hist":
 		a.showHistory()
 		return false, nil
@@ -840,6 +842,7 @@ func helpPage() *browser.Page {
 		":saveDocx <file>  save a Word document of the page",
 		":saveEpub <file>  save an EPUB book of the page",
 		":saveImage FILE  save the picture under the cursor (also: si)",
+		":readImage       read the text in the picture under the cursor (also: T)",
 		":display [read|md|html|article]  switch the view; bare it cycles",
 		":status          the last status messages as a list (also: sl)",
 		":focus [on|off]  in a conversation: show only the conversation or all blocks;",
@@ -865,7 +868,9 @@ func helpPage() *browser.Page {
 		"Links are clickable references in the Word document.",
 		"Keys: v starts a character selection, V a line selection; s deletes the selection in editable buffers;",
 		"/ and ? search, dd deletes a history line, B and F page back and forward,",
-		"r reads the next pages of a scan, o reads the text in the picture of the line.",
+		"r reads the next pages of a scan, T reads the text in the picture of the line.",
+		"o and O open a line below or above and enter insert in editable buffers;",
+		"h/H go to the next/previous heading, l/L to the next/previous list, where the view has them.",
 		"",
 		"read shows the page as text (default), md as Markdown, html as source.",
 		"Jumping (h/H, 1-6, l/L, Tab) and searching apply in every view and find",
