@@ -180,15 +180,16 @@ kein fremder Abruf), Text ist der Rückfall; mehrfache Leerzeilen werden auf
 eine zusammengezogen; Anhangszeilen. Enter auf einer Anhangszeile lädt den
 Anhang in den Cache im suntoad-Profil (`mail-attachments`) und öffnet ihn wie
 eine lokale Datei: PDFs und Textdateien liest derselbe Dokumentleser wie bei
-`st datei.pdf`; B führt zurück, `:save <pfad>` speichert eine eigene Kopie.
+`st datei.pdf`; b, q, Esc und :back führen zur Nachricht zurück, `:save <pfad>`
+speichert eine eigene Kopie.
 b, B und q gehen in der Mail-Ansicht eine Stufe hoch: Nachricht zur Liste,
 Liste oder Ordner zur Kontenliste, Kontenliste schließt den Mail-Puffer. b ist
 dort die normale Rück-Taste (außerhalb der Mail-Ansicht bleibt b Seite
 aufwärts); Esc und :back führen von der Nachricht zur Liste zurück. Eine
 Envelope-Zeile beginnt mit Nummer, Absender und Betreff, dann folgen Datum und
 Marken ([unread], [attachment]). Enter auf einem Link oder einer URL in der
-Nachricht öffnet die Seite im Browser (HTML-Links und http/https-URLs in
-Textmails; B führt zurück). `/` und `?` sind die normale Buffersuche:
+Nachricht öffnet die Seite im Browser (HTML-Links und http/https-URLs in Textmails; b, q, Esc und
+:back führen zur Nachricht zurück). `/` und `?` sind die normale Buffersuche:
 in der Envelope-Liste filtern sie die geladene Seite (Groß-/Kleinschreibung
 egal, `\` und `|` als Regex), ein leerer Ausdruck hebt den Filter auf; in der
 Nachricht springen sie wie gewohnt zum Treffer. `:search <text>` bleibt die

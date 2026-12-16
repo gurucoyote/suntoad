@@ -16,15 +16,28 @@ import (
 // Counts are deliberately not switched on. 1 to 6 are the heading levels of the
 // reading view and a digit cannot be both a level and a count; the conflict is
 // written down in docs/design/ui-aus-vannevar.md and waits for a decision.
-// mailBackStep walks the mail view one level up when a mail page is in front:
-// message to envelopes, envelopes or folders to the account list, and the
-// account list closes the mail buffer. It reports false outside mail.
-func (a *app) mailBackStep(ctx context.Context) (bool, error) {
-	mv := a.mailHere()
-	if mv == nil {
-		return false, nil
+// mailHistoryTop says the page before was the mail page of this buffer, so
+// b/q/Esc belong to getting back to it (a link or attachment opened from
+// mail is one step down in the same view).
+func (a *app) mailHistoryTop() bool {
+	if len(a.bufs) == 0 || a.cur >= len(a.bufs) || a.bufs[a.cur] == nil {
+		return false
 	}
-	return true, a.mailUp(ctx, mv)
+	mv := a.bufs[a.cur].mail
+	return mv != nil && len(a.hist) > 0 && a.hist[len(a.hist)-1].page == mv.page
+}
+
+// mailBackStep walks the mail view one level up when a mail page is in front,
+// or returns from a page opened out of a mail page (a link or an attachment).
+// It reports false outside mail.
+func (a *app) mailBackStep(ctx context.Context) (bool, error) {
+	if mv := a.mailHere(); mv != nil {
+		return true, a.mailUp(ctx, mv)
+	}
+	if a.mailHistoryTop() {
+		return true, a.back(ctx)
+	}
+	return false, nil
 }
 
 // mailUp is one step up the mail view. b, B and q use it, so the browser's

@@ -751,10 +751,9 @@ func (a *app) setPage(p *browser.Page) {
 	}
 	if len(a.bufs) > 0 && a.cur < len(a.bufs) {
 		b := a.bufs[a.cur]
-		// A mail view belongs to its own page; any other page clears it.
-		if b.mail != nil && b.mail.page != p {
-			b.mail = nil
-		}
+		// A mail view stays attached to its buffer while another page is in
+		// front (a link or an attachment), so coming back restores the mail
+		// keys; mailHere only answers when its own page is in front.
 		b.page = p
 		b.mod = fileMod(p)
 		if p.URL != "" {
@@ -1336,6 +1335,12 @@ func (a *app) escape(ctx context.Context) {
 	}
 	if mv := a.mailHere(); mv != nil && mv.level == mailMessage {
 		if err := a.mailBackToEnvelopes(ctx, mv); err != nil {
+			a.msg = err.Error()
+		}
+		return
+	}
+	if a.mailHere() == nil && a.mailHistoryTop() && len(a.hist) > 0 {
+		if err := a.back(ctx); err != nil {
 			a.msg = err.Error()
 		}
 		return

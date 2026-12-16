@@ -319,6 +319,15 @@ v3.0.0; ein Hauptversionssprung wird gegen das Schema geprüft.
   Kopie mit O_EXCL. Alle umgebrochenen Zeilen einer Anhangszeile zeigen auf
   denselben Part. Tests `TestMailBWalksUp`, `TestMailOpenAttachment` (mit
   Test-Renderer und Download-Fake).
+- Nachtrag 2026-12-16 (Rückkehr aus PDF/Link): `setPage` löst die Mail-Ansicht
+  nicht mehr vom Puffer, wenn eine andere Seite (Anhang, Link) in den Vordergrund
+  kommt; `mailHere` antwortet weiter nur auf der Mail-Seite selbst.
+  `mailHistoryTop` erkennt die Mail-Seite direkt im Verlauf;
+  `mailBackStep` nutzt sie für b/q/B und `escape` nimmt sie vor der
+  Built-Prüfung für Esc. So führen b, q, B, Esc und :back aus dem PDF oder
+  einer Linkseite zurück zur Nachricht, und die Mail-Tasten sind danach
+  wieder aktiv. Tests in `TestMailOpenAttachment` und
+  `TestMailEnterOpensHTMLLink`.
 
 ## Aufgaben
 

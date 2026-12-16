@@ -421,6 +421,35 @@ func TestMailOpenAttachment(t *testing.T) {
 	if a.page.URL != r.got || !strings.Contains(a.msg, "attachment scan.pdf") {
 		t.Fatalf("after Enter: url %q msg %q", a.page.URL, a.msg)
 	}
+	// b, q, Esc and :back all return from the attachment to the message.
+	for _, how := range []string{"b", "q", "esc", ":back"} {
+		if len(a.bufs) == 0 || a.bufs[a.cur].mail == nil {
+			t.Fatalf("%s: mail view was lost on the attachment page", how)
+		}
+		switch how {
+		case "b":
+			press(a, 'b')
+		case "q":
+			press(a, 'q')
+		case "esc":
+			a.escape(context.Background())
+		case ":back":
+			if _, err := a.command(context.Background(), "back"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mv := a.mailHere()
+		if mv == nil || mv.level != mailMessage || !strings.Contains(mailPageText(a), "scan.pdf") {
+			t.Fatalf("%s did not return to the message: mv %+v\n%s", how, mv, mailPageText(a))
+		}
+		a.view.CursorRow = row
+		if err := a.follow(context.Background()); err != nil {
+			t.Fatalf("%s reopen: %v", how, err)
+		}
+		if a.page.URL != r.got {
+			t.Fatalf("%s reopen url %q", how, a.page.URL)
+		}
+	}
 }
 
 // TestMboxWithoutViewUsesDefaultAccount: :mbox INBOX before any :mail picks the
@@ -685,6 +714,11 @@ func TestMailEnterOpensHTMLLink(t *testing.T) {
 	}
 	if a.page.URL != "https://example.org/page" || !strings.Contains(mailPageText(a), "geladene Seite") {
 		t.Fatalf("page after Enter: %q %q", a.page.URL, mailPageText(a))
+	}
+	// b returns from the opened link to the mail message.
+	press(a, 'b')
+	if a.mailHere() == nil || !strings.Contains(mailPageText(a), "hier klicken") {
+		t.Fatalf("b did not return to the message:\n%s", mailPageText(a))
 	}
 }
 

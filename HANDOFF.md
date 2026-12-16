@@ -72,7 +72,8 @@ Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
   Cc/Bcc per Tab aus lokalem Adressgedächtnis (`mail-addresses.json` im Profil,
   gespeist aus Envelopes, Nachrichten, gesendeten Mails). In der Mail-Ansicht
   gehen b, B und q eine Ebene hoch; Enter auf einer Anhangszeile öffnet den
-  Anhang (Cache im Profil, PDF über den Dokumentleser, B zurück).
+  Anhang (Cache im Profil, PDF über den Dokumentleser; b, q, B, Esc und :back
+  führen wieder zur Nachricht).
   Abnahme: Testmail an das
   eigene Konto und Antwort als `Re:` mit
   Zitat gesendet und mit himalaya geprüft; Gmail: Liste, Lesen, Flag-Toggle mit
