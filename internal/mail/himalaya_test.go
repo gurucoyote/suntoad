@@ -87,6 +87,44 @@ func fakeHimalaya() int {
 		}
 		os.Stdout.Write(raw)
 		return 0
+	case "imap status":
+		if contains(args, "Missing") {
+			return emitFixture(dir, "imap_status_no.json", 3)
+		}
+		return emitFixture(dir, "imap_status.json", 0)
+	case "imap fetch":
+		return emitFixture(dir, "imap_fetch.json", 0)
+	case "imap append":
+		if p := os.Getenv("MAIL_FAKE_STDIN"); p != "" {
+			raw, _ := io.ReadAll(os.Stdin)
+			os.WriteFile(p, raw, 0o644)
+		}
+		if contains(args, "NoAppendUID") {
+			return emitFixture(dir, "imap_append_no_uid.json", 0)
+		}
+		if contains(args, "RefuseAppend") {
+			return emitFixture(dir, "imap_append_no.json", 3)
+		}
+		return emitFixture(dir, "imap_append.json", 0)
+	case "imap raw":
+		rawCmd := rawArgument(args)
+		switch {
+		case strings.Contains(rawCmd, "UID SEARCH HEADER"):
+			return emitFixture(dir, "imap_raw_search.jsonl", 0)
+		case strings.Contains(rawCmd, "UID EXPUNGE"):
+			if strings.Contains(rawCmd, "UID EXPUNGE 99") {
+				return emitFixture(dir, "imap_raw_expunge_no.jsonl", 3)
+			}
+			return emitFixture(dir, "imap_raw_expunge.jsonl", 0)
+		case strings.Contains(rawCmd, "CAPABILITY"):
+			if contains(args, "no-uidplus") {
+				return emitFixture(dir, "imap_raw_capability_no_uidplus.jsonl", 0)
+			}
+			return emitFixture(dir, "imap_raw_capability.jsonl", 0)
+		default:
+			fmt.Fprintf(os.Stderr, "fake himalaya: unknown raw command %q", rawCmd)
+			return 2
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "fake himalaya: unknown command %q", key)
 		return 2
@@ -126,6 +164,15 @@ func contains(args []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func rawArgument(args []string) string {
+	for i, a := range args {
+		if a == "--" && i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return ""
 }
 
 func emitFixture(dir, name string, code int) int {

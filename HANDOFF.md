@@ -7,7 +7,7 @@ Die Chronik von 2026-11-19 bis 2026-12-05 steht unverändert in
 `docs/handoff-archiv.md`; dort findet sich zu jeder Station Datum und Beleg.
 Dieser Text sagt, wo das Projekt jetzt steht und was als Nächstes zu tun ist.
 
-## IMAP-Apple-Notes: Formatpaket gebaut (2026-12-16)
+## IMAP-Apple-Notes: Formatpaket und IMAP-Naht gebaut (2026-12-16)
 
 `internal/mailnotes` (Paket `suntoad-dqh.1`) steht und ist getestet: eine
 Apple-Notiz wird als RFC 5322 mit `X-Uniform-Type-Identifier`, UUID,
@@ -21,10 +21,21 @@ Tabellen, Bilder, Objekte, Styles, unbekanntes HTML, Multipart und fehlende
 UUID liefern einen klaren Schreibschutzgrund. `internal/htmlmd` gibt `<u>` jetzt
 als Roh-Tag aus, damit Unterstreichung erhalten bleibt.
 
-Offen sind die Pakete `.2` bis `.6`: himalaya-IMAP-Rohoperationen,
-Konfliktschutz, st-Bedienung, Dokument zu Notiz und die iPhone-Abnahme. Der
-Entwurf steht in `docs/design/imap-notes.md`; nächster Schritt ist
-`suntoad-dqh.2` (himalaya-IMAP-Naht), danach `.6` (Dokument nach Notiz).
+`internal/mail/raw.go` (Paket `suntoad-dqh.2`) steht und ist getestet: die
+optionale Schnittstelle `RawMailbox` mit `MailboxStatus`, `RawMessage`,
+`AppendRaw`, `ExpungeUID`, `SearchHeader` und `Capabilities`. Der
+himalaya-Adapter nutzt `imap status`, `imap fetch --body --flags`,
+`imap append` mit `\Seen` und rohe `imap raw`-Batches. `ExpungeUID` sendet
+`SELECT`, `UID STORE <uid> +FLAGS (\Deleted)` und `UID EXPUNGE <uid>` als
+einen Batch, nie ein mailbox-weites `EXPUNGE`. Fehlt APPENDUID, gibt es einen
+Fehler statt einer geratenen UID; ohne UIDPLUS meldet `Capabilities` das.
+Tests laufen gegen ein Fake-Binary mit Fixtures, ohne Netz. Ein Live-Schreibtest
+auf dem Zielserver steht noch aus.
+
+Offen sind die Pakete `.3` bis `.6`: Konfliktschutz, st-Bedienung, Dokument zu
+Notiz und die iPhone-Abnahme. Der Entwurf steht in
+`docs/design/imap-notes.md`; als Nächstes sind `.3` (Konfliktschutz) und `.6`
+(Dokument nach Notiz) dran.
 
 ## Wo das Projekt steht
 

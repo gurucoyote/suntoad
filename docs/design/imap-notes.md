@@ -1,7 +1,8 @@
 # IMAP-Apple-Notes aus st
 
-Stand: 2026-12-16. Paket `suntoad-dqh.1` (`internal/mailnotes`) gebaut und
-getestet; `.2` bis `.6` sind offen.
+Stand: 2026-12-16. Die Pakete `suntoad-dqh.1` (`internal/mailnotes`) und
+`suntoad-dqh.2` (`internal/mail/raw.go`) sind gebaut und getestet; `.3` bis
+`.6` sind offen.
 
 Epic: `suntoad-dqh`. Pakete: `suntoad-dqh.1` (Format), `suntoad-dqh.2`
 (himalaya-IMAP-Naht), `suntoad-dqh.3` (Konfliktschutz), `suntoad-dqh.4`
@@ -84,8 +85,9 @@ nachbauen und Zugangsdaten in die Nähe von suntoad holen. `go-imap/v2` bleibt
 ein Rückfall, falls der rohe himalaya-Weg auf dem Zielserver nicht trägt; das
 wäre eine eigene Entscheidung mit Lizenzprüfung.
 
-`internal/mail` bekommt eine optionale Schnittstelle für IMAP-Rohoperationen,
-implementiert vom himalaya-Adapter:
+`internal/mail` hat eine optionale Schnittstelle `RawMailbox` für
+IMAP-Rohoperationen, gebaut in `internal/mail/raw.go` und implementiert vom
+himalaya-Adapter:
 
 - `RawMessage` liefert UID, UIDVALIDITY, Rohbytes und Flags über
   `imap fetch --body --flags --json` und `imap status`.
@@ -103,7 +105,9 @@ implementiert vom himalaya-Adapter:
 
 `imap raw` liefert JSON-Ereignisse zeilenweise. Der Adapter sammelt die
 Completion-Antworten und die Suchtreffer, prüft jeden Status und macht aus
-jeder Abweichung einen `mail.Error` mit stabilem Code.
+jeder Abweichung einen `mail.Error` mit stabilem Code. Die Tests benutzen ein
+Fake-Binary und Fixtures, ohne Netz; ein Live-Schreibtest auf dem Zielserver
+steht noch aus.
 
 ## Schreibprotokoll
 
