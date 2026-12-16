@@ -1,9 +1,10 @@
 # IMAP-Apple-Notes aus st
 
 Stand: 2026-12-16. Die Pakete `suntoad-dqh.1` (`internal/mailnotes`),
-`suntoad-dqh.2` (`internal/mail/raw.go`) und `suntoad-dqh.3`
-(`internal/mailnotes/store.go`) sind gebaut und getestet; `.4` bis `.6` sind
-offen.
+`suntoad-dqh.2` (`internal/mail/raw.go`), `suntoad-dqh.3`
+(`internal/mailnotes/store.go`) und `suntoad-dqh.6`
+(`internal/mailnotes/document.go`) sind gebaut und getestet; `.4` und `.5`
+sind offen.
 
 Epic: `suntoad-dqh`. Pakete: `suntoad-dqh.1` (Format), `suntoad-dqh.2`
 (himalaya-IMAP-Naht), `suntoad-dqh.3` (Konfliktschutz), `suntoad-dqh.4`
@@ -180,6 +181,11 @@ kein zweiter Leser und keine zweite Textaufbereitung.
   ihr sichtbarer Text bleibt.
 - Titel ist der Dokumenttitel, ersatzweise die erste Überschrift oder ein
   Dateiname. Der Notiztitel steht im Subject; ein leerer Titel wird abgelehnt.
+
+Gebaut in `internal/mailnotes/document.go` als `FromDocument(doc.Document,
+text, filename)`: DOM-Walk mit einfacher HTML-Whitelist, Tabellenzeilen als
+lesbarer Text, Bilder als Alternativtext und Adresse, Textrückfall bei
+fehlendem oder kaputtem HTML und eine Größenbegrenzung (`MaxNoteHTMLBytes`).
 
 ## Bestehende Notizen bearbeiten
 

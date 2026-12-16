@@ -42,9 +42,19 @@ meldet `ErrConflict`; scheitert das Expunge, bleibt die neue Fassung und
 decken Reihenfolge, Append-Fehler, Konflikte vor/nach dem Append, Dublette,
 UIDVALIDITY-Wechsel und Expunge-Fehler ab; kein Test löscht eine andere UID.
 
-Offen sind die Pakete `.4` bis `.6`: st-Bedienung, Dokument zu Notiz und die
-iPhone-Abnahme. Der Entwurf steht in `docs/design/imap-notes.md`; als
-Nächstes ist `.6` (Dokument nach Notiz) dran, danach `.4` (st-Bedienung).
+`internal/mailnotes/document.go` (Paket `suntoad-dqh.6`) steht und ist
+getestet: `FromDocument` wandelt einen `doc.Document`-Stand samt sichtbarem
+Text in Notiztitel und einfaches HTML um. Überschriften bis `h3`, Absätze,
+Betonung, Unterstreichung, Listen, Blockzitate und aufgelöste Links bleiben;
+Tabellen werden zu Zeilen mit Spaltennamen oder klarem Trenner, Bilder zu
+Alternativtext und Adresse, Skripte, Stile und Formularelemente fallen weg.
+Bei fehlendem oder kaputtem HTML und bei Textverlust greift der Textrückfall;
+leerer Titel und Übergröße (`MaxNoteHTMLBytes`) werden abgelehnt. Tests nutzen
+nur example.org-Fixtures, ohne Netz.
+
+Offen sind die Pakete `.4` und `.5`: st-Bedienung und die iPhone-Abnahme. Der
+Entwurf steht in `docs/design/imap-notes.md`; als Nächstes ist `.4`
+(st-Bedienung) dran.
 
 ## Wo das Projekt steht
 
